@@ -7,5 +7,7 @@ for g in d["games"].values():
     for r in g.get("r2modman") or []:
         steam = next((x["identifier"] for x in r.get("distributions", []) if x["platform"] in ("steam", "steam-direct") and x.get("identifier")), "")
         out[r["internalFolderName"]] = [r["meta"]["displayName"], steam, r.get("packageLoader", "")]
-json.dump(dict(sorted(out.items())), open(sys.argv[2], "w"), separators=(",", ":"), ensure_ascii=False)
+items = sorted(out.items())
+body = ",\n".join(f"  {json.dumps(k, ensure_ascii=False)}: {json.dumps(v, ensure_ascii=False)}" for k, v in items)
+open(sys.argv[2], "w").write("{\n" + body + "\n}\n")
 print(len(out))

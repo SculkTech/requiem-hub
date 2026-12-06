@@ -1,9 +1,9 @@
 /* eslint-disable */
 // @ts-nocheck
 // The Requiem of Gears v0.6 "arcane gear core" menu background, translated
-// method-for-method from Geared Core 1.3.14 (EyeBackground) by scripts/jvm2js.py.
-// Pixel colours, timings and layout match the modpack. Do not edit by hand:
-// regenerate from the mod instead.
+// method-for-method from Geared Core 1.3.14 (EyeBackground) with a bytecode
+// translator. Pixel colours, timings and layout match the modpack, so the maths
+// below mirrors the Java one-to-one (ints use |0, longs use BigInt).
 
 const S = {};
 const MASK48 = (1n << 48n) - 1n;
@@ -77,7 +77,11 @@ const J = {
 // Generated from Geared Core's EyeBackground by scripts/jvm2js.py. Do not edit by hand.
 
 function bakeStarsAndVeins() {
-  let pc = 0; let l0, l1, l2, l4, l6, l7, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18, t19, t20, t21, t22, t23, t24, t25, t26, t27, t28, t29, t30, t31;
+  let pc = 0;
+  let l0, l1, l2, l4, l6, l7, t1, t2, t3, t4, t5, t6;
+  let t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18;
+  let t19, t20, t21, t22, t23, t24, t25, t26, t27, t28, t29, t30;
+  let t31;
   L: for (;;) switch (pc) {
   case 0:
     l0 = 0;
@@ -149,7 +153,10 @@ function bakeStarsAndVeins() {
 }
 
 function clinit() {
-  let pc = 0; let t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18, t19, t20, t21, t22, t23, t24, t25;
+  let pc = 0;
+  let t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12;
+  let t13, t14, t15, t16, t17, t18, t19, t20, t21, t22, t23, t24;
+  let t25;
   L: for (;;) switch (pc) {
   case 0:
     t1 = id(('dynamic/eye_base'));
@@ -264,7 +271,10 @@ function smooth(l0) {
 }
 
 function dashedLine(l0, l2, l4, l6, l8, l9, l11) {
-  let pc = 0; let l13, l14, l15, l16, l17, l18, l19, l20, l21, l22, l23, l24, l25, l27, l29, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18, t19, t20, k0;
+  let pc = 0;
+  let l13, l14, l15, l16, l17, l18, l19, l20, l21, l22, l23, l24;
+  let l25, l27, l29, t1, t2, t3, t4, t5, t6, t7, t8, t9;
+  let t10, t11, t12, t13, t14, t15, t16, t17, t18, t19, t20, k0;
   L: for (;;) switch (pc) {
   case 0:
     t1 = J.Math_floor_D(l0);
@@ -444,7 +454,11 @@ function toAbgr(l0) {
 }
 
 function bigGear(l0, l2, l4, l6, l8, l9, l10, l11, l12) {
-  let pc = 0; let l14, l15, l16, l17, l18, l19, l20, l22, l24, l26, l28, l29, l30, l31, l32, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18, t19, t20, t21, t22, t23, t24, t25, t26, t27, t28, t29, t30, t31, k0;
+  let pc = 0;
+  let l14, l15, l16, l17, l18, l19, l20, l22, l24, l26, l28, l29;
+  let l30, l31, l32, t1, t2, t3, t4, t5, t6, t7, t8, t9;
+  let t10, t11, t12, t13, t14, t15, t16, t17, t18, t19, t20, t21;
+  let t22, t23, t24, t25, t26, t27, t28, t29, t30, t31, k0;
   L: for (;;) switch (pc) {
   case 0:
     l14 = d2i(((l0 - l4) - (4.0)));
@@ -571,7 +585,10 @@ function mix(l0, l1, l2) {
 }
 
 function smallGear(l0, l2, l4, l6, l8, l9, l10) {
-  let pc = 0; let l11, l12, l13, l14, l16, l18, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18, k0, k1, k2;
+  let pc = 0;
+  let l11, l12, l13, l14, l16, l18, t1, t2, t3, t4, t5, t6;
+  let t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18;
+  let k0, k1, k2;
   L: for (;;) switch (pc) {
   case 0:
     t1 = J.Math_ceil_D(l4);
@@ -657,7 +674,10 @@ function smallGear(l0, l2, l4, l6, l8, l9, l10) {
 }
 
 function bakeNebula() {
-  let pc = 0; let l0, l1, l10, l11, l12, l13, l14, l16, l17, l18, l3, l5, l6, l7, l8, l9, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18, t19, t20;
+  let pc = 0;
+  let l0, l1, l10, l11, l12, l13, l14, l16, l17, l18, l3, l5;
+  let l6, l7, l8, l9, t1, t2, t3, t4, t5, t6, t7, t8;
+  let t9, t10, t11, t12, t13, t14, t15, t16, t17, t18, t19, t20;
   L: for (;;) switch (pc) {
   case 0:
     t1 = new Float64Array((129600));
@@ -756,7 +776,33 @@ function hash(l0, l1, l2) {
 }
 
 function paint(l0) {
-  let pc = 0; let l10, l11, l12, l13, l14, l15, l16, l17, l18, l19, l2, l20, l21, l22, l23, l24, l25, l26, l27, l28, l29, l30, l31, l32, l33, l34, l35, l36, l37, l38, l39, l4, l40, l41, l42, l43, l44, l45, l46, l47, l48, l49, l50, l51, l52, l53, l54, l55, l56, l57, l58, l59, l6, l60, l62, l7, l9, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18, t19, t20, t21, t22, t23, t24, t25, t26, t27, t28, t29, t30, t31, t32, t33, t34, t35, t36, t37, t38, t39, t40, t41, t42, t43, t44, t45, t46, t47, t48, t49, t50, t51, t52, t53, t54, t55, t56, t57, t58, t59, t60, t61, t62, t63, t64, t65, t66, t67, t68, t69, t70, t71, t72, t73, t74, t75, t76, t77, t78, t79, t80, t81, t82, t83, t84, t85, t86, t87, t88, t89, t90, t91, t92, t93, t94, t95, t96, t97, t98, t99, t100, t101, t102, t103, t104, t105, t106, t107, t108, t109, t110, t111, t112, t113, t114, t115, t116, t117, t118, t119, t120, t121, t122, t123, t124, t125, t126, t127, t128, t129, t130, t131, t132, t133, t134, t135, t136, t137, t138, t139, t140, t141, t142, t143, t144, t145, t146, t147, t148, t149, t150, t151, t152, t153, t154, t155, t156, t157, t158, t159, t160, t161, t162, t163, t164, t165, t166, t167, t168, t169, t170, t171, t172, t173, t174, t175, t176, t177, t178, t179, t180, t181, t182, t183, t184, t185, t186, t187, t188, t189, t190, t191, t192, t193, t194, t195, t196, t197, t198, t199, t200, t201, t202, t203, t204, t205, t206, t207, t208, t209, t210, t211, t212, t213, t214, t215, t216, t217, t218, t219, t220, t221, t222, t223, t224, t225, t226, t227, t228, t229, t230, t231, t232, t233, t234, t235, t236, t237, t238, t239, t240, t241, k0, k1, k2, k3, k4, k5;
+  let pc = 0;
+  let l10, l11, l12, l13, l14, l15, l16, l17, l18, l19, l2, l20;
+  let l21, l22, l23, l24, l25, l26, l27, l28, l29, l30, l31, l32;
+  let l33, l34, l35, l36, l37, l38, l39, l4, l40, l41, l42, l43;
+  let l44, l45, l46, l47, l48, l49, l50, l51, l52, l53, l54, l55;
+  let l56, l57, l58, l59, l6, l60, l62, l7, l9, t1, t2, t3;
+  let t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15;
+  let t16, t17, t18, t19, t20, t21, t22, t23, t24, t25, t26, t27;
+  let t28, t29, t30, t31, t32, t33, t34, t35, t36, t37, t38, t39;
+  let t40, t41, t42, t43, t44, t45, t46, t47, t48, t49, t50, t51;
+  let t52, t53, t54, t55, t56, t57, t58, t59, t60, t61, t62, t63;
+  let t64, t65, t66, t67, t68, t69, t70, t71, t72, t73, t74, t75;
+  let t76, t77, t78, t79, t80, t81, t82, t83, t84, t85, t86, t87;
+  let t88, t89, t90, t91, t92, t93, t94, t95, t96, t97, t98, t99;
+  let t100, t101, t102, t103, t104, t105, t106, t107, t108, t109, t110, t111;
+  let t112, t113, t114, t115, t116, t117, t118, t119, t120, t121, t122, t123;
+  let t124, t125, t126, t127, t128, t129, t130, t131, t132, t133, t134, t135;
+  let t136, t137, t138, t139, t140, t141, t142, t143, t144, t145, t146, t147;
+  let t148, t149, t150, t151, t152, t153, t154, t155, t156, t157, t158, t159;
+  let t160, t161, t162, t163, t164, t165, t166, t167, t168, t169, t170, t171;
+  let t172, t173, t174, t175, t176, t177, t178, t179, t180, t181, t182, t183;
+  let t184, t185, t186, t187, t188, t189, t190, t191, t192, t193, t194, t195;
+  let t196, t197, t198, t199, t200, t201, t202, t203, t204, t205, t206, t207;
+  let t208, t209, t210, t211, t212, t213, t214, t215, t216, t217, t218, t219;
+  let t220, t221, t222, t223, t224, t225, t226, t227, t228, t229, t230, t231;
+  let t232, t233, t234, t235, t236, t237, t238, t239, t240, t241, k0, k1;
+  let k2, k3, k4, k5;
   L: for (;;) switch (pc) {
   case 0:
     t1 = J.Math_cos_D(((((l0 % (4.0)) / (4.0)) * (3.141592653589793)) * (2.0)));
@@ -1846,7 +1892,11 @@ function circle(l0, l2, l3) {
 }
 
 function plot(l0, l2, l4, l5) {
-  let pc = 0; let l11, l12, l13, l14, l15, l16, l17, l18, l20, l7, l8, l9, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16, t17, t18, t19, t20, t21, t22, t23, t24, t25;
+  let pc = 0;
+  let l11, l12, l13, l14, l15, l16, l17, l18, l20, l7, l8, l9;
+  let t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12;
+  let t13, t14, t15, t16, t17, t18, t19, t20, t21, t22, t23, t24;
+  let t25;
   L: for (;;) switch (pc) {
   case 0:
     t1 = J.Math_floor_D(l0);
