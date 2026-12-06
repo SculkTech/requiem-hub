@@ -4,7 +4,7 @@ export type SourceKind = "steam" | "gog" | "curseforge" | "standalone" | "modtoo
 
 export type LaunchSpec =
   | { type: "uri"; uri: string }
-  | { type: "exec"; exe: string; args: string[]; cwd?: string }
+  | { type: "exec"; exe: string; args: string[] }
   | { type: "flatpak"; appId: string; args: string[] };
 
 export interface Game {
@@ -13,20 +13,63 @@ export interface Game {
   source: SourceKind;
   nativeId: string;
   installed: boolean;
-  playtimeMinutes?: number;
-  lastPlayedAt?: string;
-  coverPath?: string;
+  installDir?: string | null;
+  playtimeMinutes?: number | null;
+  /** Unix seconds */
+  lastPlayed?: number | null;
+  coverPath?: string | null;
   launch: LaunchSpec;
   boundToolIds: string[];
 }
 
-export interface LauncherTool {
+export interface ToolInfo {
   id: string;
   name: string;
   kind: "mod_manager" | "launcher" | "game" | "utility";
-  os: { windows: boolean; linux: boolean; linuxNote?: string };
+  os: { windows: boolean; linux: boolean; linuxNote?: string | null };
   detected: boolean;
-  pinnedToQuickBar: boolean;
+  detectedVia?: "registry" | "desktop" | "flatpak" | "path" | "user" | null;
+  location?: string | null;
+  boundGameIds: string[];
+  enabled: boolean;
+  pinned: boolean;
+  supportedHere: boolean;
+}
+
+export interface LibraryResult {
+  games: Game[];
+  steamRoot?: string | null;
+  accountId?: string | null;
+  warnings: string[];
+}
+
+export interface FirefoxInfo {
+  found: boolean;
+  path?: string | null;
+  flavor?: "native" | "flatpak" | "snap" | null;
+}
+
+export interface BrowserStatus {
+  firefox: FirefoxInfo;
+  running: boolean;
+  profileDir?: string | null;
+}
+
+export interface Detection {
+  steamFound: boolean;
+  steamRoot?: string | null;
+  steamGames: number;
+  steamAccount?: string | null;
+  firefox: FirefoxInfo;
+  tools: ToolInfo[];
+  sessionType: string;
+  regionGuess: string;
+}
+
+export interface ToolCfg {
+  enabled: boolean;
+  pinned: boolean;
+  exe: string;
 }
 
 export type Store = "steam" | "gog";
@@ -56,11 +99,13 @@ export type BrowserMode = "external" | "docked" | "disabled";
 export interface AppConfig {
   schema_version: number;
   first_run_completed: boolean;
-  browser: { mode: BrowserMode; firefox_path: string; apply_user_chrome: boolean; close_with_hub: boolean };
+  browser: { mode: BrowserMode; firefox_path: string; profile_dir: string; apply_user_chrome: boolean; close_with_hub: boolean };
   market: { enabled: boolean; source: "itad" | "direct"; region: string; allow_direct_endpoints: boolean; default_subview: "unified" | "steam" | "gog" };
   discord: { drawer: boolean; rich_presence: boolean; show_game_name: boolean };
   ui: { theme: string; reduce_motion: boolean; animated_background: boolean; nav_default: TabId };
   privacy: { telemetry: boolean };
+  library: { steam: { enabled: boolean; root_override: string; userdata_id: string } };
+  tools: Record<string, ToolCfg>;
 }
 
 export interface SystemInfo {
@@ -68,6 +113,7 @@ export interface SystemInfo {
   sessionType: string; // "wayland" | "x11" | "windows" | "unknown"
   appVersion: string;
   configPath: string;
+  regionGuess: string;
 }
 
 export type TabId = "library" | "market" | "tools" | "browser" | "community" | "settings";

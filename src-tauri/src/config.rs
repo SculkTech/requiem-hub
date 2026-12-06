@@ -8,6 +8,7 @@
 //! - No secrets here, ever. API keys go to the OS keyring in later steps.
 
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -27,6 +28,7 @@ pub enum BrowserMode {
 pub struct BrowserCfg {
     pub mode: BrowserMode,
     pub firefox_path: String,
+    pub profile_dir: String,
     pub apply_user_chrome: bool,
     pub close_with_hub: bool,
 }
@@ -35,6 +37,7 @@ impl Default for BrowserCfg {
         Self {
             mode: BrowserMode::External,
             firefox_path: String::new(),
+            profile_dir: String::new(),
             apply_user_chrome: true,
             close_with_hub: false,
         }
@@ -98,6 +101,50 @@ impl Default for UiCfg {
     }
 }
 
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct SteamCfg {
+    pub enabled: bool,
+    /// Steam folder, if auto-detect picks the wrong one.
+    pub root_override: String,
+    /// Which Steam account's playtime to show (userdata folder number). Empty = most recent.
+    pub userdata_id: String,
+}
+impl Default for SteamCfg {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            root_override: String::new(),
+            userdata_id: String::new(),
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(default)]
+pub struct LibraryCfg {
+    pub steam: SteamCfg,
+}
+
+/// Per-tool settings, keyed by the tool id from tools.registry.toml.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct ToolCfg {
+    pub enabled: bool,
+    pub pinned: bool,
+    /// Program the user picked with "Browse". Empty = auto-detect.
+    pub exe: String,
+}
+impl Default for ToolCfg {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            pinned: false,
+            exe: String::new(),
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 #[serde(default)]
 pub struct PrivacyCfg {
@@ -114,6 +161,8 @@ pub struct AppConfig {
     pub discord: DiscordCfg,
     pub ui: UiCfg,
     pub privacy: PrivacyCfg,
+    pub library: LibraryCfg,
+    pub tools: BTreeMap<String, ToolCfg>,
 }
 impl Default for AppConfig {
     fn default() -> Self {
@@ -125,6 +174,8 @@ impl Default for AppConfig {
             discord: Default::default(),
             ui: Default::default(),
             privacy: Default::default(),
+            library: Default::default(),
+            tools: Default::default(),
         }
     }
 }
@@ -205,6 +256,8 @@ pub fn parse(text: &str) -> (AppConfig, Vec<String>) {
         discord: section(&table, "discord", &mut warn),
         ui: section(&table, "ui", &mut warn),
         privacy: section(&table, "privacy", &mut warn),
+        library: section(&table, "library", &mut warn),
+        tools: section(&table, "tools", &mut warn),
     };
     warn.extend(cfg.sanitize());
     (cfg, warn)

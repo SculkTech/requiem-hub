@@ -4,19 +4,23 @@ One desktop app for your games, mod tools and game deals, dressed in the **Requi
 
 Runs on **Linux** (Wayland and X11) and **Windows 10/11**. Built with Tauri 2 (Rust) and React.
 
-> Status: **step 1 of 5 (skeleton)**. The screens and settings work; the library and deals show sample data for now.
+> Status: **step 2 of 5 (library)**. Real Steam library, mod tools, setup wizard, Firefox button and a Discord window work. Market deals still show sample prices.
 
 ## What's planned
 
 | Step | What you get |
 |---|---|
 | 1. Skeleton ✅ | Window, tabs, side panel, Requiem buttons, settings saved to `config.toml` |
-| 2. Library | Real Steam games with playtime and covers, PLAY, mod-tool detection, first-run setup, Firefox button |
+| 2. Library ✅ | Real Steam games with playtime and covers, PLAY, mod-tool detection, first-run setup, Firefox button |
 | 3. Market | Steam vs GOG prices via IsThereAnyDeal (your own free key) |
 | 4. Extras | GOG (Galaxy on Windows, Heroic/Lutris/minigalaxy on Linux), CurseForge (your own key), Discord "Playing …" |
 | 5. Polish | First real release (`v0.1.0`) |
 
 Things it will **not** do, on purpose: show Discord friends or chat (Discord doesn't allow it for unapproved apps), put Firefox *inside* the window (impossible on Wayland), buy things inside the app, ship anyone's API keys, or write to Steam/GOG's own files.
+
+## Discord
+
+"Open Discord here" opens Discord's own web app (discord.com/app) in a window beside the hub. You sign in there yourself, the same as in any browser. That window can only load Discord's site and has no access to the hub's commands or your files. Links posted in chat open in your normal browser.
 
 ## Where your settings live
 

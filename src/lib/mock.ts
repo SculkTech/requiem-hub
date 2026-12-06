@@ -1,5 +1,5 @@
 // Placeholder data for the M0 skeleton. Step 2 replaces the library with a real Steam scan.
-import type { Deal, Game, LauncherTool } from "./types";
+import type { Deal, Game, ToolInfo } from "./types";
 
 const steam = (appid: string, title: string, minutes: number, installed = true): Game => ({
   id: `steam:${appid}`,
@@ -33,17 +33,21 @@ export const MOCK_GAMES: Game[] = [
   },
 ];
 
-export const MOCK_TOOLS: LauncherTool[] = [
-  { id: "rimsort", name: "RimSort", kind: "mod_manager", os: { windows: true, linux: true }, detected: false, pinnedToQuickBar: true },
-  { id: "vortex", name: "Vortex", kind: "mod_manager", os: { windows: true, linux: false, linuxNote: "Windows only. Wine is unsupported." }, detected: false, pinnedToQuickBar: false },
-  { id: "deadlock_mod_manager", name: "Deadlock Mod Manager", kind: "mod_manager", os: { windows: true, linux: true }, detected: false, pinnedToQuickBar: false },
-  { id: "genlauncher", name: "GenLauncher", kind: "mod_manager", os: { windows: true, linux: false, linuxNote: "Windows only." }, detected: false, pinnedToQuickBar: false },
-  { id: "age_of_the_ring", name: "Age of the Ring", kind: "launcher", os: { windows: true, linux: false, linuxNote: "Lutris/Wine only, may fail." }, detected: false, pinnedToQuickBar: false },
-  { id: "hytale", name: "Hytale Launcher", kind: "launcher", os: { windows: true, linux: true }, detected: false, pinnedToQuickBar: false },
-  { id: "vintage_story", name: "Vintage Story", kind: "game", os: { windows: true, linux: true }, detected: false, pinnedToQuickBar: false },
-  { id: "gameranger", name: "GameRanger", kind: "launcher", os: { windows: true, linux: false, linuxNote: "Windows and Mac only." }, detected: false, pinnedToQuickBar: false },
-  { id: "vscodium", name: "VSCodium", kind: "utility", os: { windows: true, linux: true }, detected: false, pinnedToQuickBar: false },
-  { id: "razer_cortex", name: "Razer Cortex", kind: "utility", os: { windows: true, linux: false, linuxNote: "Windows only." }, detected: false, pinnedToQuickBar: false },
+const tool = (id: string, name: string, kind: ToolInfo["kind"], linux: boolean, linuxNote?: string, bound: string[] = []): ToolInfo => ({
+  id, name, kind, os: { windows: true, linux, linuxNote }, detected: false, boundGameIds: bound, enabled: true, pinned: id === "rimsort", supportedHere: linux,
+});
+
+export const MOCK_TOOLS: ToolInfo[] = [
+  tool("rimsort", "RimSort", "mod_manager", true, undefined, ["steam:294100"]),
+  tool("vortex", "Vortex", "mod_manager", false, "Windows only. Wine is unsupported."),
+  tool("deadlock_mod_manager", "Deadlock Mod Manager", "mod_manager", true),
+  tool("genlauncher", "GenLauncher", "mod_manager", false, "Windows only."),
+  tool("age_of_the_ring", "Age of the Ring", "launcher", false, "Lutris/Wine only, may fail."),
+  tool("hytale", "Hytale Launcher", "launcher", true),
+  tool("vintage_story", "Vintage Story", "game", true),
+  tool("gameranger", "GameRanger", "launcher", false, "Windows and Mac only."),
+  tool("vscodium", "VSCodium", "utility", true),
+  tool("razer_cortex", "Razer Cortex", "utility", false, "Windows only."),
 ];
 
 const usd = (cents: number) => ({ amountMinor: cents, currency: "USD" });

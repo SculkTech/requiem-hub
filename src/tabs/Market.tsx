@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import type { Deal, Money, Store } from "../lib/types";
 import { MOCK_DEALS } from "../lib/mock";
-import { openUrl } from "../lib/backend";
+import { browserOpen, openUrl } from "../lib/backend";
 import { PageHeader, SmallButton } from "../components/Slab";
 
 const fmt = (m: Money) => new Intl.NumberFormat(undefined, { style: "currency", currency: m.currency }).format(m.amountMinor / 100);
@@ -31,7 +31,7 @@ function DealTile({ deal, only }: { deal: Deal; only?: Store }) {
           <button
             key={l.store}
             type="button"
-            onClick={() => openUrl(l.url)}
+            onClick={() => browserOpen(l.url).catch(() => openUrl(l.url))}
             className="flex items-center gap-2 bg-field px-2 py-1 text-left text-[12px] hover:outline-2 hover:outline-glow/55"
             title={`Open the ${l.store === "steam" ? "Steam" : "GOG"} store page`}
           >

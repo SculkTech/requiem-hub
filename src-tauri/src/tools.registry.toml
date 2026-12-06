@@ -1,0 +1,82 @@
+# Built-in list of mod managers, launchers and utilities the hub knows how to find.
+# Paths are common install spots; anything not found can be picked with "Browse".
+# bind_games uses "<source>:<id>", e.g. "steam:294100" for RimWorld.
+schema_version = 1
+
+[[tool]]
+id = "rimsort"
+name = "RimSort"
+kind = "mod_manager"
+bind_games = ["steam:294100"]
+os = { windows = true, linux = true }
+windows = { registry_display_names = ["RimSort"], paths = ['%LOCALAPPDATA%\Programs\RimSort\RimSort.exe', '%PROGRAMFILES%\RimSort\RimSort.exe'] }
+linux = { desktop_ids = ["rimsort.desktop", "RimSort.desktop", "io.github.rimsort.RimSort.desktop"], paths = ["~/Applications/RimSort*.AppImage", "~/Applications/RimSort/RimSort", "~/.local/bin/RimSort", "~/RimSort/RimSort"], exec = ["RimSort"] }
+
+[[tool]]
+id = "vortex"
+name = "Vortex"
+kind = "mod_manager"
+os = { windows = true, linux = false, linux_note = "No official Linux build. Wine is unsupported." }
+windows = { registry_display_names = ["Vortex"], paths = ['%PROGRAMFILES%\Black Tree Gaming Ltd\Vortex\Vortex.exe'] }
+
+[[tool]]
+id = "deadlock_mod_manager"
+name = "Deadlock Mod Manager"
+kind = "mod_manager"
+bind_games = ["steam:1422450"]
+os = { windows = true, linux = true }
+windows = { registry_display_names = ["Deadlock Mod Manager"], paths = ['%LOCALAPPDATA%\Programs\Deadlock Mod Manager\Deadlock Mod Manager.exe', '%LOCALAPPDATA%\Deadlock Mod Manager\Deadlock Mod Manager.exe'] }
+linux = { flatpak_ids = ["dev.stormix.deadlock-mod-manager"], desktop_ids = ["dev.stormix.deadlock-mod-manager.desktop", "deadlock-mod-manager.desktop"], exec = ["deadlock-mod-manager"] }
+
+[[tool]]
+id = "genlauncher"
+name = "GenLauncher"
+kind = "launcher"
+bind_games = ["steam:2229870", "steam:2732960"]
+os = { windows = true, linux = false, linux_note = "Windows only." }
+windows = { paths = ['%USERPROFILE%\Documents\GenLauncher\GenLauncher.exe'] }
+
+[[tool]]
+id = "age_of_the_ring"
+name = "Age of the Ring"
+kind = "launcher"
+os = { windows = true, linux = false, linux_note = "Lutris/Wine only, may fail." }
+windows = { registry_display_names = ["Age of the Ring"], paths = [] }
+
+[[tool]]
+id = "hytale"
+name = "Hytale Launcher"
+kind = "game"
+os = { windows = true, linux = true }
+windows = { registry_display_names = ["Hytale"], paths = ['%APPDATA%\Hytale\Hytale Launcher.exe', '%LOCALAPPDATA%\Programs\Hytale\Hytale Launcher.exe'] }
+linux = { flatpak_ids = ["com.hypixel.HytaleLauncher"] }
+
+[[tool]]
+id = "vintage_story"
+name = "Vintage Story"
+kind = "game"
+os = { windows = true, linux = true }
+windows = { registry_display_names = ["Vintage Story"], paths = ['%APPDATA%\Vintagestory\Vintagestory.exe'] }
+linux = { flatpak_ids = ["at.vintagestory.VintageStory"], paths = ["~/vintagestory/Vintagestory", "~/.local/share/vintagestory/Vintagestory", "~/ApplicationData/vintagestory/Vintagestory"] }
+
+[[tool]]
+id = "gameranger"
+name = "GameRanger"
+kind = "launcher"
+os = { windows = true, linux = false, linux_note = "Windows and Mac only." }
+windows = { registry_display_names = ["GameRanger"], paths = ['%PROGRAMFILES(X86)%\GameRanger\GameRanger.exe', '%APPDATA%\GameRanger\GameRanger.exe'] }
+
+[[tool]]
+id = "vscodium"
+name = "VSCodium"
+kind = "utility"
+os = { windows = true, linux = true }
+windows = { registry_display_names = ["VSCodium"], paths = ['%LOCALAPPDATA%\Programs\VSCodium\VSCodium.exe', '%PROGRAMFILES%\VSCodium\VSCodium.exe'] }
+linux = { flatpak_ids = ["com.vscodium.codium"], desktop_ids = ["codium.desktop"], exec = ["codium"] }
+
+[[tool]]
+id = "razer_cortex"
+name = "Razer Cortex"
+kind = "utility"
+os = { windows = true, linux = false, linux_note = "Windows only." }
+windows = { registry_display_names = ["Razer Cortex"], paths = ['%PROGRAMFILES(X86)%\Razer\Razer Cortex\RazerCortex.exe'] }

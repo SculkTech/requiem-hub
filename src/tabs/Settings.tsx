@@ -1,17 +1,18 @@
 import { useState } from "react";
 import type { AppConfig, SystemInfo } from "../lib/types";
-import { PageHeader, PlayButton, RowButton, Toggle } from "../components/Slab";
+import { PageHeader, PlayButton, RowButton, SmallButton, Toggle } from "../components/Slab";
 
-type Cat = "general" | "browser" | "market" | "discord" | "about";
+type Cat = "general" | "library" | "browser" | "market" | "discord" | "about";
 const CATS: { id: Cat; label: string }[] = [
   { id: "general", label: "General" },
+  { id: "library", label: "Library" },
   { id: "browser", label: "Browser" },
   { id: "market", label: "Market" },
   { id: "discord", label: "Discord" },
   { id: "about", label: "About" },
 ];
 
-export function Settings({ config, sys, onSave }: { config: AppConfig; sys: SystemInfo; onSave: (c: AppConfig) => Promise<void> }) {
+export function Settings({ config, sys, onSave, onRunWizard }: { config: AppConfig; sys: SystemInfo; onSave: (c: AppConfig) => Promise<void>; onRunWizard: () => void }) {
   const [cat, setCat] = useState<Cat>("general");
   const [draft, setDraft] = useState<AppConfig>(config);
   const [saved, setSaved] = useState<string>("");
@@ -51,6 +52,22 @@ export function Settings({ config, sys, onSave }: { config: AppConfig; sys: Syst
               <Toggle label="Animated background" checked={draft.ui.animated_background} onChange={(v) => set("ui", { animated_background: v })} hint="The turning gear core behind the screens." />
               <Toggle label="Reduce motion" checked={draft.ui.reduce_motion} onChange={(v) => set("ui", { reduce_motion: v })} hint="Turns off slides, pulses and arrow fills." />
               <Toggle label="Send telemetry" checked={false} disabled onChange={() => {}} hint="Never. This app has no telemetry at all." />
+              <div className="mt-4 w-48">
+                <SmallButton className="w-full" onClick={onRunWizard}>Run setup again</SmallButton>
+              </div>
+            </>
+          )}
+          {cat === "library" && (
+            <>
+              <Toggle label="Read my Steam library" checked={draft.library.steam.enabled} onChange={(v) => setDraft((d) => ({ ...d, library: { steam: { ...d.library.steam, enabled: v } } }))} hint="Read-only. The hub never changes Steam's files." />
+              <label className="mt-3 block text-[12px] text-steel-3">
+                Steam folder (leave empty to find it automatically)
+                <input className="field mt-1 block w-[420px]" value={draft.library.steam.root_override} onChange={(e) => setDraft((d) => ({ ...d, library: { steam: { ...d.library.steam, root_override: e.target.value } } }))} placeholder={sys.os === "windows" ? "C:\\Program Files (x86)\\Steam" : "~/.local/share/Steam"} />
+              </label>
+              <label className="mt-3 block text-[12px] text-steel-3">
+                Steam account number for playtime (leave empty for the last one used)
+                <input className="field mt-1 block w-48" value={draft.library.steam.userdata_id} onChange={(e) => setDraft((d) => ({ ...d, library: { steam: { ...d.library.steam, userdata_id: e.target.value.replace(/\D/g, "") } } }))} />
+              </label>
             </>
           )}
           {cat === "browser" && (
