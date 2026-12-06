@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
-import { dockPlace, panelHide, panelShow, type PanelName } from "../lib/backend";
+import { dockPlace, panelHide, panelShow, type DockSlot, type PanelName } from "../lib/backend";
 
 type Box = { x: number; y: number; w: number; h: number };
 
@@ -61,13 +61,13 @@ export function PanelHost({ name, hidden, className }: { name: PanelName; hidden
 }
 
 /** Reserves the spot a docked tool's own window is held over (Windows snap-dock). */
-export function DockHost({ hidden, className, children }: { hidden?: boolean; className?: string; children?: ReactNode }) {
+export function DockHost({ slot, hidden, className, children }: { slot: DockSlot; hidden?: boolean; className?: string; children?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useTrackedBox(
     ref,
     hidden,
-    (b) => dockPlace(b).catch(() => {}),
-    () => dockPlace(null).catch(() => {}),
+    (b) => dockPlace(slot, b).catch(() => {}),
+    () => dockPlace(slot, null).catch(() => {}),
   );
   return (
     <div ref={ref} className={`relative bg-ink ${className ?? ""}`}>

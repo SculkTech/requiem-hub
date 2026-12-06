@@ -30,6 +30,8 @@ pub enum BrowserMode {
 pub struct BrowserCfg {
     pub mode: BrowserMode,
     pub firefox_path: String,
+    /// Your own browser's program, docked in the Browser tab ("Docked" mode).
+    pub custom_path: String,
     pub profile_dir: String,
     pub apply_user_chrome: bool,
     pub close_with_hub: bool,
@@ -39,6 +41,7 @@ impl Default for BrowserCfg {
         Self {
             mode: BrowserMode::Builtin,
             firefox_path: String::new(),
+            custom_path: String::new(),
             profile_dir: String::new(),
             apply_user_chrome: true,
             close_with_hub: false,
@@ -186,6 +189,7 @@ pub struct LibraryCfg {
     pub gog: GogCfg,
     pub curseforge: CurseForgeCfg,
     pub r2modman: R2modmanCfg,
+    pub itch: GogCfg,
     pub folders: Vec<FolderCfg>,
 }
 

@@ -30,7 +30,7 @@ export function ModsTools(props: {
   const docked = props.tools.find((t) => t.id === dock.toolId);
 
   useEffect(() => {
-    if (canDock) dockPoll().then(setDock).catch(() => {});
+    if (canDock) dockPoll("tools").then(setDock).catch(() => {});
   }, [canDock]);
 
   // While waiting, look for the window every second; once docked, notice when it closes.
@@ -39,11 +39,11 @@ export function ModsTools(props: {
     const id = window.setInterval(
       () => {
         if (dock.waiting && !dock.docked && Date.now() - waitSince.current > WAIT_MS) {
-          dockUndock().then(setDock).catch(() => {});
+          dockUndock("tools").then(setDock).catch(() => {});
           onError(`${docked?.name ?? "The tool"} didn't open a window the hub could dock, so it was left as a normal window.`);
           return;
         }
-        dockPoll()
+        dockPoll("tools")
           .then((st) => {
             if (st.frozen) onError(`${docked?.name ?? "The tool"} stopped responding, so it was undocked into its own window.`);
             setDock(st);
@@ -71,7 +71,7 @@ export function ModsTools(props: {
           right={
             <div className="flex gap-[8px]">
               <SmallButton className="w-28" onClick={() => setShowList(true)}>All tools</SmallButton>
-              <SmallButton className="w-28" title="Give the tool back its own window" onClick={() => dockUndock().then(setDock).catch(() => {})}>
+              <SmallButton className="w-28" title="Give the tool back its own window" onClick={() => dockUndock("tools").then(setDock).catch(() => {})}>
                 Undock
               </SmallButton>
             </div>
@@ -79,7 +79,7 @@ export function ModsTools(props: {
         >
           {docked?.name ?? "Tool"}
         </PageHeader>
-        <DockHost hidden={props.suspended || !dock.docked} className="min-h-0 flex-1">
+        <DockHost slot="tools" hidden={props.suspended || !dock.docked} className="min-h-0 flex-1">
           {dock.docked ? "" : `Waiting for ${docked?.name ?? "the tool"} to open…`}
         </DockHost>
       </div>

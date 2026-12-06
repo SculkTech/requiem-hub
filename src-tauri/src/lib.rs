@@ -3,6 +3,7 @@ mod curseforge;
 mod dock;
 mod firefox;
 mod gog;
+mod itch;
 mod market;
 mod minecraft;
 mod models;
@@ -30,7 +31,7 @@ struct Hub {
     /// Steam account (userdata number) found by the last library scan.
     steam_account: Mutex<Option<String>>,
     /// Box (CSS px, in the main window) the docked tool should cover; None = hidden.
-    dock_box: Mutex<Option<(f64, f64, f64, f64)>>,
+    dock_box: Mutex<std::collections::BTreeMap<String, (f64, f64, f64, f64)>>,
     firefox: Mutex<firefox::Running>,
 }
 
@@ -154,7 +155,7 @@ async fn library_scan(app: AppHandle) -> CmdResult<LibraryResult> {
     let hub = app.state::<Hub>();
     let cfg = hub.cfg();
     let lib = cfg.library.clone();
-    let (scan, gog_scan, cf, mc, r2) = tauri::async_runtime::spawn_blocking(move || {
+    let (scan, gog_scan, cf, mc, r2, it) = tauri::async_runtime::spawn_blocking(move || {
         let s = lib
             .steam
             .enabled
@@ -177,7 +178,8 @@ async fn library_scan(app: AppHandle) -> CmdResult<LibraryResult> {
         } else {
             Vec::new()
         };
-        (s, g, c, m, r)
+        let i = lib.itch.enabled.then(itch::scan);
+        (s, g, c, m, r, i)
     })
     .await
     .map_err(|e| err("IO", e.to_string()))?;
@@ -218,6 +220,10 @@ async fn library_scan(app: AppHandle) -> CmdResult<LibraryResult> {
         }
     }
     games.extend(mc);
+    if let Some((g, warn)) = it {
+        warnings.extend(warn);
+        games.extend(g);
+    }
     // r2modman profiles borrow their game's Steam art.
     for mut p in r2 {
         if let Some(s) = games
@@ -234,6 +240,18 @@ async fn library_scan(app: AppHandle) -> CmdResult<LibraryResult> {
         a.clone_from(&account_id);
     }
     bind_tools(&mut games, &cfg);
+    // The user's own art wins over everything else.
+    let art = art_dir(&hub);
+    if art.is_dir() {
+        let _ = app.asset_protocol_scope().allow_directory(&art, false);
+        for g in games.iter_mut() {
+            if let Some(p) = art_file(&art, &g.id) {
+                let p = Some(p.display().to_string());
+                g.cover_path.clone_from(&p);
+                g.header_path = p;
+            }
+        }
+    }
     *hub.games.lock().map_err(|e| err("IO", e.to_string()))? = games.clone();
     Ok(LibraryResult {
         games,
@@ -241,6 +259,114 @@ async fn library_scan(app: AppHandle) -> CmdResult<LibraryResult> {
         account_id,
         warnings,
     })
+}
+
+// ---------- custom art ----------
+
+const ART_EXT: [&str; 4] = ["png", "jpg", "jpeg", "webp"];
+
+fn art_dir(hub: &Hub) -> std::path::PathBuf {
+    hub.app_data.join("art")
+}
+
+/// File-name-safe key for a game id ("steam:294100" -> "steam_294100").
+fn art_key(game_id: &str) -> String {
+    game_id
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect()
+}
+
+/// Saved as "<key>~<time>.<ext>": a new name per pick, so the picture never shows stale.
+fn art_file(dir: &std::path::Path, game_id: &str) -> Option<std::path::PathBuf> {
+    let prefix = format!("{}~", art_key(game_id));
+    std::fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| {
+            p.is_file()
+                && p.file_name()
+                    .is_some_and(|n| n.to_string_lossy().starts_with(&prefix))
+        })
+}
+
+fn art_remove(dir: &std::path::Path, game_id: &str) {
+    while let Some(p) = art_file(dir, game_id) {
+        if std::fs::remove_file(p).is_err() {
+            break;
+        }
+    }
+}
+
+/// Pick a picture for a game. The file is copied into the hub's own folder,
+/// so moving or deleting the original doesn't break it. Returns true if set.
+#[tauri::command]
+async fn art_pick(app: AppHandle, game_id: String) -> CmdResult<bool> {
+    let hub = app.state::<Hub>();
+    find_any_game(&hub, &game_id)?;
+    let Some(picked) = app
+        .dialog()
+        .file()
+        .set_title("Pick a picture for this game")
+        .add_filter("Pictures", &ART_EXT)
+        .blocking_pick_file()
+    else {
+        return Ok(false);
+    };
+    let src = picked.into_path().map_err(|e| err("IO", e.to_string()))?;
+    let ext = src
+        .extension()
+        .map(|e| e.to_string_lossy().to_lowercase())
+        .filter(|e| ART_EXT.contains(&e.as_str()))
+        .ok_or_else(|| err("IO", "Please pick a PNG, JPG or WebP picture."))?;
+    let size = std::fs::metadata(&src)
+        .map_err(|e| err("IO", e.to_string()))?
+        .len();
+    if size > 25 * 1024 * 1024 {
+        return Err(err("IO", "That picture is over 25 MB. Pick a smaller one."));
+    }
+    let dir = art_dir(&hub);
+    std::fs::create_dir_all(&dir).map_err(|e| err("IO", e.to_string()))?;
+    art_remove(&dir, &game_id);
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or_default();
+    std::fs::copy(
+        &src,
+        dir.join(format!("{}~{stamp}.{ext}", art_key(&game_id))),
+    )
+    .map_err(|e| err("IO", e.to_string()))?;
+    Ok(true)
+}
+
+/// Go back to the game's normal art.
+#[tauri::command]
+fn art_clear(hub: State<'_, Hub>, game_id: String) -> CmdResult<()> {
+    art_remove(&art_dir(&hub), &game_id);
+    Ok(())
+}
+
+fn find_any_game(hub: &Hub, game_id: &str) -> CmdResult<Game> {
+    hub.games
+        .lock()
+        .map_err(|e| err("IO", e.to_string()))?
+        .iter()
+        .find(|g| g.id == game_id)
+        .cloned()
+        .ok_or_else(|| {
+            err(
+                "NOT_FOUND",
+                "That game isn't in the library. Try rescanning.",
+            )
+        })
 }
 
 /// Opens a game's folder in the file manager.
@@ -292,7 +418,7 @@ fn game_launch(
         if !game.bound_tool_ids.contains(&tid) {
             return Err(err("NOT_FOUND", "That tool isn't linked to this game."));
         }
-        return launch_tool(&hub, &tid, &[]);
+        return launch_tool(&hub, &tid, &[]).map(|_| ());
     }
     if game.source == SourceKind::R2modman {
         if let Some(spec) = r2modman_modded(&hub, &game)? {
@@ -303,7 +429,7 @@ fn game_launch(
     }
     match &game.launch {
         LaunchSpec::Uri { uri } => open_uri(&app, uri),
-        LaunchSpec::Tool { tool_id, args } => launch_tool(&hub, tool_id, args),
+        LaunchSpec::Tool { tool_id, args } => launch_tool(&hub, tool_id, args).map(|_| ()),
         spec => tools::spawn(spec).map(|_| ()).map_err(|e| err("IO", e)),
     }
 }
@@ -358,11 +484,12 @@ async fn tools_list(app: AppHandle) -> Vec<ToolInfo> {
 
 #[tauri::command]
 fn tool_launch(hub: State<'_, Hub>, tool_id: String) -> CmdResult<()> {
-    launch_tool(&hub, &tool_id, &[])
+    launch_tool(&hub, &tool_id, &[]).map(|_| ())
 }
 
 /// Start a registry tool, optionally with extra arguments (e.g. Prism's `--launch <pack>`).
-fn launch_tool(hub: &Hub, tool_id: &str, extra: &[String]) -> CmdResult<()> {
+/// Returns the new process id.
+fn launch_tool(hub: &Hub, tool_id: &str, extra: &[String]) -> CmdResult<u32> {
     let def = tools::find_def(tool_id).ok_or_else(|| err("NOT_FOUND", "Unknown tool"))?;
     let cfg = hub.cfg();
     let found = tools::resolve(&def, cfg.tools.get(tool_id)).ok_or_else(|| {
@@ -381,12 +508,19 @@ fn launch_tool(hub: &Hub, tool_id: &str, extra: &[String]) -> CmdResult<()> {
         }
         _ => {}
     }
-    tools::spawn(&spec)
-        .map(|_| ())
-        .map_err(|e| err("IO", format!("Could not start {}: {e}", def.name)))
+    tools::spawn(&spec).map_err(|e| err("IO", format!("Could not start {}: {e}", def.name)))
 }
 
 // ---------- snap-dock ----------
+// Slots: "tools" (Mods & Tools) and "browser" (your own browser in the Browser tab).
+
+fn dock_slot(slot: &str) -> CmdResult<&'static str> {
+    match slot {
+        "tools" => Ok("tools"),
+        "browser" => Ok("browser"),
+        _ => Err(err("NOT_FOUND", "Unknown dock")),
+    }
+}
 
 /// Start a tool and dock its window into the Mods & Tools screen (Windows).
 #[tauri::command]
@@ -402,71 +536,92 @@ fn dock_launch(
             format!("{} wasn't found. Use Browse to point at it.", def.name),
         )
     })?;
-    launch_tool(&hub, &tool_id, &[])?;
-    #[cfg(windows)]
-    {
-        let exe = match &found.launch {
-            LaunchSpec::Exec { exe, .. } => exe.clone(),
-            _ => found.location.clone(),
-        };
-        let st = dock::begin(&tool_id, &exe);
-        place_dock(&window, &hub);
-        Ok(st)
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = (window, found);
-        Ok(dock::state())
-    }
+    let pid = launch_tool(&hub, &tool_id, &[])?;
+    let exe = match &found.launch {
+        LaunchSpec::Exec { exe, .. } => exe.clone(),
+        _ => found.location.clone(),
+    };
+    Ok(start_dock(&window, &hub, "tools", &tool_id, &exe, pid))
 }
 
-#[tauri::command]
-fn dock_poll(window: tauri::Window, hub: State<'_, Hub>) -> dock::DockState {
-    let st = dock::poll();
-    if st.docked {
-        place_dock(&window, &hub);
-    }
+#[cfg(windows)]
+fn start_dock(
+    window: &tauri::Window,
+    hub: &Hub,
+    slot: &str,
+    id: &str,
+    exe: &str,
+    pid: u32,
+) -> dock::DockState {
+    let st = dock::begin(slot, id, exe, pid);
+    place_dock(window, hub);
     st
 }
 
-/// The Mods & Tools screen reports the box for the docked tool (CSS px), or hides it.
+#[cfg(not(windows))]
+fn start_dock(_: &tauri::Window, _: &Hub, _: &str, _: &str, _: &str, _: u32) -> dock::DockState {
+    dock::DockState::default()
+}
+
 #[tauri::command]
+fn dock_poll(
+    window: tauri::Window,
+    hub: State<'_, Hub>,
+    slot: String,
+) -> CmdResult<dock::DockState> {
+    let st = dock::poll(dock_slot(&slot)?);
+    if st.docked {
+        place_dock(&window, &hub);
+    }
+    Ok(st)
+}
+
+/// A screen reports the box (CSS px) its docked window should cover, or hides it.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
 fn dock_place(
     window: tauri::Window,
     hub: State<'_, Hub>,
+    slot: String,
     x: f64,
     y: f64,
     w: f64,
     h: f64,
     visible: bool,
-) {
+) -> CmdResult<()> {
+    let slot = dock_slot(&slot)?;
     if let Ok(mut b) = hub.dock_box.lock() {
-        *b = visible.then_some((x, y, w, h));
+        if visible {
+            b.insert(slot.to_string(), (x, y, w, h));
+        } else {
+            b.remove(slot);
+        }
     }
     place_dock(&window, &hub);
+    Ok(())
 }
 
 #[tauri::command]
-fn dock_undock(hub: State<'_, Hub>) -> dock::DockState {
+fn dock_undock(hub: State<'_, Hub>, slot: String) -> CmdResult<dock::DockState> {
+    let slot = dock_slot(&slot)?;
     if let Ok(mut b) = hub.dock_box.lock() {
-        *b = None;
+        b.remove(slot);
     }
-    dock::undock()
+    Ok(dock::undock(Some(slot)))
 }
 
-/// CSS box in the window -> screen pixels, then move the tool there.
+/// CSS boxes in the window -> screen pixels, then move each docked window there.
 fn place_dock(window: &tauri::Window, hub: &Hub) {
-    let rect = hub
-        .dock_box
-        .lock()
-        .ok()
-        .and_then(|b| *b)
-        .and_then(|(x, y, w, h)| {
-            let pos = window.inner_position().ok()?;
-            let k = window.scale_factor().ok()?;
-            if window.is_minimized().unwrap_or(false) {
-                return None;
-            }
+    let boxes = hub.dock_box.lock().map(|b| b.clone()).unwrap_or_default();
+    let origin = (|| {
+        if window.is_minimized().unwrap_or(false) {
+            return None;
+        }
+        Some((window.inner_position().ok()?, window.scale_factor().ok()?))
+    })();
+    for slot in ["tools", "browser"] {
+        let rect = origin.as_ref().and_then(|(pos, k)| {
+            let (x, y, w, h) = *boxes.get(slot)?;
             Some((
                 pos.x + (x * k).round() as i32,
                 pos.y + (y * k).round() as i32,
@@ -474,7 +629,67 @@ fn place_dock(window: &tauri::Window, hub: &Hub) {
                 (h * k).round() as i32,
             ))
         });
-    dock::place(rect);
+        dock::place(slot, rect);
+    }
+}
+
+// ---------- your own browser, docked ----------
+
+/// The browser the Browser tab docks: the one you picked, else Firefox.
+fn dock_browser_exe(cfg: &AppConfig) -> Option<String> {
+    let picked = cfg.browser.custom_path.trim();
+    if !picked.is_empty() && std::path::Path::new(picked).is_file() {
+        return Some(picked.to_string());
+    }
+    firefox::detect(&cfg.browser.firefox_path)
+        .path
+        .filter(|p| p.to_lowercase().ends_with(".exe"))
+}
+
+/// Start your browser (optionally at a link) and dock it into the Browser tab (Windows).
+#[tauri::command]
+fn browser_dock(
+    window: tauri::Window,
+    hub: State<'_, Hub>,
+    url: Option<String>,
+) -> CmdResult<dock::DockState> {
+    let url = url.unwrap_or_default();
+    if !(url.is_empty() || url.starts_with("https://")) {
+        return Err(err("UNSUPPORTED", "Only https:// links can be opened."));
+    }
+    let exe = dock_browser_exe(&hub.cfg()).ok_or_else(|| {
+        err(
+            "NOT_FOUND",
+            "No browser picked yet. Use Pick browser to choose its program.",
+        )
+    })?;
+    let args = if url.is_empty() { vec![] } else { vec![url] };
+    let pid = tools::spawn(&LaunchSpec::Exec {
+        exe: exe.clone(),
+        args,
+    })
+    .map_err(|e| err("IO", format!("Could not start your browser: {e}")))?;
+    Ok(start_dock(&window, &hub, "browser", "browser", &exe, pid))
+}
+
+/// Native file picker for the browser to dock. Runs in Rust so the webview never supplies a path.
+#[tauri::command]
+async fn browser_pick(app: AppHandle) -> CmdResult<AppConfig> {
+    let mut dlg = app.dialog().file().set_title("Pick your browser's program");
+    if cfg!(windows) {
+        dlg = dlg.add_filter("Programs", &["exe"]);
+    }
+    let hub = app.state::<Hub>();
+    let Some(picked) = dlg.blocking_pick_file() else {
+        return Ok(hub.cfg());
+    };
+    let path = picked.into_path().map_err(|e| err("IO", e.to_string()))?;
+    let path = std::fs::canonicalize(&path).map_or(path, |p| plain_path(&p));
+    if !path.is_file() || path.to_string_lossy().starts_with("\\\\") {
+        return Err(err("IO", "Please pick a program file on this computer."));
+    }
+    hub.update(|c| c.browser.custom_path = path.display().to_string())?;
+    Ok(hub.cfg())
 }
 
 // ---------- Minecraft mods ----------
@@ -486,7 +701,7 @@ fn find_game(hub: &Hub, game_id: &str) -> CmdResult<Game> {
         .iter()
         .find(|g| g.id == game_id)
         .cloned()
-        .filter(minecraft::is_minecraft)
+        .filter(|g| minecraft::is_minecraft(g) || g.source == SourceKind::R2modman)
         .ok_or_else(|| {
             err(
                 "NOT_FOUND",
@@ -786,7 +1001,8 @@ async fn window_split(app: AppHandle, tab: String) -> CmdResult<()> {
                 format!("ui-{n}"),
                 tauri::WebviewUrl::App(format!("index.html?solo={tab}").into()),
             )
-            .auto_resize(),
+            .auto_resize()
+            .disable_drag_drop_handler(),
             tauri::LogicalPosition::new(0.0, 0.0),
             size,
         )
@@ -870,7 +1086,9 @@ pub fn run() {
                 .to_logical::<f64>(window.scale_factor()?);
             window.add_child(
                 tauri::WebviewBuilder::new("main", tauri::WebviewUrl::App(Default::default()))
-                    .auto_resize(),
+                    .auto_resize()
+                    // Let the page handle drag and drop (games onto folders).
+                    .disable_drag_drop_handler(),
                 tauri::LogicalPosition::new(0.0, 0.0),
                 size,
             )?;
@@ -886,7 +1104,7 @@ pub fn run() {
                     tauri::WindowEvent::Focused(true) => dock::bring_to_front(),
                     // Give the tool its frame back before the hub goes away.
                     tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed => {
-                        dock::undock();
+                        dock::undock(None);
                     }
                     _ => {}
                 }
@@ -897,7 +1115,7 @@ pub fn run() {
                 config: Mutex::new(cfg),
                 games: Mutex::new(vec![]),
                 steam_account: Mutex::new(None),
-                dock_box: Mutex::new(None),
+                dock_box: Mutex::new(std::collections::BTreeMap::new()),
                 firefox: Mutex::new(firefox::Running::default()),
             });
             Ok(())
@@ -928,6 +1146,10 @@ pub fn run() {
             mods_open_folder,
             market_wishlist,
             dock_launch,
+            browser_dock,
+            browser_pick,
+            art_pick,
+            art_clear,
             dock_poll,
             dock_place,
             dock_undock
@@ -950,6 +1172,15 @@ pub fn run() {
 mod tests {
     use super::plain_path;
     use std::path::Path;
+
+    #[test]
+    fn art_keys_are_file_safe() {
+        assert_eq!(super::art_key("steam:294100"), "steam_294100");
+        assert_eq!(
+            super::art_key("r2modman:Lethal/My Pro..file"),
+            "r2modman_Lethal_My_Pro__file"
+        );
+    }
 
     #[test]
     fn plain_path_strips_verbatim_prefix_but_keeps_network_marker() {

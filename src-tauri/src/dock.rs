@@ -30,6 +30,7 @@ pub struct DockState {
 #[cfg(windows)]
 mod imp {
     use super::DockState;
+    use std::collections::BTreeMap;
     use std::sync::Mutex;
     use windows::core::{BOOL, PWSTR};
     use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, RECT};
@@ -50,6 +51,8 @@ mod imp {
         pub tool_id: Option<String>,
         /// Program file name we look for, lower case ("curseforge.exe").
         pub exe_name: String,
+        /// Process the hub started (0 = unknown).
+        pub pid: u32,
         pub hwnd: isize,
         /// The tool window's own style before docking, put back on undock.
         pub style: isize,
@@ -58,7 +61,8 @@ mod imp {
         pub waiting: bool,
     }
 
-    pub static DOCK: Mutex<Option<Dock>> = Mutex::new(None);
+    /// One docked window per slot ("tools" in Mods & Tools, "browser" in the Browser tab).
+    pub static DOCKS: Mutex<BTreeMap<String, Dock>> = Mutex::new(BTreeMap::new());
 
     fn h(v: isize) -> HWND {
         HWND(v as *mut _)
@@ -88,8 +92,11 @@ mod imp {
 
     struct Search {
         exe: String,
+        /// Process we started, if known: its windows win over other windows of the same program.
+        pid: u32,
         best: isize,
         area: i64,
+        mine: bool,
     }
 
     unsafe extern "system" fn each(hwnd: HWND, lp: LPARAM) -> BOOL {
@@ -104,24 +111,31 @@ mod imp {
         };
         let name = path.rsplit('\\').next().unwrap_or("").to_lowercase();
         if name == s.exe {
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(hwnd, Some(&mut pid));
+            let mine = s.pid != 0 && pid == s.pid;
             let mut r = RECT::default();
             if GetWindowRect(hwnd, &mut r).is_ok() {
                 let area = i64::from(r.right - r.left) * i64::from(r.bottom - r.top);
                 // The main window is the biggest one (not a splash or tray popup).
-                if area > s.area && area > 200 * 150 {
+                let better = (mine && !s.mine) || (mine == s.mine && area > s.area);
+                if better && area > 200 * 150 {
                     s.area = area;
                     s.best = hwnd.0 as isize;
+                    s.mine = mine;
                 }
             }
         }
         BOOL(1)
     }
 
-    pub fn find_window(exe: &str) -> Option<isize> {
+    pub fn find_window(exe: &str, pid: u32) -> Option<isize> {
         let mut s = Search {
             exe: exe.to_lowercase(),
+            pid,
             best: 0,
             area: 0,
+            mine: false,
         };
         unsafe {
             let _ = EnumWindows(Some(each), LPARAM(&mut s as *mut Search as isize));
@@ -226,9 +240,8 @@ mod imp {
         }
     }
 
-    pub fn state() -> DockState {
-        let g = DOCK.lock().ok();
-        match g.as_ref().and_then(|g| g.as_ref()) {
+    pub fn state_of(d: Option<&Dock>) -> DockState {
+        match d {
             Some(d) => DockState {
                 tool_id: d.tool_id.clone(),
                 docked: alive(d.hwnd),
@@ -243,88 +256,106 @@ mod imp {
 #[cfg(windows)]
 pub use imp::*;
 
-/// Start docking `tool_id`: remember which program to look for. Returns the new state.
+/// Start docking `tool_id` in `slot`: remember which program (and process) to look for.
 #[cfg(windows)]
-pub fn begin(tool_id: &str, exe_path: &str) -> DockState {
+pub fn begin(slot: &str, tool_id: &str, exe_path: &str, pid: u32) -> DockState {
     let exe = std::path::Path::new(exe_path)
         .file_name()
         .map(|n| n.to_string_lossy().to_lowercase())
         .unwrap_or_default();
-    if let Ok(mut g) = DOCK.lock() {
-        if let Some(old) = g.take() {
+    let Ok(mut g) = DOCKS.lock() else {
+        return DockState::default();
+    };
+    // A window can only be docked in one place.
+    let same: Vec<String> = g
+        .iter()
+        .filter(|(k, d)| k.as_str() == slot || d.exe_name == exe)
+        .map(|(k, _)| k.clone())
+        .collect();
+    for k in same {
+        if let Some(old) = g.remove(&k) {
             release(&old);
         }
-        let mut d = Dock {
-            tool_id: Some(tool_id.to_string()),
-            exe_name: exe,
-            waiting: true,
+    }
+    let mut d = Dock {
+        tool_id: Some(tool_id.to_string()),
+        exe_name: exe,
+        pid,
+        waiting: true,
+        ..Default::default()
+    };
+    // With a known process, wait for its own window instead of grabbing another one.
+    if let Some(w) = find_window(&d.exe_name, pid) {
+        attach(&mut d, w);
+    }
+    let st = state_of(Some(&d));
+    g.insert(slot.to_string(), d);
+    st
+}
+
+/// Look for the window if it hasn't shown up yet, and notice when it closes or freezes.
+#[cfg(windows)]
+pub fn poll(slot: &str) -> DockState {
+    let Ok(mut g) = DOCKS.lock() else {
+        return DockState::default();
+    };
+    if g.get(slot).is_some_and(|d| hung(d.hwnd)) {
+        // Frozen: hand it back as its own window so it can't get stuck over the hub.
+        if let Some(d) = g.remove(slot) {
+            release(&d);
+        }
+        return DockState {
+            frozen: true,
             ..Default::default()
         };
-        if let Some(w) = find_window(&d.exe_name) {
-            attach(&mut d, w);
-        }
-        *g = Some(d);
     }
-    state()
-}
-
-/// Look for the tool's window if it hasn't shown up yet. Returns the state.
-#[cfg(windows)]
-pub fn poll() -> DockState {
-    if let Ok(mut g) = DOCK.lock() {
-        if g.as_ref().is_some_and(|d| hung(d.hwnd)) {
-            // Frozen: hand it back as its own window so it can't get stuck over the hub.
-            if let Some(d) = g.take() {
-                release(&d);
-            }
-            return DockState {
-                frozen: true,
-                ..Default::default()
-            };
-        }
-        if let Some(d) = g.as_mut() {
-            if !alive(d.hwnd) {
-                d.hwnd = 0;
-                if d.waiting {
-                    if let Some(w) = find_window(&d.exe_name) {
-                        attach(d, w);
-                    }
-                } else {
-                    // The tool was closed.
-                    *g = None;
+    if let Some(d) = g.get_mut(slot) {
+        if !alive(d.hwnd) {
+            d.hwnd = 0;
+            if d.waiting {
+                if let Some(w) = find_window(&d.exe_name, d.pid) {
+                    attach(d, w);
                 }
+            } else {
+                g.remove(slot); // it was closed
             }
         }
     }
-    state()
+    state_of(g.get(slot))
 }
 
-/// Box in screen pixels, or None to hide the tool (another tab is showing).
+/// Box in screen pixels for a slot, or None to hide it (another tab is showing).
 #[cfg(windows)]
-pub fn place(rect: Option<(i32, i32, i32, i32)>) {
-    if let Ok(mut g) = DOCK.lock() {
-        if let Some(d) = g.as_mut() {
+pub fn place(slot: &str, rect: Option<(i32, i32, i32, i32)>) {
+    if let Ok(mut g) = DOCKS.lock() {
+        if let Some(d) = g.get_mut(slot) {
             d.rect = rect;
             apply(d);
         }
     }
 }
 
-/// The hub came to the front: lift the docked tool back above it.
+/// The hub came to the front: lift docked windows back above it.
 #[cfg(windows)]
 pub fn bring_to_front() {
-    if let Ok(g) = DOCK.lock() {
-        if let Some(d) = g.as_ref() {
-            raise(d);
-        }
+    if let Ok(g) = DOCKS.lock() {
+        g.values().for_each(raise);
     }
 }
 
+/// Give a slot's window back (or every slot's, with None).
 #[cfg(windows)]
-pub fn undock() -> DockState {
-    if let Ok(mut g) = DOCK.lock() {
-        if let Some(d) = g.take() {
-            release(&d);
+pub fn undock(slot: Option<&str>) -> DockState {
+    if let Ok(mut g) = DOCKS.lock() {
+        let keys: Vec<String> = g
+            .keys()
+            .filter(|k| slot.is_none_or(|s| s == k.as_str()))
+            .cloned()
+            .collect();
+        for k in keys {
+            if let Some(d) = g.remove(&k) {
+                release(&d);
+            }
         }
     }
     DockState::default()
@@ -332,18 +363,14 @@ pub fn undock() -> DockState {
 
 // ---- other systems: docking needs Windows (X11 could follow later; Wayland can't) ----
 #[cfg(not(windows))]
-pub fn state() -> DockState {
+pub fn poll(_slot: &str) -> DockState {
     DockState::default()
 }
 #[cfg(not(windows))]
-pub fn poll() -> DockState {
-    DockState::default()
-}
-#[cfg(not(windows))]
-pub fn place(_rect: Option<(i32, i32, i32, i32)>) {}
+pub fn place(_slot: &str, _rect: Option<(i32, i32, i32, i32)>) {}
 #[cfg(not(windows))]
 pub fn bring_to_front() {}
 #[cfg(not(windows))]
-pub fn undock() -> DockState {
+pub fn undock(_slot: Option<&str>) -> DockState {
     DockState::default()
 }

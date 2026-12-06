@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 
 /** Every action waits 70 ms after the click so the press reads (Requiem rule). */
 function usePress(onClick?: () => void) {
@@ -45,8 +45,10 @@ export function RowButton({ children, selected, arrow = true, ...p }: Common & {
   );
 }
 
+type DropProps = Pick<ButtonHTMLAttributes<HTMLButtonElement>, "onDragOver" | "onDragLeave" | "onDrop">;
+
 /** Secondary action, centred label. Use two side by side for a Pair. */
-export function SmallButton({ children, selected, ...p }: Common & { children: ReactNode; selected?: boolean }) {
+export function SmallButton({ children, selected, onDragOver, onDragLeave, onDrop, ...p }: Common & DropProps & { children: ReactNode; selected?: boolean }) {
   const { pressed, handle } = usePress(p.onClick);
   return (
     <button
@@ -55,6 +57,9 @@ export function SmallButton({ children, selected, ...p }: Common & { children: R
       disabled={p.disabled}
       title={p.title}
       onClick={handle}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
     >
       <span className="relative">{children}</span>
     </button>

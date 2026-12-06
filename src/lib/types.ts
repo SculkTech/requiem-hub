@@ -1,6 +1,6 @@
 // Shared shapes, mirroring spec §10.1. Rust has the same structs (serde camelCase).
 
-export type SourceKind = "steam" | "gog" | "curseforge" | "prism" | "modrinth" | "r2modman" | "standalone" | "modtool";
+export type SourceKind = "steam" | "gog" | "curseforge" | "prism" | "modrinth" | "r2modman" | "itch" | "standalone" | "modtool";
 
 /** Modpack sources (they get the Mods list). */
 export const MINECRAFT: SourceKind[] = ["curseforge", "prism", "modrinth"];
@@ -106,7 +106,7 @@ export type BrowserMode = "builtin" | "external" | "docked" | "disabled";
 export interface AppConfig {
   schema_version: number;
   first_run_completed: boolean;
-  browser: { mode: BrowserMode; firefox_path: string; profile_dir: string; apply_user_chrome: boolean; close_with_hub: boolean };
+  browser: { mode: BrowserMode; firefox_path: string; custom_path: string; profile_dir: string; apply_user_chrome: boolean; close_with_hub: boolean };
   market: { enabled: boolean; source: "itad" | "direct"; region: string; allow_direct_endpoints: boolean; default_subview: "unified" | "steam" | "gog" };
   discord: { drawer: boolean; rich_presence: boolean; show_game_name: boolean };
   ui: { theme: string; reduce_motion: boolean; animated_background: boolean; nav_default: TabId; discord_width: number; sidebar_collapsed: boolean };
@@ -116,6 +116,7 @@ export interface AppConfig {
     gog: { enabled: boolean };
     curseforge: { enabled: boolean; instances_dir: string };
     r2modman: { enabled: boolean; data_dir: string };
+    itch: { enabled: boolean };
     folders: Folder[];
   };
   tools: Record<string, ToolCfg>;

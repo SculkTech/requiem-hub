@@ -99,6 +99,13 @@ export function Settings({ config, sys, onSave, onRunWizard }: { config: AppConf
               </label>
               <div className="mt-6" />
               <Toggle
+                label="Show my itch.io games"
+                checked={draft.library.itch.enabled}
+                onChange={(v) => setDraft((d) => ({ ...d, library: { ...d.library, itch: { enabled: v } } }))}
+                hint="Games installed with the itch app. PLAY starts the game's own program; browser games open in the itch app."
+              />
+              <div className="mt-6" />
+              <Toggle
                 label="Show my r2modman profiles"
                 checked={draft.library.r2modman.enabled}
                 onChange={(v) => setDraft((d) => ({ ...d, library: { ...d.library, r2modman: { ...d.library.r2modman, enabled: v } } }))}
@@ -121,6 +128,7 @@ export function Settings({ config, sys, onSave, onRunWizard }: { config: AppConf
                 Browser mode
                 <select className="field mt-1 block w-64" value={draft.browser.mode} onChange={(e) => set("browser", { mode: e.target.value as AppConfig["browser"]["mode"] })}>
                   <option value="builtin">Built-in browser panel (recommended)</option>
+                  {sys.os === "windows" && <option value="docked">My own browser, docked in the hub</option>}
                   <option value="external">External Firefox</option>
                   <option value="disabled">Disabled</option>
                 </select>

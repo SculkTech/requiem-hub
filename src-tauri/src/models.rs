@@ -11,6 +11,7 @@ pub enum SourceKind {
     Prism,
     Modrinth,
     R2modman,
+    Itch,
     Standalone,
     Modtool,
 }

@@ -7,12 +7,12 @@ import { MOCK_GAMES, MOCK_TOOLS } from "./mock";
 export const DEFAULT_CONFIG: AppConfig = {
   schema_version: 1,
   first_run_completed: false,
-  browser: { mode: "builtin", firefox_path: "", profile_dir: "", apply_user_chrome: true, close_with_hub: false },
+  browser: { mode: "builtin", firefox_path: "", custom_path: "", profile_dir: "", apply_user_chrome: true, close_with_hub: false },
   market: { enabled: true, source: "itad", region: "US", allow_direct_endpoints: false, default_subview: "unified" },
   discord: { drawer: true, rich_presence: true, show_game_name: true },
   ui: { theme: "requiem", reduce_motion: false, animated_background: true, nav_default: "library", discord_width: 420, sidebar_collapsed: false },
   privacy: { telemetry: false },
-  library: { steam: { enabled: true, root_override: "", userdata_id: "" }, gog: { enabled: true }, curseforge: { enabled: true, instances_dir: "" }, r2modman: { enabled: true, data_dir: "" }, folders: [] },
+  library: { steam: { enabled: true, root_override: "", userdata_id: "" }, gog: { enabled: true }, curseforge: { enabled: true, instances_dir: "" }, r2modman: { enabled: true, data_dir: "" }, itch: { enabled: true }, folders: [] },
   tools: {},
 };
 
@@ -220,15 +220,38 @@ export async function dockLaunch(toolId: string): Promise<DockState> {
   if (!inTauri()) return NO_DOCK;
   return invoke<DockState>("dock_launch", { toolId });
 }
-export async function dockPoll(): Promise<DockState> {
+/** Where a docked window lives: Mods & Tools, or the Browser tab. */
+export type DockSlot = "tools" | "browser";
+export async function dockPoll(slot: DockSlot): Promise<DockState> {
   if (!inTauri()) return NO_DOCK;
-  return invoke<DockState>("dock_poll");
+  return invoke<DockState>("dock_poll", { slot });
 }
-export async function dockPlace(r: { x: number; y: number; w: number; h: number } | null): Promise<void> {
+export async function dockPlace(slot: DockSlot, r: { x: number; y: number; w: number; h: number } | null): Promise<void> {
   if (!inTauri()) return;
-  return invoke("dock_place", { x: r?.x ?? 0, y: r?.y ?? 0, w: r?.w ?? 0, h: r?.h ?? 0, visible: r !== null });
+  return invoke("dock_place", { slot, x: r?.x ?? 0, y: r?.y ?? 0, w: r?.w ?? 0, h: r?.h ?? 0, visible: r !== null });
 }
-export async function dockUndock(): Promise<DockState> {
+export async function dockUndock(slot: DockSlot): Promise<DockState> {
   if (!inTauri()) return NO_DOCK;
-  return invoke<DockState>("dock_undock");
+  return invoke<DockState>("dock_undock", { slot });
+}
+/** Start your own browser (optionally at a link) docked in the Browser tab. */
+export async function browserDock(url?: string): Promise<DockState> {
+  if (!inTauri()) return NO_DOCK;
+  return invoke<DockState>("browser_dock", { url: url ?? null });
+}
+/** Pick the browser program to dock. Returns the saved config. */
+export async function browserPick(): Promise<AppConfig> {
+  if (!inTauri()) return DEFAULT_CONFIG;
+  return invoke<AppConfig>("browser_pick");
+}
+
+// ---------- custom art ----------
+/** Pick a picture file for a game. True if one was set (then rescan to show it). */
+export async function artPick(gameId: string): Promise<boolean> {
+  if (!inTauri()) return false;
+  return invoke<boolean>("art_pick", { gameId });
+}
+export async function artClear(gameId: string): Promise<void> {
+  if (!inTauri()) return;
+  return invoke("art_clear", { gameId });
 }

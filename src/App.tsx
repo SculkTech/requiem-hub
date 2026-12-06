@@ -101,15 +101,16 @@ export default function App() {
   // Links clicked in Discord (or elsewhere) open in the Browser tab, inside the hub.
   const openInHub = useCallback(
     (url: string) => {
-      if (config.browser.mode !== "builtin") {
+      if (config.browser.mode !== "builtin" && !(config.browser.mode === "docked" && sys.os === "windows")) {
         openUrl(url).catch((e) => showError(errorText(e)));
         return;
       }
       setTab("browser");
       setBrowserUrl(url);
     },
-    [config.browser.mode, showError],
+    [config.browser.mode, sys.os, showError],
   );
+  const clearBrowserUrl = useCallback(() => setBrowserUrl(null), []);
   useEffect(() => {
     let off: (() => void) | undefined;
     let live = true;
@@ -142,7 +143,19 @@ export default function App() {
         />}
       {tab === "market" && <Market suspended={wizard} onError={showError} />}
       {tab === "tools" && <ModsTools tools={tools} loading={toolsLoading} canDock={sys.os === "windows"} suspended={wizard} onTools={setTools} onRefresh={refreshTools} onError={showError} />}
-      {tab === "browser" && <Browser mode={config.browser.mode} pendingUrl={browserUrl} onPendingDone={() => setBrowserUrl(null)} suspended={wizard} onError={showError} />}
+      {tab === "browser" && (
+        <Browser
+          mode={config.browser.mode}
+          config={config}
+          canDock={sys.os === "windows"}
+          pendingUrl={browserUrl}
+          onPendingDone={clearBrowserUrl}
+          suspended={wizard}
+          onMode={(mode) => patch({ ...config, browser: { ...config.browser, mode } })}
+          onConfig={setConfig}
+          onError={showError}
+        />
+      )}
       {tab === "community" && <Community suspended={wizard} onError={showError} onDiscord={() => patch({ ...config, discord: { ...config.discord, drawer: true } })} />}
       {tab === "settings" && (
         <Settings
