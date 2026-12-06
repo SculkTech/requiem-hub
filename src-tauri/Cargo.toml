@@ -1,6 +1,6 @@
 [package]
 name = "requiem-hub"
-version = "0.0.5"
+version = "0.0.6"
 description = "Requiem Hub: one place for your games, mod tools and deals"
 edition = "2021"
 rust-version = "1.92"
@@ -25,6 +25,7 @@ ureq = { version = "3.6.0", features = ["json"] }
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56.0"
+windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading"] }
 
 [dev-dependencies]
 tempfile = "3"

@@ -343,7 +343,126 @@ fn supported_here(def: &ToolDef) -> bool {
     }
 }
 
-/// Resolve how to start a tool: the user's chosen exe wins, then detection.
+// ---------- other drives ----------
+
+/// Program file names a tool can have, e.g. "prismlauncher.exe" (lower case).
+fn exe_names(def: &ToolDef) -> Vec<String> {
+    let mut v: Vec<String> = if cfg!(windows) {
+        def.windows
+            .paths
+            .iter()
+            .filter_map(|p| p.rsplit(['\\', '/']).next().map(str::to_lowercase))
+            .collect()
+    } else {
+        def.linux.exec.iter().map(|e| e.to_lowercase()).collect()
+    };
+    v.retain(|n| !n.contains('*') && !n.is_empty());
+    v.sort();
+    v.dedup();
+    v
+}
+
+/// Top folders of every other drive: D:\ E:\ ... on Windows, /mnt and /media mounts on Linux.
+fn drive_roots() -> Vec<PathBuf> {
+    if cfg!(windows) {
+        (b'C'..=b'Z')
+            .map(|c| PathBuf::from(format!("{}:\\", c as char)))
+            .filter(|p| p.is_dir())
+            .collect()
+    } else {
+        let mut v = Vec::new();
+        for base in ["/mnt", "/media", "/run/media"] {
+            for e in std::fs::read_dir(base).into_iter().flatten().flatten() {
+                let p = e.path();
+                if base == "/mnt" {
+                    v.push(p);
+                } else {
+                    // /media/<user>/<drive>
+                    v.extend(
+                        std::fs::read_dir(&p)
+                            .into_iter()
+                            .flatten()
+                            .flatten()
+                            .map(|d| d.path()),
+                    );
+                }
+            }
+        }
+        v
+    }
+}
+
+/// Folders never worth walking (huge, or system-owned).
+fn skip_dir(name: &str) -> bool {
+    let n = name.to_lowercase();
+    n.starts_with('$')
+        || n.starts_with('.')
+        || [
+            "windows",
+            "system volume information",
+            "programdata",
+            "recovery",
+            "steamapps",
+            "node_modules",
+            "xboxgames",
+            "windowsapps",
+            "msocache",
+            "perflogs",
+        ]
+        .contains(&n.as_str())
+}
+
+/// Walk each drive a few folders deep looking for the given program names.
+/// Bounded so a big drive can't stall the hub. Cached for a minute.
+fn drive_index() -> std::collections::HashMap<String, PathBuf> {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    use std::time::{Duration, Instant};
+    type Index = Option<(Instant, HashMap<String, PathBuf>)>;
+    static CACHE: OnceLock<Mutex<Index>> = OnceLock::new();
+    let cell = CACHE.get_or_init(|| Mutex::new(None));
+    if let Ok(g) = cell.lock() {
+        if let Some((at, map)) = g.as_ref() {
+            if at.elapsed() < Duration::from_secs(60) {
+                return map.clone();
+            }
+        }
+    }
+    let wanted: std::collections::HashSet<String> = registry().iter().flat_map(exe_names).collect();
+    let mut found = HashMap::new();
+    let mut budget = 40_000usize; // folders to look in, in total
+    let mut queue: std::collections::VecDeque<(PathBuf, u8)> =
+        drive_roots().into_iter().map(|r| (r, 0)).collect();
+    while let Some((dir, depth)) = queue.pop_front() {
+        if budget == 0 {
+            break;
+        }
+        budget -= 1;
+        let Ok(rd) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for e in rd.flatten() {
+            let Ok(ft) = e.file_type() else { continue };
+            let name = e.file_name().to_string_lossy().to_string();
+            if ft.is_dir() {
+                if depth < 3 && !skip_dir(&name) {
+                    queue.push_back((e.path(), depth + 1));
+                }
+            } else if ft.is_file() {
+                let low = name.to_lowercase();
+                if wanted.contains(&low) {
+                    found.entry(low).or_insert_with(|| e.path());
+                }
+            }
+        }
+    }
+    if let Ok(mut g) = cell.lock() {
+        *g = Some((Instant::now(), found.clone()));
+    }
+    found
+}
+
+/// Resolve how to start a tool: the user's chosen exe wins, then detection, then other drives.
 pub fn resolve(def: &ToolDef, cfg: Option<&ToolCfg>) -> Option<Found> {
     if let Some(exe) = cfg.map(|c| c.exe.trim()).filter(|e| !e.is_empty()) {
         let p = PathBuf::from(exe);
@@ -355,7 +474,18 @@ pub fn resolve(def: &ToolDef, cfg: Option<&ToolCfg>) -> Option<Found> {
             });
         }
     }
-    detect(def)
+    detect(def).or_else(|| {
+        // Not in the usual places: look on the other drives (D:\, E:\, ...).
+        let index = drive_index();
+        exe_names(def)
+            .iter()
+            .find_map(|n| index.get(n))
+            .map(|p| Found {
+                via: "drive",
+                location: p.display().to_string(),
+                launch: exec_of(p),
+            })
+    })
 }
 
 pub fn list(cfgs: &BTreeMap<String, ToolCfg>) -> Vec<ToolInfo> {

@@ -1,5 +1,6 @@
 mod config;
 mod curseforge;
+mod dock;
 mod firefox;
 mod gog;
 mod market;
@@ -27,6 +28,8 @@ struct Hub {
     games: Mutex<Vec<Game>>,
     /// Steam account (userdata number) found by the last library scan.
     steam_account: Mutex<Option<String>>,
+    /// Box (CSS px, in the main window) the docked tool should cover; None = hidden.
+    dock_box: Mutex<Option<(f64, f64, f64, f64)>>,
     firefox: Mutex<firefox::Running>,
 }
 
@@ -318,6 +321,98 @@ fn launch_tool(hub: &Hub, tool_id: &str, extra: &[String]) -> CmdResult<()> {
         .map_err(|e| err("IO", format!("Could not start {}: {e}", def.name)))
 }
 
+// ---------- snap-dock ----------
+
+/// Start a tool and dock its window into the Mods & Tools screen (Windows).
+#[tauri::command]
+fn dock_launch(
+    window: tauri::Window,
+    hub: State<'_, Hub>,
+    tool_id: String,
+) -> CmdResult<dock::DockState> {
+    let def = tools::find_def(&tool_id).ok_or_else(|| err("NOT_FOUND", "Unknown tool"))?;
+    let found = tools::resolve(&def, hub.cfg().tools.get(&tool_id)).ok_or_else(|| {
+        err(
+            "NOT_FOUND",
+            format!("{} wasn't found. Use Browse to point at it.", def.name),
+        )
+    })?;
+    launch_tool(&hub, &tool_id, &[])?;
+    #[cfg(windows)]
+    {
+        let hwnd = window.hwnd().map_err(|e| err("IO", e.to_string()))?.0 as isize;
+        let exe = match &found.launch {
+            LaunchSpec::Exec { exe, .. } => exe.clone(),
+            _ => found.location.clone(),
+        };
+        let st = dock::begin(hwnd, &tool_id, &exe);
+        place_dock(&window, &hub);
+        Ok(st)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (window, found);
+        Ok(dock::state())
+    }
+}
+
+#[tauri::command]
+fn dock_poll(window: tauri::Window, hub: State<'_, Hub>) -> dock::DockState {
+    let st = dock::poll();
+    if st.docked {
+        place_dock(&window, &hub);
+    }
+    st
+}
+
+/// The Mods & Tools screen reports the box for the docked tool (CSS px), or hides it.
+#[tauri::command]
+fn dock_place(
+    window: tauri::Window,
+    hub: State<'_, Hub>,
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+    visible: bool,
+) {
+    if let Ok(mut b) = hub.dock_box.lock() {
+        *b = visible.then_some((x, y, w, h));
+    }
+    place_dock(&window, &hub);
+}
+
+#[tauri::command]
+fn dock_undock(hub: State<'_, Hub>) -> dock::DockState {
+    if let Ok(mut b) = hub.dock_box.lock() {
+        *b = None;
+    }
+    dock::undock()
+}
+
+/// CSS box in the window -> screen pixels, then move the tool there.
+fn place_dock(window: &tauri::Window, hub: &Hub) {
+    let rect = hub
+        .dock_box
+        .lock()
+        .ok()
+        .and_then(|b| *b)
+        .and_then(|(x, y, w, h)| {
+            let pos = window.inner_position().ok()?;
+            let k = window.scale_factor().ok()?;
+            if window.is_minimized().unwrap_or(false) {
+                return None;
+            }
+            Some((
+                pos.x + (x * k).round() as i32,
+                pos.y + (y * k).round() as i32,
+                (w * k).round() as i32,
+                (h * k).round() as i32,
+            ))
+        });
+    dock::place(rect);
+}
+
 // ---------- Minecraft mods ----------
 
 fn find_game(hub: &Hub, game_id: &str) -> CmdResult<Game> {
@@ -388,6 +483,17 @@ async fn market_wishlist(app: AppHandle) -> CmdResult<Vec<market::Deal>> {
         .map_err(|e| err("NETWORK", e))
 }
 
+/// Windows `canonicalize` returns `\\?\C:\...`; turn that back into `C:\...`.
+/// Network paths (`\\?\UNC\...`) keep their `\\` start so the caller can refuse them.
+fn plain_path(p: &std::path::Path) -> std::path::PathBuf {
+    let s = p.to_string_lossy();
+    match s.strip_prefix(r"\\?\") {
+        Some(rest) if !rest.starts_with(r"UNC\") => rest.into(),
+        Some(rest) => format!(r"\\{}", &rest[4..]).into(),
+        None => p.to_path_buf(),
+    }
+}
+
 /// Native file picker for a tool's program. Runs in Rust so the webview never supplies a path.
 #[tauri::command]
 async fn tool_browse(app: AppHandle, tool_id: String) -> CmdResult<Vec<ToolInfo>> {
@@ -400,7 +506,7 @@ async fn tool_browse(app: AppHandle, tool_id: String) -> CmdResult<Vec<ToolInfo>
         return Ok(tools_list(app).await);
     };
     let path = picked.into_path().map_err(|e| err("IO", e.to_string()))?;
-    let path = std::fs::canonicalize(&path).unwrap_or(path);
+    let path = std::fs::canonicalize(&path).map_or(path, |p| plain_path(&p));
     if !path.is_file() || path.to_string_lossy().starts_with("\\\\") {
         return Err(err("IO", "Please pick a program file on this computer."));
     }
@@ -691,12 +797,29 @@ pub fn run() {
                 tauri::LogicalPosition::new(0.0, 0.0),
                 size,
             )?;
+            // Keep a docked tool glued to the hub when the hub moves or resizes.
+            window.on_window_event({
+                let w = window.clone();
+                move |ev| match ev {
+                    tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => {
+                        if let Some(hub) = w.app_handle().try_state::<Hub>() {
+                            place_dock(&w, &hub);
+                        }
+                    }
+                    // Windows destroys owned windows with their owner: hand the tool back first.
+                    tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed => {
+                        dock::undock();
+                    }
+                    _ => {}
+                }
+            });
             app.manage(Hub {
                 config_path,
                 app_data,
                 config: Mutex::new(cfg),
                 games: Mutex::new(vec![]),
                 steam_account: Mutex::new(None),
+                dock_box: Mutex::new(None),
                 firefox: Mutex::new(firefox::Running::default()),
             });
             Ok(())
@@ -725,7 +848,11 @@ pub fn run() {
             mods_list,
             mod_set,
             mods_open_folder,
-            market_wishlist
+            market_wishlist,
+            dock_launch,
+            dock_poll,
+            dock_place,
+            dock_undock
         ])
         .build(tauri::generate_context!())
         .expect("error while building Requiem Hub")
@@ -739,4 +866,19 @@ pub fn run() {
                 }
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::plain_path;
+    use std::path::Path;
+
+    #[test]
+    fn plain_path_strips_verbatim_prefix_but_keeps_network_marker() {
+        let p = plain_path(Path::new(r"\\?\D:\Games\RimSort\RimSort.exe"));
+        assert_eq!(p, Path::new(r"D:\Games\RimSort\RimSort.exe"));
+        let p = plain_path(Path::new(r"\\?\UNC\nas\share\a.exe"));
+        assert!(p.to_string_lossy().starts_with(r"\\nas"));
+        assert_eq!(plain_path(Path::new("/opt/a")), Path::new("/opt/a"));
+    }
 }

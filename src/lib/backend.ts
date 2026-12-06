@@ -120,7 +120,7 @@ export function coverSrc(path?: string | null): string | undefined {
   return inTauri() ? convertFileSrc(path) : path;
 }
 
-export type PanelName = "discord" | "browser" | "steam" | "gog";
+export type PanelName = "discord" | "browser" | "steam" | "gog" | "community";
 
 /** Place a mounted web panel over a rectangle (CSS px, relative to this window). */
 export async function panelShow(name: PanelName, r: { x: number; y: number; w: number; h: number }): Promise<void> {
@@ -194,4 +194,39 @@ export async function modsOpenFolder(gameId: string): Promise<void> {
 export async function marketWishlist(): Promise<WishDeal[]> {
   if (!inTauri()) return [];
   return invoke<WishDeal[]>("market_wishlist");
+}
+
+/** Web links clicked inside Discord: the hub opens them in its own Browser tab. */
+export async function onHubOpen(cb: (url: string) => void): Promise<() => void> {
+  if (!inTauri()) return () => {};
+  const { listen } = await import("@tauri-apps/api/event");
+  const me = await windowLabel();
+  return listen<{ window: string; url: string }>("hub:open", (e) => {
+    if (e.payload.window === me) cb(e.payload.url);
+  });
+}
+
+// ---------- snap-dock (Windows): a tool's own window held over a box in Mods & Tools ----------
+export interface DockState {
+  toolId: string | null;
+  docked: boolean;
+  waiting: boolean;
+}
+const NO_DOCK: DockState = { toolId: null, docked: false, waiting: false };
+
+export async function dockLaunch(toolId: string): Promise<DockState> {
+  if (!inTauri()) return NO_DOCK;
+  return invoke<DockState>("dock_launch", { toolId });
+}
+export async function dockPoll(): Promise<DockState> {
+  if (!inTauri()) return NO_DOCK;
+  return invoke<DockState>("dock_poll");
+}
+export async function dockPlace(r: { x: number; y: number; w: number; h: number } | null): Promise<void> {
+  if (!inTauri()) return;
+  return invoke("dock_place", { x: r?.x ?? 0, y: r?.y ?? 0, w: r?.w ?? 0, h: r?.h ?? 0, visible: r !== null });
+}
+export async function dockUndock(): Promise<DockState> {
+  if (!inTauri()) return NO_DOCK;
+  return invoke<DockState>("dock_undock");
 }

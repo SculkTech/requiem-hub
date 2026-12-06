@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { AppConfig, LibraryResult, SystemInfo, TabId, ToolInfo } from "./lib/types";
-import { DEFAULT_CONFIG, configGet, configSet, errorText, libraryScan, systemInfo, toolsList, windowFullscreen, windowSplit } from "./lib/backend";
+import { DEFAULT_CONFIG, configGet, configSet, errorText, libraryScan, systemInfo, toolsList, windowFullscreen, windowSplit, onHubOpen, openUrl } from "./lib/backend";
 import { PanelHost } from "./components/PanelHost";
 import { SmallButton } from "./components/Slab";
 import { EyeBackground } from "./components/EyeBackground";
@@ -19,7 +19,7 @@ import { Settings } from "./tabs/Settings";
 const SOLO = new URLSearchParams(location.search).get("solo") as TabId | "discord" | null;
 const TITLES: Record<string, string> = { library: "Library", market: "Market", tools: "Mods & Tools", browser: "Browser", community: "Community", settings: "Settings", discord: "Discord" };
 /** Screens that are full-bleed web pages (no padding around them). */
-const FULL_BLEED = new Set(["market", "browser"]);
+const FULL_BLEED = new Set(["market", "browser", "community"]);
 
 const PLATFORM: Record<string, string> = { linux: "Linux", windows: "Windows", preview: "Browser preview" };
 
@@ -98,6 +98,28 @@ export default function App() {
     return () => window.removeEventListener("keydown", key);
   }, [toggleFullscreen]);
 
+  // Links clicked in Discord (or elsewhere) open in the Browser tab, inside the hub.
+  const openInHub = useCallback(
+    (url: string) => {
+      if (config.browser.mode !== "builtin") {
+        openUrl(url).catch((e) => showError(errorText(e)));
+        return;
+      }
+      setTab("browser");
+      setBrowserUrl(url);
+    },
+    [config.browser.mode, showError],
+  );
+  useEffect(() => {
+    let off: (() => void) | undefined;
+    let live = true;
+    onHubOpen(openInHub).then((f) => (live ? (off = f) : f()));
+    return () => {
+      live = false;
+      off?.();
+    };
+  }, [openInHub]);
+
   const popOut = (t: string) => windowSplit(t).catch((e) => showError(errorText(e)));
 
   const save = async (next: AppConfig) => setConfig(await configSet(next));
@@ -119,9 +141,9 @@ export default function App() {
           onFolders={(folders) => patch({ ...config, library: { ...config.library, folders } })}
         />}
       {tab === "market" && <Market suspended={wizard} onError={showError} />}
-      {tab === "tools" && <ModsTools tools={tools} loading={toolsLoading} onTools={setTools} onRefresh={refreshTools} onError={showError} />}
+      {tab === "tools" && <ModsTools tools={tools} loading={toolsLoading} canDock={sys.os === "windows"} suspended={wizard} onTools={setTools} onRefresh={refreshTools} onError={showError} />}
       {tab === "browser" && <Browser mode={config.browser.mode} pendingUrl={browserUrl} onPendingDone={() => setBrowserUrl(null)} suspended={wizard} onError={showError} />}
-      {tab === "community" && <Community />}
+      {tab === "community" && <Community suspended={wizard} onError={showError} onDiscord={() => patch({ ...config, discord: { ...config.discord, drawer: true } })} />}
       {tab === "settings" && (
         <Settings
           key={JSON.stringify(config)}
@@ -166,7 +188,7 @@ export default function App() {
 
   return (
     <div className={`relative flex h-full flex-col ${motion ? "" : "reduce-motion"}`}>
-      <EyeBackground animated={motion && config.ui.animated_background} shiftX={60} />
+      <EyeBackground animated={motion && config.ui.animated_background} shiftX={config.ui.sidebar_collapsed ? 32 : 120} />
       <div className="relative flex min-h-0 flex-1">
         <SidePanel
           tab={tab}

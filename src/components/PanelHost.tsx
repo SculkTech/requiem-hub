@@ -1,20 +1,19 @@
-import { useEffect, useRef } from "react";
-import { panelHide, panelShow, type PanelName } from "../lib/backend";
+import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { dockPlace, panelHide, panelShow, type PanelName } from "../lib/backend";
+
+type Box = { x: number; y: number; w: number; h: number };
 
 /**
- * Reserves a spot in the layout for a mounted web panel (Discord or the browser).
- * The real page is a separate native webview that Rust keeps exactly over this box.
- * Native webviews sit on top of the hub UI, so hide the panel whenever something
- * (a dialog, a drag) needs to be drawn over it.
+ * Calls `show` with the element's box whenever it may have moved, and `hide` when
+ * `hidden` turns on or the element goes away. Native windows (web panels, docked tools)
+ * sit on top of the hub UI, so they follow this box instead of the DOM.
  */
-export function PanelHost({ name, hidden, className }: { name: PanelName; hidden?: boolean; className?: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-
+function useTrackedBox(ref: RefObject<HTMLDivElement | null>, hidden: boolean | undefined, show: (b: Box) => void, hide: () => void) {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     if (hidden) {
-      panelHide(name).catch(() => {});
+      hide();
       return;
     }
     let frame = 0;
@@ -22,7 +21,7 @@ export function PanelHost({ name, hidden, className }: { name: PanelName; hidden
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const r = el.getBoundingClientRect();
-        panelShow(name, { x: r.left, y: r.top, w: r.width, h: r.height }).catch(() => {});
+        show({ x: r.left, y: r.top, w: r.width, h: r.height });
       });
     };
     place();
@@ -39,13 +38,40 @@ export function PanelHost({ name, hidden, className }: { name: PanelName; hidden
       ro.disconnect();
       window.removeEventListener("resize", place);
       document.removeEventListener("animationend", place);
-      panelHide(name).catch(() => {});
+      hide();
     };
-  }, [name, hidden]);
+    // show/hide are rebuilt each render; the box only depends on the element and `hidden`.
+  }, [ref, hidden]);
+}
 
+/** Reserves a spot in the layout for a mounted web panel (Discord, the browser, a store). */
+export function PanelHost({ name, hidden, className }: { name: PanelName; hidden?: boolean; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useTrackedBox(
+    ref,
+    hidden,
+    (b) => panelShow(name, b).catch(() => {}),
+    () => panelHide(name).catch(() => {}),
+  );
   return (
     <div ref={ref} className={`relative bg-ink ${className ?? ""}`}>
       <div className="pixel absolute inset-0 flex items-center justify-center text-[10px] text-steel-3">{hidden ? "" : "Loading…"}</div>
+    </div>
+  );
+}
+
+/** Reserves the spot a docked tool's own window is held over (Windows snap-dock). */
+export function DockHost({ hidden, className, children }: { hidden?: boolean; className?: string; children?: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useTrackedBox(
+    ref,
+    hidden,
+    (b) => dockPlace(b).catch(() => {}),
+    () => dockPlace(null).catch(() => {}),
+  );
+  return (
+    <div ref={ref} className={`relative bg-ink ${className ?? ""}`}>
+      <div className="pixel absolute inset-0 flex items-center justify-center p-6 text-center text-[10px] text-steel-3">{children}</div>
     </div>
   );
 }

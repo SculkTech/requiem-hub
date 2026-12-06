@@ -24,6 +24,8 @@ pub enum Kind {
     Browser,
     Steam,
     Gog,
+    /// Community pages: Steam friends & chat, CurseForge, IsThereAnyDeal.
+    Community,
 }
 
 impl Kind {
@@ -33,6 +35,7 @@ impl Kind {
             "browser" => Some(Self::Browser),
             "steam" => Some(Self::Steam),
             "gog" => Some(Self::Gog),
+            "community" => Some(Self::Community),
             _ => None,
         }
     }
@@ -42,6 +45,7 @@ impl Kind {
             Self::Browser => "browser",
             Self::Steam => "steam",
             Self::Gog => "gog",
+            Self::Community => "community",
         }
     }
     pub fn home(self) -> &'static str {
@@ -50,7 +54,30 @@ impl Kind {
             Self::Browser => "https://duckduckgo.com/",
             Self::Steam => "https://store.steampowered.com/",
             Self::Gog => "https://www.gog.com/",
+            Self::Community => "https://steamcommunity.com/chat",
         }
+    }
+}
+
+#[derive(Serialize, Clone)]
+struct OpenEvent {
+    window: String,
+    url: String,
+}
+
+/// Web links from Discord open in the hub's own Browser tab (in the same hub window).
+/// Anything that isn't a web page (discord://, steam://, mailto:) goes to the OS.
+fn open_inside(app: &AppHandle, window: &str, url: &Url) {
+    if matches!(url.scheme(), "https" | "http") {
+        let _ = app.emit(
+            "hub:open",
+            OpenEvent {
+                window: window.to_string(),
+                url: url.to_string(),
+            },
+        );
+    } else {
+        open_outside(app, url);
     }
 }
 
@@ -124,6 +151,7 @@ fn build(
     let url: Url = kind.home().parse().expect("valid home url");
     let (nav_app, win_app, load_app) = (app.clone(), app.clone(), app.clone());
     let win_label = lbl.clone();
+    let (nav_window, new_window) = (window.label().to_string(), window.label().to_string());
     let builder = WebviewBuilder::new(&lbl, WebviewUrl::External(url))
         .on_navigation(move |u| {
             // steam:// links (Install, Play) go to the Steam app.
@@ -135,7 +163,7 @@ fn build(
                 Kind::Discord => {
                     let ok = discord_host_ok(u) || matches!(u.scheme(), "about" | "blob");
                     if !ok {
-                        open_outside(&nav_app, u); // links posted in chat
+                        open_inside(&nav_app, &nav_window, u); // links posted in chat
                     }
                     ok
                 }
@@ -145,12 +173,12 @@ fn build(
         .on_new_window(move |u, _features| {
             match kind {
                 // "Open in new tab" stays in the same panel.
-                Kind::Browser | Kind::Steam | Kind::Gog if web_url_ok(&u) => {
+                Kind::Browser | Kind::Steam | Kind::Gog | Kind::Community if web_url_ok(&u) => {
                     if let Some(w) = win_app.get_webview(&win_label) {
                         let _ = w.navigate(u);
                     }
                 }
-                _ => open_outside(&win_app, &u),
+                _ => open_inside(&win_app, &new_window, &u),
             }
             NewWindowResponse::Deny
         })

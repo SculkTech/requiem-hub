@@ -57,6 +57,29 @@ function Cover({ game, wide }: { game: Game; wide?: boolean }) {
   );
 }
 
+/**
+ * Detail banner: the game's own box art, centred over a blurred copy of itself.
+ * (Steam's wide "header" file is sometimes an event image, like Dawn of War's rabbit.)
+ */
+function Banner({ game }: { game: Game }) {
+  const src = useMemo(() => {
+    const s: string[] = [];
+    if (game.coverPath) s.push(coverSrc(game.coverPath)!);
+    if (game.coverUrl) s.push(game.coverUrl);
+    if (game.source === "steam") s.push(`https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${game.nativeId}/library_600x900.jpg`);
+    return s;
+  }, [game]);
+  const [i, setI] = useState(0);
+  useEffect(() => setI(0), [src]);
+  if (i >= src.length) return <Cover game={game} wide />;
+  return (
+    <div className="relative aspect-[460/215] w-full overflow-hidden bg-well">
+      <img src={src[i]} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-60 blur-md" />
+      <img src={src[i]} alt="" onError={() => setI((n) => n + 1)} className={`relative mx-auto block h-full ${isMc(game) ? "p-3 object-contain" : "object-contain"}`} />
+    </div>
+  );
+}
+
 export function Library(props: {
   result: LibraryResult | null;
   loading: boolean;
@@ -245,7 +268,7 @@ export function Library(props: {
 
         {selected && (
           <section key={selected.id} className="screen-in well flex w-[300px] shrink-0 flex-col gap-3 overflow-y-auto p-3" aria-label="Game details">
-            <Cover game={selected} wide />
+            <Banner game={selected} />
             <div className="pixel text-[13px] leading-snug text-brass-4">{selected.title}</div>
             {selected.subtitle && <div className="-mt-2 text-[12px] text-steel-3">{selected.subtitle}</div>}
             <dl className="grid grid-cols-[100px_1fr] gap-y-1 text-[12px]">

@@ -1,21 +1,103 @@
+import { useEffect, useRef, useState } from "react";
 import type { ToolInfo } from "../lib/types";
-import { errorText, toolBrowse, toolLaunch, toolSet } from "../lib/backend";
+import { dockLaunch, dockPoll, dockUndock, errorText, toolBrowse, toolLaunch, toolSet, type DockState } from "../lib/backend";
 import { PageHeader, SmallButton } from "../components/Slab";
+import { DockHost } from "../components/PanelHost";
 
 const KIND: Record<string, string> = { mod_manager: "Mod manager", launcher: "Launcher", game: "Game", utility: "Utility" };
-const VIA: Record<string, string> = { registry: "Installed apps", desktop: "App menu", flatpak: "Flatpak", path: "Found on disk", user: "You picked it" };
+const VIA: Record<string, string> = { registry: "Installed apps", desktop: "App menu", flatpak: "Flatpak", path: "Found on disk", user: "You picked it", drive: "Found on another drive" };
 
-export function ModsTools(props: { tools: ToolInfo[]; loading: boolean; onTools: (t: ToolInfo[]) => void; onRefresh: () => void; onError: (m: string) => void }) {
+const NO_DOCK: DockState = { toolId: null, docked: false, waiting: false };
+const WAIT_MS = 30_000;
+
+export function ModsTools(props: {
+  tools: ToolInfo[];
+  loading: boolean;
+  canDock: boolean;
+  suspended: boolean;
+  onTools: (t: ToolInfo[]) => void;
+  onRefresh: () => void;
+  onError: (m: string) => void;
+}) {
+  const { canDock, onError } = props;
   const act = (p: Promise<ToolInfo[] | void>) =>
     p.then((t) => t && props.onTools(t)).catch((e) => props.onError(errorText(e)));
 
+  // Snap-dock: the tool's own window is held over the box below (Windows only).
+  const [dock, setDock] = useState<DockState>(NO_DOCK);
+  const [showList, setShowList] = useState(false);
+  const waitSince = useRef(0);
+  const docked = props.tools.find((t) => t.id === dock.toolId);
+
+  useEffect(() => {
+    if (canDock) dockPoll().then(setDock).catch(() => {});
+  }, [canDock]);
+
+  // While waiting, look for the window every second; once docked, notice when it closes.
+  useEffect(() => {
+    if (!dock.toolId) return;
+    const id = window.setInterval(
+      () => {
+        if (dock.waiting && !dock.docked && Date.now() - waitSince.current > WAIT_MS) {
+          dockUndock().then(setDock).catch(() => {});
+          onError(`${docked?.name ?? "The tool"} didn't open a window the hub could dock, so it was left as a normal window.`);
+          return;
+        }
+        dockPoll().then(setDock).catch(() => {});
+      },
+      dock.docked ? 3000 : 1000,
+    );
+    return () => window.clearInterval(id);
+  }, [dock.toolId, dock.docked, dock.waiting, docked?.name, onError]);
+
+  const launch = (t: ToolInfo) => {
+    if (!canDock || t.kind === "game") return act(toolLaunch(t.id));
+    waitSince.current = Date.now();
+    setShowList(false);
+    dockLaunch(t.id)
+      .then(setDock)
+      .catch((e) => onError(errorText(e)));
+  };
+
+  if (dock.toolId && !showList) {
+    return (
+      <div className="flex h-full flex-col gap-3">
+        <PageHeader
+          right={
+            <div className="flex gap-[8px]">
+              <SmallButton className="w-28" onClick={() => setShowList(true)}>All tools</SmallButton>
+              <SmallButton className="w-28" title="Give the tool back its own window" onClick={() => dockUndock().then(setDock).catch(() => {})}>
+                Undock
+              </SmallButton>
+            </div>
+          }
+        >
+          {docked?.name ?? "Tool"}
+        </PageHeader>
+        <DockHost hidden={props.suspended || !dock.docked} className="min-h-0 flex-1">
+          {dock.docked ? "" : `Waiting for ${docked?.name ?? "the tool"} to open…`}
+        </DockHost>
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-full flex-col gap-4">
-      <PageHeader right={<SmallButton className="w-32" onClick={props.onRefresh} disabled={props.loading}>{props.loading ? "Looking" : "Look again"}</SmallButton>}>
+      <PageHeader
+        right={
+          <div className="flex gap-[8px]">
+            {dock.toolId && (
+              <SmallButton className="w-32" onClick={() => setShowList(false)}>Back to {docked?.name ?? "tool"}</SmallButton>
+            )}
+            <SmallButton className="w-32" onClick={props.onRefresh} disabled={props.loading}>{props.loading ? "Looking" : "Look again"}</SmallButton>
+          </div>
+        }
+      >
         Mods &amp; Tools
       </PageHeader>
       <p className="text-[12px] text-steel-3">
         The hub looks for each tool on your computer. If one isn't found, use Browse to point at its program. Pin a tool to put it on the Library quick bar.
+        {canDock && " Launch opens the tool docked inside this screen; Undock gives it its own window again."}
       </p>
       <div className="min-h-0 flex-1 overflow-y-auto pr-2">
         <table className="w-full border-separate border-spacing-y-[4px] text-[12px]">
@@ -62,7 +144,7 @@ export function ModsTools(props: { tools: ToolInfo[]; loading: boolean; onTools:
                       <SmallButton className="w-20" onClick={() => act(toolSet(t.id, { clearPath: true }))} title="Forget the program you picked">Reset</SmallButton>
                     )}
                     <SmallButton className="w-24" onClick={() => act(toolBrowse(t.id))}>Browse</SmallButton>
-                    <SmallButton className="w-24" disabled={!t.detected} title={t.detected ? undefined : "Not found yet"} onClick={() => act(toolLaunch(t.id))}>
+                    <SmallButton className="w-24" disabled={!t.detected} title={t.detected ? undefined : "Not found yet"} onClick={() => launch(t)}>
                       Launch
                     </SmallButton>
                   </div>

@@ -125,8 +125,10 @@ fn read_db(db: &Connection) -> BTreeMap<String, Rel> {
                 rels.get_mut(&k),
                 v.get("verticalCover").and_then(Value::as_str),
             ) {
-                if gog_image_ok(u) {
-                    r.cover = Some(u.to_string());
+                // Galaxy keeps GOG's "url_format" with {formatter}/{ext} placeholders.
+                let u = u.replace("{formatter}", "").replace("{ext}", "jpg");
+                if gog_image_ok(&u) {
+                    r.cover = Some(u);
                 }
             }
         }
@@ -369,7 +371,7 @@ mod tests {
             CREATE TABLE GamePieces (releaseKey TEXT, gamePieceTypeId INTEGER, value TEXT);
             INSERT INTO GamePieces VALUES
               ('gog_1','1','{"title":"MENACE"}'),
-              ('gog_1','2','{"verticalCover":"https://images.gog-statics.com/abc.png"}'),
+              ('gog_1','2','{"verticalCover":"https://images.gog-statics.com/abc{formatter}.{ext}"}'),
               ('generic_9','1','{"title":"S.T.A.L.K.E.R. G.A.M.M.A."}'),
               ('steam_5','1','{"title":"Steam game, skip"}'),
               ('gog_2','1','{"title":"Owned not installed"}'),
@@ -417,7 +419,7 @@ mod tests {
         assert!(menace.last_played.is_some());
         assert_eq!(
             menace.cover_url.as_deref(),
-            Some("https://images.gog-statics.com/abc.png")
+            Some("https://images.gog-statics.com/abc.jpg")
         );
         let gamma = games.iter().find(|g| g.id == "gog:generic_9").unwrap();
         assert_eq!(

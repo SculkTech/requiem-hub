@@ -35,7 +35,7 @@ export interface ToolInfo {
   kind: "mod_manager" | "launcher" | "game" | "utility";
   os: { windows: boolean; linux: boolean; linuxNote?: string | null };
   detected: boolean;
-  detectedVia?: "registry" | "desktop" | "flatpak" | "path" | "user" | null;
+  detectedVia?: "registry" | "desktop" | "flatpak" | "path" | "user" | "drive" | null;
   location?: string | null;
   boundGameIds: string[];
   enabled: boolean;
