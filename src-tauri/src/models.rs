@@ -10,6 +10,7 @@ pub enum SourceKind {
     Curseforge,
     Prism,
     Modrinth,
+    R2modman,
     Standalone,
     Modtool,
 }

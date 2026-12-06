@@ -32,6 +32,8 @@ export function ModsDialog({ game, onClose, onError }: { game: Game; onClose: ()
     return (mods ?? []).filter((m) => m.name.toLowerCase().includes(q) || m.file.toLowerCase().includes(q));
   }, [mods, query]);
   const on = mods?.filter((m) => m.enabled).length ?? 0;
+  // r2modman tracks its own mod switches; the hub only shows them.
+  const readOnly = game.source === "r2modman";
 
   const toggle = (m: ModInfo) => {
     setBusy(m.file);
@@ -55,22 +57,29 @@ export function ModsDialog({ game, onClose, onError }: { game: Game; onClose: ()
           </div>
         </div>
         <input className="field" placeholder="Search mods…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search mods" autoFocus />
-        <p className="text-[11px] text-steel-3">Close the game before switching mods. Turning a mod off doesn't delete it.</p>
+        <p className="text-[11px] text-steel-3">
+          {readOnly ? "This is the r2modman profile's mod list. Add, update or switch mods in r2modman." : "Close the game before switching mods. Turning a mod off doesn't delete it."}
+        </p>
         <ul className="stagger well min-h-0 flex-1 divide-y divide-ink overflow-y-auto">
           {shown.map((m) => (
             <li key={m.file} className={`flex items-center gap-3 px-3 py-2 ${m.enabled ? "" : "opacity-55"}`}>
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[13px] text-bone">{m.name}</div>
                 <div className="truncate text-[11px] text-steel-3">
-                  {m.file} · {mb(m.sizeBytes)}
+                  {m.file}
+                  {m.sizeBytes ? ` · ${mb(m.sizeBytes)}` : ""}
                 </div>
               </div>
-              <SmallButton className="w-16" selected={m.enabled} disabled={busy === m.file} onClick={() => toggle(m)} title={m.enabled ? "Turn this mod off" : "Turn this mod on"}>
-                {m.enabled ? "On" : "Off"}
-              </SmallButton>
+              {readOnly ? (
+                <span className={`pixel w-16 text-center text-[10px] ${m.enabled ? "text-ok" : "text-steel-3"}`}>{m.enabled ? "On" : "Off"}</span>
+              ) : (
+                <SmallButton className="w-16" selected={m.enabled} disabled={busy === m.file} onClick={() => toggle(m)} title={m.enabled ? "Turn this mod off" : "Turn this mod on"}>
+                  {m.enabled ? "On" : "Off"}
+                </SmallButton>
+              )}
             </li>
           ))}
-          {mods && shown.length === 0 && <li className="p-4 text-[12px] text-steel-3">{mods.length ? "No mods match." : "This pack has no mods folder yet. Start it once first."}</li>}
+          {mods && shown.length === 0 && <li className="p-4 text-[12px] text-steel-3">{mods.length ? "No mods match." : readOnly ? "This profile has no mods yet." : "This pack has no mods folder yet. Start it once first."}</li>}
         </ul>
       </div>
     </div>

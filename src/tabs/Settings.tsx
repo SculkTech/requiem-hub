@@ -97,6 +97,22 @@ export function Settings({ config, sys, onSave, onRunWizard }: { config: AppConf
                   placeholder={sys.os === "windows" ? "C:\\Users\\you\\curseforge\\minecraft\\Instances" : "~/curseforge/minecraft/Instances"}
                 />
               </label>
+              <div className="mt-6" />
+              <Toggle
+                label="Show my r2modman profiles"
+                checked={draft.library.r2modman.enabled}
+                onChange={(v) => setDraft((d) => ({ ...d, library: { ...d.library, r2modman: { ...d.library.r2modman, enabled: v } } }))}
+                hint="One Library entry per r2modman (Thunderstore) profile. PLAY starts BepInEx profiles of Steam games modded, the same way r2modman does."
+              />
+              <label className="mt-3 block text-[12px] text-steel-3">
+                r2modman data folder (leave empty unless you moved it in r2modman's settings)
+                <input
+                  className="field mt-1 block w-[420px]"
+                  value={draft.library.r2modman.data_dir}
+                  onChange={(e) => setDraft((d) => ({ ...d, library: { ...d.library, r2modman: { ...d.library.r2modman, data_dir: e.target.value } } }))}
+                  placeholder={sys.os === "windows" ? "C:\\Users\\you\\AppData\\Roaming\\r2modmanPlus-local" : "~/.config/r2modmanPlus-local"}
+                />
+              </label>
             </div>
           )}
           {cat === "browser" && (

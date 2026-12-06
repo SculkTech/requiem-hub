@@ -146,6 +146,22 @@ impl Default for CurseForgeCfg {
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
+pub struct R2modmanCfg {
+    pub enabled: bool,
+    /// r2modman's data folder, if it was moved in r2modman's settings.
+    pub data_dir: String,
+}
+impl Default for R2modmanCfg {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            data_dir: String::new(),
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
 pub struct GogCfg {
     pub enabled: bool,
 }
@@ -169,6 +185,7 @@ pub struct LibraryCfg {
     pub steam: SteamCfg,
     pub gog: GogCfg,
     pub curseforge: CurseForgeCfg,
+    pub r2modman: R2modmanCfg,
     pub folders: Vec<FolderCfg>,
 }
 

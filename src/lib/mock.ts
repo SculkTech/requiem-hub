@@ -31,6 +31,16 @@ export const MOCK_GAMES: Game[] = [
     launch: { type: "exec", exe: "", args: [] },
     boundToolIds: [],
   },
+  {
+    id: "r2modman:LethalCompany/Friends",
+    title: "Lethal Company",
+    source: "r2modman",
+    nativeId: "1966720",
+    installed: true,
+    subtitle: "Friends · 42 mods · bepinex",
+    launch: { type: "tool", toolId: "r2modman", args: [] },
+    boundToolIds: ["r2modman"],
+  },
 ];
 
 const tool = (id: string, name: string, kind: ToolInfo["kind"], linux: boolean, linuxNote?: string, bound: string[] = []): ToolInfo => ({

@@ -4,17 +4,20 @@ import { coverSrc, errorText, gameLaunch, gameOpenFolder, toolLaunch } from "../
 import { PageHeader, PlayButton, SmallButton } from "../components/Slab";
 import { ModsDialog } from "../components/ModsDialog";
 
-type Filter = "all" | "steam" | "gog" | "minecraft";
+type Filter = "all" | "steam" | "gog" | "minecraft" | "r2modman";
 const SOURCES: { id: Filter; label: string }[] = [
   { id: "all", label: "All" },
   { id: "steam", label: "Steam" },
   { id: "gog", label: "GOG" },
   { id: "minecraft", label: "Minecraft" },
+  { id: "r2modman", label: "r2modman" },
 ];
 const isMc = (g: Game) => MINECRAFT.includes(g.source);
-const SOURCE_NAME: Record<string, string> = { steam: "Steam", gog: "GOG", curseforge: "CurseForge", prism: "Prism Launcher", modrinth: "Modrinth App" };
+/** Steam app id for store art: Steam games, and r2modman profiles of Steam games. */
+const steamArtId = (g: Game) => (g.source === "steam" || g.source === "r2modman" ? g.nativeId : "");
+const SOURCE_NAME: Record<string, string> = { steam: "Steam", gog: "GOG", curseforge: "CurseForge", prism: "Prism Launcher", modrinth: "Modrinth App", r2modman: "r2modman" };
 /** What PLAY does by default, per source. */
-const VIA_NAME: Record<string, string> = { steam: "Steam", gog: "GOG", curseforge: "CurseForge app", prism: "Prism Launcher", modrinth: "Modrinth App" };
+const VIA_NAME: Record<string, string> = { steam: "Steam", gog: "GOG", curseforge: "CurseForge app", prism: "Prism Launcher", modrinth: "Modrinth App", r2modman: "r2modman" };
 type Sort = "recent" | "name" | "hours";
 
 const hours = (m?: number | null) => (!m ? "None yet" : m < 60 ? `${m} min` : `${(m / 60).toFixed(m < 600 ? 1 : 0)} h`);
@@ -31,8 +34,8 @@ function Cover({ game, wide }: { game: Game; wide?: boolean }) {
     if (!wide && game.coverPath) s.push(coverSrc(game.coverPath)!);
     if (wide && game.headerPath) s.push(coverSrc(game.headerPath)!);
     if (game.coverUrl) s.push(game.coverUrl);
-    if (game.source === "steam") {
-      const base = `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${game.nativeId}`;
+    if (steamArtId(game)) {
+      const base = `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${steamArtId(game)}`;
       s.push(wide ? `${base}/header.jpg` : `${base}/library_600x900.jpg`);
       if (!wide) s.push(`${base}/header.jpg`);
     }
@@ -66,7 +69,7 @@ function Banner({ game }: { game: Game }) {
     const s: string[] = [];
     if (game.coverPath) s.push(coverSrc(game.coverPath)!);
     if (game.coverUrl) s.push(game.coverUrl);
-    if (game.source === "steam") s.push(`https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${game.nativeId}/library_600x900.jpg`);
+    if (steamArtId(game)) s.push(`https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${steamArtId(game)}/library_600x900.jpg`);
     return s;
   }, [game]);
   const [i, setI] = useState(0);
@@ -296,10 +299,15 @@ export function Library(props: {
             {selected.installDir && (
               <SmallButton onClick={() => run(gameOpenFolder(selected.id))}>Open folder</SmallButton>
             )}
-            {isMc(selected) && (
-              <SmallButton onClick={() => setModsFor(selected)} title="See the mods in this pack and switch them on or off">
+            {(isMc(selected) || selected.source === "r2modman") && (
+              <SmallButton onClick={() => setModsFor(selected)} title="See the mods in this pack">
                 Mods
               </SmallButton>
+            )}
+            {selected.source === "r2modman" && (
+              <p className="text-[11px] leading-relaxed text-steel-3">
+                PLAY starts the game through Steam with this profile's mods, like r2modman's Start modded. To add, update or switch off mods, open r2modman from Mods &amp; Tools, where it docks inside the hub.
+              </p>
             )}
             {(selected.source === "curseforge" || selected.source === "modrinth") && (
               <p className="text-[11px] leading-relaxed text-steel-3">

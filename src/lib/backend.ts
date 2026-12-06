@@ -12,7 +12,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   discord: { drawer: true, rich_presence: true, show_game_name: true },
   ui: { theme: "requiem", reduce_motion: false, animated_background: true, nav_default: "library", discord_width: 420, sidebar_collapsed: false },
   privacy: { telemetry: false },
-  library: { steam: { enabled: true, root_override: "", userdata_id: "" }, gog: { enabled: true }, curseforge: { enabled: true, instances_dir: "" }, folders: [] },
+  library: { steam: { enabled: true, root_override: "", userdata_id: "" }, gog: { enabled: true }, curseforge: { enabled: true, instances_dir: "" }, r2modman: { enabled: true, data_dir: "" }, folders: [] },
   tools: {},
 };
 

@@ -28,6 +28,14 @@ windows = { registry_display_names = ["Modrinth App"], paths = ['%LOCALAPPDATA%\
 linux = { flatpak_ids = ["com.modrinth.ModrinthApp"], desktop_ids = ["Modrinth App.desktop", "com.modrinth.ModrinthApp.desktop", "modrinth-app.desktop"], paths = ["~/Applications/Modrinth*.AppImage"], exec = ["modrinth-app", "ModrinthApp"] }
 
 [[tool]]
+id = "r2modman"
+name = "r2modman"
+kind = "mod_manager"
+os = { windows = true, linux = true }
+windows = { registry_display_names = ["r2modman"], paths = ['%LOCALAPPDATA%\Programs\r2modman\r2modman.exe', '%PROGRAMFILES%\r2modman\r2modman.exe'] }
+linux = { flatpak_ids = ["com.github.ebkr.r2modman"], desktop_ids = ["r2modman.desktop", "com.github.ebkr.r2modman.desktop"], paths = ["~/Applications/r2modman*.AppImage"], exec = ["r2modman"] }
+
+[[tool]]
 id = "rimsort"
 name = "RimSort"
 kind = "mod_manager"

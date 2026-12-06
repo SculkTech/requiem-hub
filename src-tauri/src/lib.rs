@@ -7,12 +7,13 @@ mod market;
 mod minecraft;
 mod models;
 mod panels;
+mod r2modman;
 mod steam;
 mod tools;
 mod vdf;
 
 use config::{AppConfig, BrowserMode};
-use models::{Game, LaunchSpec, ToolInfo};
+use models::{Game, LaunchSpec, SourceKind, ToolInfo};
 use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -139,7 +140,9 @@ fn bind_tools(games: &mut [Game], cfg: &AppConfig) {
         g.bound_tool_ids = defs
             .iter()
             .filter(|d| {
-                d.bind_games.contains(&g.id) && cfg.tools.get(&d.id).is_none_or(|t| t.enabled)
+                let bound = d.bind_games.contains(&g.id)
+                    || (g.source == SourceKind::R2modman && d.id == "r2modman");
+                bound && cfg.tools.get(&d.id).is_none_or(|t| t.enabled)
             })
             .map(|d| d.id.clone())
             .collect();
@@ -151,7 +154,7 @@ async fn library_scan(app: AppHandle) -> CmdResult<LibraryResult> {
     let hub = app.state::<Hub>();
     let cfg = hub.cfg();
     let lib = cfg.library.clone();
-    let (scan, gog_scan, cf, mc) = tauri::async_runtime::spawn_blocking(move || {
+    let (scan, gog_scan, cf, mc, r2) = tauri::async_runtime::spawn_blocking(move || {
         let s = lib
             .steam
             .enabled
@@ -169,7 +172,12 @@ async fn library_scan(app: AppHandle) -> CmdResult<LibraryResult> {
         } else {
             Vec::new()
         };
-        (s, g, c, m)
+        let r = if lib.r2modman.enabled {
+            r2modman::scan(&lib.r2modman.data_dir)
+        } else {
+            Vec::new()
+        };
+        (s, g, c, m, r)
     })
     .await
     .map_err(|e| err("IO", e.to_string()))?;
@@ -210,6 +218,18 @@ async fn library_scan(app: AppHandle) -> CmdResult<LibraryResult> {
         }
     }
     games.extend(mc);
+    // r2modman profiles borrow their game's Steam art.
+    for mut p in r2 {
+        if let Some(s) = games
+            .iter()
+            .find(|g| g.source == SourceKind::Steam && g.native_id == p.native_id)
+        {
+            p.cover_path.clone_from(&s.cover_path);
+            p.header_path.clone_from(&s.header_path);
+            p.last_played = s.last_played;
+        }
+        games.push(p);
+    }
     if let Ok(mut a) = hub.steam_account.lock() {
         a.clone_from(&account_id);
     }
@@ -274,11 +294,56 @@ fn game_launch(
         }
         return launch_tool(&hub, &tid, &[]);
     }
+    if game.source == SourceKind::R2modman {
+        if let Some(spec) = r2modman_modded(&hub, &game)? {
+            return tools::spawn(&spec)
+                .map(|_| ())
+                .map_err(|e| err("IO", format!("Could not start Steam: {e}")));
+        }
+    }
     match &game.launch {
         LaunchSpec::Uri { uri } => open_uri(&app, uri),
         LaunchSpec::Tool { tool_id, args } => launch_tool(&hub, tool_id, args),
         spec => tools::spawn(spec).map(|_| ()).map_err(|e| err("IO", e)),
     }
+}
+
+/// "Start modded" for an r2modman BepInEx profile of a Steam game (Windows).
+/// None = this profile can't be started directly, so open r2modman instead.
+fn r2modman_modded(hub: &Hub, game: &Game) -> CmdResult<Option<LaunchSpec>> {
+    if !cfg!(windows) || r2modman::loader(game) != Some("bepinex") || game.native_id.is_empty() {
+        return Ok(None);
+    }
+    let steam_id = format!("steam:{}", game.native_id);
+    let Some(game_dir) = hub
+        .games
+        .lock()
+        .map_err(|e| err("IO", e.to_string()))?
+        .iter()
+        .find(|g| g.id == steam_id && g.installed)
+        .and_then(|g| g.install_dir.clone())
+    else {
+        return Err(err(
+            "NOT_FOUND",
+            format!("{} isn't installed in Steam.", game.title),
+        ));
+    };
+    let Some(steam_exe) = steam::candidate_roots(&hub.cfg().library.steam.root_override)
+        .into_iter()
+        .map(|r| r.join("steam.exe"))
+        .find(|p| p.is_file())
+    else {
+        return Ok(None);
+    };
+    let profile = game.install_dir.clone().unwrap_or_default();
+    r2modman::prepare_bepinex(
+        std::path::Path::new(&profile),
+        std::path::Path::new(&game_dir),
+        &steam_exe,
+        &game.native_id,
+    )
+    .map(Some)
+    .map_err(|e| err("IO", e))
 }
 
 // ---------- tools ----------
@@ -434,9 +499,15 @@ fn find_game(hub: &Hub, game_id: &str) -> CmdResult<Game> {
 #[tauri::command]
 async fn mods_list(app: AppHandle, game_id: String) -> CmdResult<Vec<minecraft::ModInfo>> {
     let g = find_game(&app.state::<Hub>(), &game_id)?;
-    tauri::async_runtime::spawn_blocking(move || minecraft::list_mods(&g))
-        .await
-        .map_err(|e| err("IO", e.to_string()))
+    tauri::async_runtime::spawn_blocking(move || {
+        if g.source == SourceKind::R2modman {
+            r2modman::list_mods(&g)
+        } else {
+            minecraft::list_mods(&g)
+        }
+    })
+    .await
+    .map_err(|e| err("IO", e.to_string()))
 }
 
 #[tauri::command]
@@ -447,6 +518,9 @@ async fn mod_set(
     enabled: bool,
 ) -> CmdResult<Vec<minecraft::ModInfo>> {
     let g = find_game(&app.state::<Hub>(), &game_id)?;
+    if g.source == SourceKind::R2modman {
+        return Err(err("IO", "Switch r2modman mods on or off in r2modman."));
+    }
     tauri::async_runtime::spawn_blocking(move || {
         minecraft::set_mod(&g, &file, enabled).map(|_| minecraft::list_mods(&g))
     })
@@ -458,8 +532,12 @@ async fn mod_set(
 #[tauri::command]
 fn mods_open_folder(app: AppHandle, hub: State<'_, Hub>, game_id: String) -> CmdResult<()> {
     let g = find_game(&hub, &game_id)?;
-    let dir =
-        minecraft::mods_dir(&g).ok_or_else(|| err("NOT_FOUND", "This pack has no mods folder."))?;
+    let dir = if g.source == SourceKind::R2modman {
+        r2modman::plugins_dir(&g)
+    } else {
+        minecraft::mods_dir(&g)
+    }
+    .ok_or_else(|| err("NOT_FOUND", "This pack has no mods folder."))?;
     app.opener()
         .open_path(dir.display().to_string(), None::<&str>)
         .map_err(|e| err("IO", e.to_string()))
