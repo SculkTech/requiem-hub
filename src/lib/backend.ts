@@ -1,7 +1,7 @@
 // Thin wrapper over Tauri IPC. When the UI runs in a plain browser (npm run dev without
 // Tauri), it falls back to sample data so the look can be previewed anywhere.
 import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
-import type { AppConfig, BrowserStatus, Detection, LibraryResult, SystemInfo, ToolInfo } from "./types";
+import type { AppConfig, BrowserStatus, Detection, LibraryResult, ModInfo, SystemInfo, ToolInfo, WishDeal } from "./types";
 import { MOCK_GAMES, MOCK_TOOLS } from "./mock";
 
 export const DEFAULT_CONFIG: AppConfig = {
@@ -10,9 +10,9 @@ export const DEFAULT_CONFIG: AppConfig = {
   browser: { mode: "builtin", firefox_path: "", profile_dir: "", apply_user_chrome: true, close_with_hub: false },
   market: { enabled: true, source: "itad", region: "US", allow_direct_endpoints: false, default_subview: "unified" },
   discord: { drawer: true, rich_presence: true, show_game_name: true },
-  ui: { theme: "requiem", reduce_motion: false, animated_background: true, nav_default: "library", discord_width: 420 },
+  ui: { theme: "requiem", reduce_motion: false, animated_background: true, nav_default: "library", discord_width: 420, sidebar_collapsed: false },
   privacy: { telemetry: false },
-  library: { steam: { enabled: true, root_override: "", userdata_id: "" }, curseforge: { enabled: true, instances_dir: "" } },
+  library: { steam: { enabled: true, root_override: "", userdata_id: "" }, gog: { enabled: true }, curseforge: { enabled: true, instances_dir: "" }, folders: [] },
   tools: {},
 };
 
@@ -174,4 +174,24 @@ export async function windowFullscreen(on?: boolean): Promise<boolean> {
     return !!document.fullscreenElement;
   }
   return invoke<boolean>("window_fullscreen", { on: on ?? null });
+}
+
+/** Mods inside a Minecraft modpack (CurseForge, Prism or Modrinth). */
+export async function modsList(gameId: string): Promise<ModInfo[]> {
+  if (!inTauri()) return [{ file: "jei.jar", name: "Just Enough Items", enabled: true, sizeBytes: 1_200_000 }, { file: "sodium.jar", name: "Sodium", enabled: false, sizeBytes: 900_000 }];
+  return invoke<ModInfo[]>("mods_list", { gameId });
+}
+export async function modSet(gameId: string, file: string, enabled: boolean): Promise<ModInfo[]> {
+  if (!inTauri()) return modsList(gameId);
+  return invoke<ModInfo[]>("mod_set", { gameId, file, enabled });
+}
+export async function modsOpenFolder(gameId: string): Promise<void> {
+  if (!inTauri()) return;
+  return invoke("mods_open_folder", { gameId });
+}
+
+/** The user's Steam wishlist with current prices. */
+export async function marketWishlist(): Promise<WishDeal[]> {
+  if (!inTauri()) return [];
+  return invoke<WishDeal[]>("market_wishlist");
 }

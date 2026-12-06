@@ -12,6 +12,22 @@ windows = { registry_display_names = ["CurseForge"], paths = ['%LOCALAPPDATA%\Pr
 linux = { desktop_ids = ["curseforge.desktop", "CurseForge.desktop", "appimagekit-curseforge.desktop"], paths = ["~/Applications/CurseForge*.AppImage", "~/Applications/curseforge*.AppImage", "/opt/CurseForge/curseforge"], exec = ["curseforge"] }
 
 [[tool]]
+id = "prism_launcher"
+name = "Prism Launcher"
+kind = "launcher"
+os = { windows = true, linux = true }
+windows = { registry_display_names = ["Prism Launcher"], paths = ['%LOCALAPPDATA%\Programs\PrismLauncher\prismlauncher.exe', '%PROGRAMFILES%\PrismLauncher\prismlauncher.exe'] }
+linux = { flatpak_ids = ["org.prismlauncher.PrismLauncher"], desktop_ids = ["org.prismlauncher.PrismLauncher.desktop"], paths = ["~/Applications/PrismLauncher*.AppImage"], exec = ["prismlauncher"] }
+
+[[tool]]
+id = "modrinth_app"
+name = "Modrinth App"
+kind = "launcher"
+os = { windows = true, linux = true }
+windows = { registry_display_names = ["Modrinth App"], paths = ['%LOCALAPPDATA%\Modrinth App\Modrinth App.exe', '%PROGRAMFILES%\Modrinth App\Modrinth App.exe'] }
+linux = { flatpak_ids = ["com.modrinth.ModrinthApp"], desktop_ids = ["Modrinth App.desktop", "com.modrinth.ModrinthApp.desktop", "modrinth-app.desktop"], paths = ["~/Applications/Modrinth*.AppImage"], exec = ["modrinth-app", "ModrinthApp"] }
+
+[[tool]]
 id = "rimsort"
 name = "RimSort"
 kind = "mod_manager"

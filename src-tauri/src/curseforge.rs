@@ -31,7 +31,7 @@ pub fn instances_dir(override_dir: &str) -> Option<PathBuf> {
 }
 
 /// "2026-12-05T21:14:03.123Z" (or with +00:00) -> Unix seconds. Good enough for sorting.
-fn iso_to_unix(s: &str) -> Option<u64> {
+pub(crate) fn iso_to_unix(s: &str) -> Option<u64> {
     let b = s.as_bytes();
     if b.len() < 19 {
         return None;
@@ -109,6 +109,7 @@ fn read_instance(dir: &Path) -> Option<Game> {
         subtitle: (!subtitle.is_empty()).then_some(subtitle),
         launch: LaunchSpec::Tool {
             tool_id: "curseforge_app".into(),
+            args: vec![],
         },
         bound_tool_ids: vec![],
     })

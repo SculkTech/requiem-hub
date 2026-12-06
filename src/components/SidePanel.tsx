@@ -3,12 +3,12 @@ import type { TabId } from "../lib/types";
 import { SPLASHES } from "../lib/mock";
 import { RowButton, SmallButton } from "./Slab";
 
-const NAV: { id: TabId; label: string }[] = [
-  { id: "library", label: "Library" },
-  { id: "market", label: "Market" },
-  { id: "tools", label: "Mods & Tools" },
-  { id: "browser", label: "Browser" },
-  { id: "community", label: "Community" },
+const NAV: { id: TabId; label: string; short: string }[] = [
+  { id: "library", label: "Library", short: "LIB" },
+  { id: "market", label: "Market", short: "MKT" },
+  { id: "tools", label: "Mods & Tools", short: "MOD" },
+  { id: "browser", label: "Browser", short: "WEB" },
+  { id: "community", label: "Community", short: "COM" },
 ];
 
 export function SidePanel(props: {
@@ -19,6 +19,8 @@ export function SidePanel(props: {
   onPopOut: () => void;
   fullscreen: boolean;
   onFullscreen: () => void;
+  collapsed: boolean;
+  onCollapse: () => void;
   version: string;
   platform: string;
 }) {
@@ -28,10 +30,42 @@ export function SidePanel(props: {
     return () => window.clearInterval(id);
   }, []);
 
+  const bg = { background: "color-mix(in srgb, var(--color-panel) 96%, transparent)" };
+
+  // Folded: a thin strip of short buttons, so the screen gets the room.
+  if (props.collapsed) {
+    const mini = (key: string, label: string, title: string, selected: boolean, onClick: () => void) => (
+      <SmallButton key={key} className="w-full px-0" selected={selected} onClick={onClick} title={title}>
+        {label}
+      </SmallButton>
+    );
+    return (
+      <aside className="screen-in relative z-10 flex h-full w-[64px] shrink-0 flex-col items-stretch gap-[6px] border-r-2 border-ink px-[6px] py-[12px]" style={bg} aria-label="Main (folded)">
+        {mini("open", "»", "Unfold the side panel", false, props.onCollapse)}
+        <div className="pixel my-2 text-center text-[18px] leading-none text-brass-4" style={{ textShadow: "2px 2px 0 var(--color-brass-0)" }}>
+          R
+        </div>
+        <nav aria-label="Main" className="flex flex-col gap-[6px]">
+          {NAV.map((n) => mini(n.id, n.short, n.label, props.tab === n.id, () => props.onTab(n.id)))}
+          <div className="divider my-1" />
+          {mini("settings", "SET", "Settings", props.tab === "settings", () => props.onTab("settings"))}
+          {mini("discord", "DSC", "Show or hide Discord", props.drawerOpen, props.onToggleDrawer)}
+          {mini("pop", "POP", "Pop this screen out into its own window", false, props.onPopOut)}
+          {mini("full", "FS", "Fullscreen (F11)", props.fullscreen, props.onFullscreen)}
+        </nav>
+      </aside>
+    );
+  }
+
   return (
-    <aside className="panel-slide relative z-10 flex h-full w-[240px] shrink-0 flex-col border-r-2 border-ink" style={{ background: "color-mix(in srgb, var(--color-panel) 96%, transparent)" }}>
+    <aside className="panel-slide relative z-10 flex h-full w-[240px] shrink-0 flex-col border-r-2 border-ink" style={bg}>
+      <div className="absolute right-[4px] top-[4px] z-10">
+        <SmallButton className="w-8 px-0" onClick={props.onCollapse} title="Fold the side panel away">
+          «
+        </SmallButton>
+      </div>
       {/* Logo in a sunken well */}
-      <div className="well mx-[10px] mt-[16px] flex flex-col items-center px-3 py-3">
+      <div className="well mx-[10px] mt-[40px] flex flex-col items-center px-3 py-3">
         <div className="pixel text-[22px] leading-none text-brass-4" style={{ textShadow: "2px 2px 0 var(--color-brass-0)" }}>
           Requiem
         </div>

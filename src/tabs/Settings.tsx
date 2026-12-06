@@ -73,10 +73,20 @@ export function Settings({ config, sys, onSave, onRunWizard }: { config: AppConf
           {cat === "library" && (
             <div className="mt-6">
               <Toggle
-                label="Show my CurseForge modpacks"
+                label="Read my GOG library"
+                checked={draft.library.gog.enabled}
+                onChange={(v) => setDraft((d) => ({ ...d, library: { ...d.library, gog: { enabled: v } } }))}
+                hint="GOG Galaxy's games, including games you added to Galaxy yourself. Read-only."
+              />
+            </div>
+          )}
+          {cat === "library" && (
+            <div className="mt-6">
+              <Toggle
+                label="Show my Minecraft modpacks"
                 checked={draft.library.curseforge.enabled}
                 onChange={(v) => setDraft((d) => ({ ...d, library: { ...d.library, curseforge: { ...d.library.curseforge, enabled: v } } }))}
-                hint="Reads the CurseForge app's Minecraft instance folders. Nothing is changed."
+                hint="CurseForge, Prism Launcher and Modrinth App packs. Only the Mods list's on/off switch changes anything (it renames that mod file)."
               />
               <label className="mt-3 block text-[12px] text-steel-3">
                 CurseForge Instances folder (leave empty for the usual place)

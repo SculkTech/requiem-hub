@@ -8,6 +8,8 @@ pub enum SourceKind {
     Steam,
     Gog,
     Curseforge,
+    Prism,
+    Modrinth,
     Standalone,
     Modtool,
 }
@@ -33,6 +35,9 @@ pub enum LaunchSpec {
     /// Start a tool from the registry (e.g. the CurseForge app for a modpack).
     Tool {
         tool_id: String,
+        /// Extra arguments, e.g. Prism's `--launch <instance>`.
+        #[serde(default)]
+        args: Vec<String>,
     },
 }
 

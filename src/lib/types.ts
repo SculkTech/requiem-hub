@@ -1,12 +1,15 @@
 // Shared shapes, mirroring spec §10.1. Rust has the same structs (serde camelCase).
 
-export type SourceKind = "steam" | "gog" | "curseforge" | "standalone" | "modtool";
+export type SourceKind = "steam" | "gog" | "curseforge" | "prism" | "modrinth" | "standalone" | "modtool";
+
+/** Modpack sources (they get the Mods list). */
+export const MINECRAFT: SourceKind[] = ["curseforge", "prism", "modrinth"];
 
 export type LaunchSpec =
   | { type: "uri"; uri: string }
   | { type: "exec"; exe: string; args: string[] }
   | { type: "flatpak"; appId: string; args: string[] }
-  | { type: "tool"; toolId: string };
+  | { type: "tool"; toolId: string; args?: string[] };
 
 export interface Game {
   id: string; // "<source>:<nativeId>"
@@ -106,11 +109,13 @@ export interface AppConfig {
   browser: { mode: BrowserMode; firefox_path: string; profile_dir: string; apply_user_chrome: boolean; close_with_hub: boolean };
   market: { enabled: boolean; source: "itad" | "direct"; region: string; allow_direct_endpoints: boolean; default_subview: "unified" | "steam" | "gog" };
   discord: { drawer: boolean; rich_presence: boolean; show_game_name: boolean };
-  ui: { theme: string; reduce_motion: boolean; animated_background: boolean; nav_default: TabId; discord_width: number };
+  ui: { theme: string; reduce_motion: boolean; animated_background: boolean; nav_default: TabId; discord_width: number; sidebar_collapsed: boolean };
   privacy: { telemetry: boolean };
   library: {
     steam: { enabled: boolean; root_override: string; userdata_id: string };
+    gog: { enabled: boolean };
     curseforge: { enabled: boolean; instances_dir: string };
+    folders: Folder[];
   };
   tools: Record<string, ToolCfg>;
 }
@@ -124,3 +129,26 @@ export interface SystemInfo {
 }
 
 export type TabId = "library" | "market" | "tools" | "browser" | "community" | "settings";
+
+export interface Folder {
+  name: string;
+  games: string[];
+}
+
+export interface ModInfo {
+  file: string;
+  name: string;
+  enabled: boolean;
+  sizeBytes: number;
+}
+
+export interface WishDeal {
+  id: string;
+  title: string;
+  store: "steam" | "gog";
+  image?: string | null;
+  price?: string | null;
+  original?: string | null;
+  discountPct: number;
+  url: string;
+}

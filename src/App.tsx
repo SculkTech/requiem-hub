@@ -109,7 +109,15 @@ export default function App() {
 
   const screen = (
     <div key={tab} className={`screen-in h-full ${FULL_BLEED.has(tab) ? "" : "p-5"}`}>
-      {tab === "library" && <Library result={library} loading={scanning} tools={tools} onRescan={scan} onError={showError} />}
+      {tab === "library" && <Library
+          result={library}
+          loading={scanning}
+          tools={tools}
+          onRescan={scan}
+          onError={showError}
+          folders={config.library.folders}
+          onFolders={(folders) => patch({ ...config, library: { ...config.library, folders } })}
+        />}
       {tab === "market" && <Market suspended={wizard} onError={showError} />}
       {tab === "tools" && <ModsTools tools={tools} loading={toolsLoading} onTools={setTools} onRefresh={refreshTools} onError={showError} />}
       {tab === "browser" && <Browser mode={config.browser.mode} pendingUrl={browserUrl} onPendingDone={() => setBrowserUrl(null)} suspended={wizard} onError={showError} />}
@@ -166,6 +174,8 @@ export default function App() {
           drawerOpen={config.discord.drawer}
           onToggleDrawer={() => patch({ ...config, discord: { ...config.discord, drawer: !config.discord.drawer } })}
           onPopOut={() => popOut(tab)}
+          collapsed={config.ui.sidebar_collapsed}
+          onCollapse={() => patch({ ...config, ui: { ...config.ui, sidebar_collapsed: !config.ui.sidebar_collapsed } })}
           fullscreen={fullscreen}
           onFullscreen={toggleFullscreen}
           version={sys.appVersion}

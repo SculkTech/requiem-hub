@@ -93,6 +93,8 @@ pub struct UiCfg {
     pub nav_default: String,
     /// Width of the Discord panel in pixels.
     pub discord_width: u32,
+    /// Side panel folded down to a thin strip.
+    pub sidebar_collapsed: bool,
 }
 impl Default for UiCfg {
     fn default() -> Self {
@@ -102,6 +104,7 @@ impl Default for UiCfg {
             animated_background: true,
             nav_default: "library".into(),
             discord_width: 420,
+            sidebar_collapsed: false,
         }
     }
 }
@@ -141,11 +144,32 @@ impl Default for CurseForgeCfg {
     }
 }
 
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct GogCfg {
+    pub enabled: bool,
+}
+impl Default for GogCfg {
+    fn default() -> Self {
+        Self { enabled: true }
+    }
+}
+
+/// A user-made folder of games and modpacks (by game id, e.g. "steam:294100").
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(default)]
+pub struct FolderCfg {
+    pub name: String,
+    pub games: Vec<String>,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 #[serde(default)]
 pub struct LibraryCfg {
     pub steam: SteamCfg,
+    pub gog: GogCfg,
     pub curseforge: CurseForgeCfg,
+    pub folders: Vec<FolderCfg>,
 }
 
 /// Per-tool settings, keyed by the tool id from tools.registry.toml.
@@ -232,6 +256,17 @@ impl AppConfig {
         if !NAV_TABS.contains(&self.ui.nav_default.as_str()) {
             self.ui.nav_default = "library".into();
         }
+        // Folders: trimmed unique names, no duplicate games, sane limits.
+        let mut seen = std::collections::HashSet::new();
+        self.library.folders.retain_mut(|f| {
+            f.name = f.name.trim().chars().take(48).collect();
+            let mut ids = std::collections::HashSet::new();
+            f.games.retain(|g| g.len() <= 200 && ids.insert(g.clone()));
+            f.games.truncate(5000);
+            !f.name.is_empty() && seen.insert(f.name.to_lowercase())
+        });
+        self.library.folders.truncate(100);
+        self.ui.discord_width = self.ui.discord_width.clamp(320, 1100);
         // No telemetry exists, so it can't be switched on.
         self.privacy.telemetry = false;
         self.schema_version = SCHEMA_VERSION;

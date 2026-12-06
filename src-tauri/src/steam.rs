@@ -306,7 +306,7 @@ pub fn scan(root_override: &str, userdata_id: &str) -> SteamScan {
                 cover_url: None,
                 subtitle: None,
                 launch: LaunchSpec::Uri {
-                    uri: format!("steam://rungame/{appid}"),
+                    uri: format!("steam://rungameid/{appid}"),
                 },
                 bound_tool_ids: vec![],
             });

@@ -1,6 +1,9 @@
 mod config;
 mod curseforge;
 mod firefox;
+mod gog;
+mod market;
+mod minecraft;
 mod models;
 mod panels;
 mod steam;
@@ -22,6 +25,8 @@ struct Hub {
     app_data: PathBuf,
     config: Mutex<AppConfig>,
     games: Mutex<Vec<Game>>,
+    /// Steam account (userdata number) found by the last library scan.
+    steam_account: Mutex<Option<String>>,
     firefox: Mutex<firefox::Running>,
 }
 
@@ -143,16 +148,25 @@ async fn library_scan(app: AppHandle) -> CmdResult<LibraryResult> {
     let hub = app.state::<Hub>();
     let cfg = hub.cfg();
     let lib = cfg.library.clone();
-    let (scan, cf) = tauri::async_runtime::spawn_blocking(move || {
+    let (scan, gog_scan, cf, mc) = tauri::async_runtime::spawn_blocking(move || {
         let s = lib
             .steam
             .enabled
             .then(|| steam::scan(&lib.steam.root_override, &lib.steam.userdata_id));
+        let g = lib.gog.enabled.then(gog::scan);
         let c = lib
             .curseforge
             .enabled
             .then(|| curseforge::scan(&lib.curseforge.instances_dir));
-        (s, c)
+        // Prism Launcher and Modrinth App instances ride on the same "Minecraft" switch.
+        let m = if lib.curseforge.enabled {
+            let mut v = minecraft::scan_prism();
+            v.extend(minecraft::scan_modrinth());
+            v
+        } else {
+            Vec::new()
+        };
+        (s, g, c, m)
     })
     .await
     .map_err(|e| err("IO", e.to_string()))?;
@@ -182,6 +196,19 @@ async fn library_scan(app: AppHandle) -> CmdResult<LibraryResult> {
             warnings.push("CurseForge folder found, but no modpacks in it".into());
         }
         games.extend(packs);
+    }
+    if let Some(g) = gog_scan {
+        warnings.extend(g.warnings);
+        games.extend(g.games);
+    }
+    for g in &mc {
+        if let Some(p) = &g.cover_path {
+            let _ = app.asset_protocol_scope().allow_file(p);
+        }
+    }
+    games.extend(mc);
+    if let Ok(mut a) = hub.steam_account.lock() {
+        a.clone_from(&account_id);
     }
     bind_tools(&mut games, &cfg);
     *hub.games.lock().map_err(|e| err("IO", e.to_string()))? = games.clone();
@@ -242,11 +269,11 @@ fn game_launch(
         if !game.bound_tool_ids.contains(&tid) {
             return Err(err("NOT_FOUND", "That tool isn't linked to this game."));
         }
-        return tool_launch(hub, tid);
+        return launch_tool(&hub, &tid, &[]);
     }
     match &game.launch {
         LaunchSpec::Uri { uri } => open_uri(&app, uri),
-        LaunchSpec::Tool { tool_id } => tool_launch(hub, tool_id.clone()),
+        LaunchSpec::Tool { tool_id, args } => launch_tool(&hub, tool_id, args),
         spec => tools::spawn(spec).map(|_| ()).map_err(|e| err("IO", e)),
     }
 }
@@ -263,17 +290,102 @@ async fn tools_list(app: AppHandle) -> Vec<ToolInfo> {
 
 #[tauri::command]
 fn tool_launch(hub: State<'_, Hub>, tool_id: String) -> CmdResult<()> {
-    let def = tools::find_def(&tool_id).ok_or_else(|| err("NOT_FOUND", "Unknown tool"))?;
+    launch_tool(&hub, &tool_id, &[])
+}
+
+/// Start a registry tool, optionally with extra arguments (e.g. Prism's `--launch <pack>`).
+fn launch_tool(hub: &Hub, tool_id: &str, extra: &[String]) -> CmdResult<()> {
+    let def = tools::find_def(tool_id).ok_or_else(|| err("NOT_FOUND", "Unknown tool"))?;
     let cfg = hub.cfg();
-    let found = tools::resolve(&def, cfg.tools.get(&tool_id)).ok_or_else(|| {
+    let found = tools::resolve(&def, cfg.tools.get(tool_id)).ok_or_else(|| {
         err(
             "NOT_FOUND",
-            format!("{} wasn't found. Use Browse to point at it.", def.name),
+            format!(
+                "{} wasn't found. Use Browse in Mods & Tools to point at it.",
+                def.name
+            ),
         )
     })?;
-    tools::spawn(&found.launch)
+    let mut spec = found.launch;
+    match &mut spec {
+        LaunchSpec::Exec { args, .. } | LaunchSpec::Flatpak { args, .. } => {
+            args.extend(extra.iter().cloned())
+        }
+        _ => {}
+    }
+    tools::spawn(&spec)
         .map(|_| ())
         .map_err(|e| err("IO", format!("Could not start {}: {e}", def.name)))
+}
+
+// ---------- Minecraft mods ----------
+
+fn find_game(hub: &Hub, game_id: &str) -> CmdResult<Game> {
+    hub.games
+        .lock()
+        .map_err(|e| err("IO", e.to_string()))?
+        .iter()
+        .find(|g| g.id == game_id)
+        .cloned()
+        .filter(minecraft::is_minecraft)
+        .ok_or_else(|| {
+            err(
+                "NOT_FOUND",
+                "That modpack isn't in the library. Try rescanning.",
+            )
+        })
+}
+
+#[tauri::command]
+async fn mods_list(app: AppHandle, game_id: String) -> CmdResult<Vec<minecraft::ModInfo>> {
+    let g = find_game(&app.state::<Hub>(), &game_id)?;
+    tauri::async_runtime::spawn_blocking(move || minecraft::list_mods(&g))
+        .await
+        .map_err(|e| err("IO", e.to_string()))
+}
+
+#[tauri::command]
+async fn mod_set(
+    app: AppHandle,
+    game_id: String,
+    file: String,
+    enabled: bool,
+) -> CmdResult<Vec<minecraft::ModInfo>> {
+    let g = find_game(&app.state::<Hub>(), &game_id)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        minecraft::set_mod(&g, &file, enabled).map(|_| minecraft::list_mods(&g))
+    })
+    .await
+    .map_err(|e| err("IO", e.to_string()))?
+    .map_err(|e| err("IO", e))
+}
+
+#[tauri::command]
+fn mods_open_folder(app: AppHandle, hub: State<'_, Hub>, game_id: String) -> CmdResult<()> {
+    let g = find_game(&hub, &game_id)?;
+    let dir =
+        minecraft::mods_dir(&g).ok_or_else(|| err("NOT_FOUND", "This pack has no mods folder."))?;
+    app.opener()
+        .open_path(dir.display().to_string(), None::<&str>)
+        .map_err(|e| err("IO", e.to_string()))
+}
+
+// ---------- market ----------
+
+#[tauri::command]
+async fn market_wishlist(app: AppHandle) -> CmdResult<Vec<market::Deal>> {
+    let hub = app.state::<Hub>();
+    let account = hub
+        .steam_account
+        .lock()
+        .map_err(|e| err("IO", e.to_string()))?
+        .clone()
+        .unwrap_or_default();
+    let region = hub.cfg().market.region;
+    tauri::async_runtime::spawn_blocking(move || market::steam_wishlist(&account, &region))
+        .await
+        .map_err(|e| err("IO", e.to_string()))?
+        .map_err(|e| err("NETWORK", e))
 }
 
 /// Native file picker for a tool's program. Runs in Rust so the webview never supplies a path.
@@ -584,6 +696,7 @@ pub fn run() {
                 app_data,
                 config: Mutex::new(cfg),
                 games: Mutex::new(vec![]),
+                steam_account: Mutex::new(None),
                 firefox: Mutex::new(firefox::Running::default()),
             });
             Ok(())
@@ -608,7 +721,11 @@ pub fn run() {
             panel_go,
             panel_nav,
             window_fullscreen,
-            window_split
+            window_split,
+            mods_list,
+            mod_set,
+            mods_open_folder,
+            market_wishlist
         ])
         .build(tauri::generate_context!())
         .expect("error while building Requiem Hub")

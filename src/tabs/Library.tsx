@@ -1,14 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
-import type { Game, LibraryResult, SourceKind, ToolInfo } from "../lib/types";
+import { MINECRAFT, type Folder, type Game, type LibraryResult, type ToolInfo } from "../lib/types";
 import { coverSrc, errorText, gameLaunch, gameOpenFolder, toolLaunch } from "../lib/backend";
 import { PageHeader, PlayButton, SmallButton } from "../components/Slab";
+import { ModsDialog } from "../components/ModsDialog";
 
-const SOURCES: { id: SourceKind | "all"; label: string }[] = [
+type Filter = "all" | "steam" | "gog" | "minecraft";
+const SOURCES: { id: Filter; label: string }[] = [
   { id: "all", label: "All" },
   { id: "steam", label: "Steam" },
   { id: "gog", label: "GOG" },
-  { id: "curseforge", label: "CurseForge" },
+  { id: "minecraft", label: "Minecraft" },
 ];
+const isMc = (g: Game) => MINECRAFT.includes(g.source);
+const SOURCE_NAME: Record<string, string> = { steam: "Steam", gog: "GOG", curseforge: "CurseForge", prism: "Prism Launcher", modrinth: "Modrinth App" };
+/** What PLAY does by default, per source. */
+const VIA_NAME: Record<string, string> = { steam: "Steam", gog: "GOG", curseforge: "CurseForge app", prism: "Prism Launcher", modrinth: "Modrinth App" };
 type Sort = "recent" | "name" | "hours";
 
 const hours = (m?: number | null) => (!m ? "None yet" : m < 60 ? `${m} min` : `${(m / 60).toFixed(m < 600 ? 1 : 0)} h`);
@@ -35,7 +41,7 @@ function Cover({ game, wide }: { game: Game; wide?: boolean }) {
   const [i, setI] = useState(0);
   useEffect(() => setI(0), [sources]);
   const aspect = wide ? "aspect-[460/215]" : "aspect-[2/3]";
-  const square = game.source === "curseforge"; // modpack logos are square
+  const square = isMc(game); // modpack logos are square
   if (i >= sources.length) {
     return <div className={`pixel flex ${aspect} w-full items-center justify-center bg-well p-2 text-center text-[11px] text-steel-3`}>{game.title}</div>;
   }
@@ -57,8 +63,13 @@ export function Library(props: {
   tools: ToolInfo[];
   onRescan: () => void;
   onError: (msg: string) => void;
+  folders: Folder[];
+  onFolders: (f: Folder[]) => void;
 }) {
-  const [filter, setFilter] = useState<SourceKind | "all">("all");
+  const [filter, setFilter] = useState<Filter>("all");
+  const [folder, setFolder] = useState<string | null>(null);
+  const [naming, setNaming] = useState<{ old: string | null; text: string } | null>(null);
+  const [modsFor, setModsFor] = useState<Game | null>(null);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("recent");
   const [installedOnly, setInstalledOnly] = useState(false);
@@ -68,14 +79,48 @@ export function Library(props: {
   const all = props.result?.games ?? [];
   const games = useMemo(() => {
     const q = query.toLowerCase();
-    const list = all.filter((g) => (filter === "all" || g.source === filter) && (!installedOnly || g.installed) && g.title.toLowerCase().includes(q));
+    const inFolder = folder ? new Set(props.folders.find((f) => f.name === folder)?.games ?? []) : null;
+    const list = all.filter(
+      (g) =>
+        (filter === "all" || (filter === "minecraft" ? isMc(g) : g.source === filter)) &&
+        (!inFolder || inFolder.has(g.id)) &&
+        (!installedOnly || g.installed) &&
+        g.title.toLowerCase().includes(q),
+    );
     const by: Record<Sort, (a: Game, b: Game) => number> = {
       recent: (a, b) => (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0) || a.title.localeCompare(b.title),
       name: (a, b) => a.title.localeCompare(b.title),
       hours: (a, b) => (b.playtimeMinutes ?? 0) - (a.playtimeMinutes ?? 0),
     };
     return [...list].sort(by[sort]);
-  }, [all, filter, query, sort, installedOnly]);
+  }, [all, filter, query, sort, installedOnly, folder, props.folders]);
+
+  // ----- folders -----
+  // Keep the game on the right showing when switching folders, so it can be ticked into the new one.
+  const pickFolder = (name: string | null) => {
+    if (selected) setSelectedId(selected.id);
+    setFolder(name);
+  };
+  const saveName = () => {
+    if (!naming) return;
+    const name = naming.text.trim().slice(0, 48);
+    const taken = props.folders.some((f) => f.name.toLowerCase() === name.toLowerCase() && f.name !== naming.old);
+    if (!name || taken) {
+      if (taken) props.onError(`There's already a folder called "${name}".`);
+      setNaming(null);
+      return;
+    }
+    if (naming.old === null) props.onFolders([...props.folders, { name, games: [] }]);
+    else props.onFolders(props.folders.map((f) => (f.name === naming.old ? { ...f, name } : f)));
+    pickFolder(name);
+    setNaming(null);
+  };
+  const deleteFolder = (name: string) => {
+    props.onFolders(props.folders.filter((f) => f.name !== name));
+    setFolder(null);
+  };
+  const toggleIn = (name: string, id: string) =>
+    props.onFolders(props.folders.map((f) => (f.name !== name ? f : { ...f, games: f.games.includes(id) ? f.games.filter((g) => g !== id) : [...f.games, id] })));
 
   const selected = all.find((g) => g.id === selectedId) ?? games[0];
   useEffect(() => setVia("default"), [selected?.id]);
@@ -111,6 +156,50 @@ export function Library(props: {
         </SmallButton>
       </div>
 
+      <div className="flex flex-wrap items-center gap-[8px]">
+        <span className="pixel text-[10px] text-steel-3">Folders</span>
+        <SmallButton className="px-4" selected={folder === null} onClick={() => pickFolder(null)}>
+          Everything
+        </SmallButton>
+        {props.folders.map((f) =>
+          naming?.old === f.name ? null : (
+            <SmallButton key={f.name} className="px-4" selected={folder === f.name} onClick={() => pickFolder(f.name)} title={`${f.games.length} in this folder`}>
+              {f.name}
+            </SmallButton>
+          ),
+        )}
+        {naming ? (
+          <input
+            className="field w-44"
+            autoFocus
+            maxLength={48}
+            placeholder="Folder name"
+            value={naming.text}
+            onChange={(e) => setNaming({ ...naming, text: e.target.value })}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") saveName();
+              if (e.key === "Escape") setNaming(null);
+            }}
+            onBlur={saveName}
+            aria-label="Folder name"
+          />
+        ) : (
+          <SmallButton className="w-24" onClick={() => setNaming({ old: null, text: "" })} title="Make a new folder">
+            + Folder
+          </SmallButton>
+        )}
+        {folder && !naming && (
+          <>
+            <SmallButton className="w-24" onClick={() => setNaming({ old: folder, text: folder })}>
+              Rename
+            </SmallButton>
+            <SmallButton className="w-24" onClick={() => deleteFolder(folder)} title="Delete this folder (the games stay in your library)">
+              Delete
+            </SmallButton>
+          </>
+        )}
+      </div>
+
       {pinned.length > 0 && (
         <div className="flex flex-wrap items-center gap-[8px]">
           <span className="pixel text-[10px] text-steel-3">Quick bar</span>
@@ -129,14 +218,14 @@ export function Library(props: {
       ))}
 
       <div className="flex min-h-0 flex-1 gap-4">
-        <div key={`${filter}-${sort}-${installedOnly}`} className="stagger grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-[10px] overflow-y-auto p-1 pr-2">
+        <div key={`${filter}-${sort}-${installedOnly}-${folder}`} className="stagger grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-[10px] overflow-y-auto p-1 pr-2">
           {games.map((g) => (
             <button
               key={g.id}
               type="button"
               title={g.title}
               onClick={() => setSelectedId(g.id)}
-              onDoubleClick={() => g.installed && run(gameLaunch(g.id))}
+              onDoubleClick={() => (g.installed || g.launch.type === "uri") && run(gameLaunch(g.id))}
               style={{ contentVisibility: "auto", containIntrinsicSize: "130px 230px" }}
               className={`tile well text-left ${g.id === selected?.id ? "outline-2 outline-tab" : "hover:outline-2 hover:outline-glow/55"}`}
             >
@@ -147,9 +236,11 @@ export function Library(props: {
             </button>
           ))}
           {props.result && !props.loading && games.length === 0 && (
-            <div className="col-span-full p-4 text-steel-3">{all.length ? "No games match." : "No games found. Check Settings → Library if Steam is somewhere unusual."}</div>
+            <div className="col-span-full p-4 text-steel-3">
+              {folder && all.length ? "This folder is empty. Pick a game under Everything, then tick this folder in its details on the right." : all.length ? "No games match." : "No games found. Check Settings → Library if Steam is somewhere unusual."}
+            </div>
           )}
-          {props.loading && all.length === 0 && <div className="pixel col-span-full p-4 text-[11px] text-steel-3">Reading your Steam library…</div>}
+          {props.loading && all.length === 0 && <div className="pixel col-span-full p-4 text-[11px] text-steel-3">Reading your games…</div>}
         </div>
 
         {selected && (
@@ -165,12 +256,12 @@ export function Library(props: {
               <dt className="text-steel-3">Status</dt>
               <dd>{selected.installed ? "Installed" : "Not installed"}</dd>
               <dt className="text-steel-3">Source</dt>
-              <dd className="capitalize">{selected.source}</dd>
+              <dd>{SOURCE_NAME[selected.source] ?? selected.source}</dd>
             </dl>
             <label className="text-[12px] text-steel-3">
               Launch via
               <select className="field mt-1 w-full" value={via} onChange={(e) => setVia(e.target.value)}>
-                <option value="default">{selected.source === "steam" ? "Steam" : selected.source === "curseforge" ? "CurseForge app" : "Default"}</option>
+                <option value="default">{VIA_NAME[selected.source] ?? "Default"}</option>
                 {bound.map((t) => (
                   <option key={t.id} value={t.id} disabled={!t.detected}>
                     {t.name}
@@ -182,17 +273,43 @@ export function Library(props: {
             {selected.installDir && (
               <SmallButton onClick={() => run(gameOpenFolder(selected.id))}>Open folder</SmallButton>
             )}
-            {selected.source === "curseforge" && (
-              <p className="text-[11px] leading-relaxed text-steel-3">PLAY opens the CurseForge app. Pick the pack there and press Play. CurseForge doesn't let other apps start one pack directly.</p>
+            {isMc(selected) && (
+              <SmallButton onClick={() => setModsFor(selected)} title="See the mods in this pack and switch them on or off">
+                Mods
+              </SmallButton>
+            )}
+            {(selected.source === "curseforge" || selected.source === "modrinth") && (
+              <p className="text-[11px] leading-relaxed text-steel-3">
+                PLAY opens the {VIA_NAME[selected.source]}. Pick the pack there and press Play: it doesn't let other apps start one pack directly. Prism Launcher packs start straight away.
+              </p>
+            )}
+            {props.folders.length > 0 && (
+              <fieldset className="text-[12px]">
+                <legend className="mb-1 text-steel-3">In folders</legend>
+                <div className="flex flex-wrap gap-x-3 gap-y-1">
+                  {props.folders.map((f) => (
+                    <label key={f.name} className="flex cursor-pointer items-center gap-1.5">
+                      <input type="checkbox" className="accent-[var(--color-brass-3)]" checked={f.games.includes(selected.id)} onChange={() => toggleIn(f.name, selected.id)} />
+                      {f.name}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
             )}
             <div className="mt-auto">
-              <PlayButton className="w-full" onClick={play} disabled={!selected.installed && via === "default"} title={selected.installed ? undefined : "Install this game in Steam first"}>
-                {via === "default" ? "Play" : "Launch"}
+              <PlayButton
+                className="w-full"
+                onClick={play}
+                disabled={!selected.installed && via === "default" && selected.launch.type !== "uri"}
+                title={selected.installed ? undefined : `Opens ${VIA_NAME[selected.source] ?? "the store"} so you can install it`}
+              >
+                {via !== "default" ? "Launch" : selected.installed ? "Play" : "Install"}
               </PlayButton>
             </div>
           </section>
         )}
       </div>
+      {modsFor && <ModsDialog game={modsFor} onClose={() => setModsFor(null)} onError={props.onError} />}
     </div>
   );
 }

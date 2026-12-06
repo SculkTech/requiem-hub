@@ -8,7 +8,7 @@ const steam = (appid: string, title: string, minutes: number, installed = true):
   nativeId: appid,
   installed,
   playtimeMinutes: minutes,
-  launch: { type: "uri", uri: `steam://rungame/${appid}` },
+  launch: { type: "uri", uri: `steam://rungameid/${appid}` },
   boundToolIds: appid === "294100" ? ["rimsort"] : [],
 });
 

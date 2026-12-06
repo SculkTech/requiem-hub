@@ -1,50 +1,30 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
-import type { Deal, Money, Store } from "../lib/types";
-import { MOCK_DEALS } from "../lib/mock";
+import type { Store, WishDeal } from "../lib/types";
+import { errorText, marketWishlist } from "../lib/backend";
 
 import { SmallButton } from "../components/Slab";
 import { WebPanelView } from "../components/WebPanelView";
 
-const fmt = (m: Money) => new Intl.NumberFormat(undefined, { style: "currency", currency: m.currency }).format(m.amountMinor / 100);
-
-function DealTile({ deal, only, onOpen }: { deal: Deal; only?: Store; onOpen: (url: string) => void }) {
+function WishTile({ deal, onOpen }: { deal: WishDeal; onOpen: (url: string) => void }) {
   const [imgFailed, setImgFailed] = useState(false);
-  const listings = deal.listings.filter((l) => !only || l.store === only);
-  if (listings.length === 0) return null;
-  const appid = deal.listings.find((l) => l.store === "steam")?.storeId;
   return (
-    <div className="well flex flex-col">
-      {appid && !imgFailed ? (
-        <img
-          src={`https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appid}/header.jpg`}
-          alt=""
-          loading="lazy"
-          onError={() => setImgFailed(true)}
-          className="block aspect-[460/215] w-full object-cover"
-        />
+    <button type="button" onClick={() => onOpen(deal.url)} title="Open the store page" className="tile well flex flex-col text-left hover:outline-2 hover:outline-glow/55">
+      {deal.image && !imgFailed ? (
+        <img src={deal.image} alt="" loading="lazy" onError={() => setImgFailed(true)} className="block aspect-[460/215] w-full object-cover" />
       ) : (
         <div className="pixel flex aspect-[460/215] w-full items-center justify-center bg-well p-2 text-center text-[11px] text-steel-3">{deal.title}</div>
       )}
       <div className="flex flex-1 flex-col gap-2 p-2">
         <div className="truncate text-[13px] text-bone">{deal.title}</div>
-        {listings.map((l) => (
-          <button
-            key={l.store}
-            type="button"
-            onClick={() => onOpen(l.url)}
-            className="flex items-center gap-2 bg-field px-2 py-1 text-left text-[12px] hover:outline-2 hover:outline-glow/55"
-            title={`Open the ${l.store === "steam" ? "Steam" : "GOG"} store page`}
-          >
-            <span className="tag w-12 text-center">{l.store}</span>
-            {l.discountPercent > 0 && <span className="text-ok">-{l.discountPercent}%</span>}
-            {l.discountPercent > 0 && <span className="text-steel-3 line-through">{fmt(l.basePrice)}</span>}
-            <span className="ml-auto text-pale">{fmt(l.price)}</span>
-            {!only && deal.bestStore === l.store && <span className="pixel text-[9px] text-ok">Best</span>}
-          </button>
-        ))}
+        <div className="mt-auto flex items-center gap-2 bg-field px-2 py-1 text-[12px]">
+          <span className="tag w-12 text-center">{deal.store}</span>
+          {deal.discountPct > 0 && <span className="text-ok">-{deal.discountPct}%</span>}
+          {deal.original && <span className="text-steel-3 line-through">{deal.original}</span>}
+          <span className="ml-auto text-pale">{deal.price ?? "No price yet"}</span>
+        </div>
       </div>
-    </div>
+    </button>
   );
 }
 
@@ -100,29 +80,64 @@ export function Market(props: { suspended: boolean; onError: (m: string) => void
   );
 }
 
+type Sort = "wishlist" | "discount" | "name";
+
+/** Your own Steam wishlist with today's prices. Click a game to open it in the Steam Store tab. */
 function Deals({ onOpen }: { onOpen: (url: string) => void }) {
-  const [view, setView] = useState<"unified" | Store>("unified");
+  const [deals, setDeals] = useState<WishDeal[] | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [saleOnly, setSaleOnly] = useState(false);
+  const [sort, setSort] = useState<Sort>("wishlist");
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    setDeals(null);
+    setProblem(null);
+    marketWishlist()
+      .then(setDeals)
+      .catch((e) => {
+        setProblem(errorText(e));
+        setDeals([]);
+      });
+  }, [tick]);
+
+  const shown = useMemo(() => {
+    const list = (deals ?? []).filter((d) => !saleOnly || d.discountPct > 0);
+    if (sort === "discount") return [...list].sort((a, b) => b.discountPct - a.discountPct);
+    if (sort === "name") return [...list].sort((a, b) => a.title.localeCompare(b.title));
+    return list;
+  }, [deals, saleOnly, sort]);
+  const onSale = deals?.filter((d) => d.discountPct > 0).length ?? 0;
+
   return (
     <div className="flex h-full flex-col gap-4 px-5 pb-5">
-      <div className="flex gap-[8px]">
-        <SmallButton className="w-44" selected={view === "unified"} onClick={() => setView("unified")}>Both stores</SmallButton>
-        <SmallButton className="w-32" selected={view === "steam"} onClick={() => setView("steam")}>Steam only</SmallButton>
-        <SmallButton className="w-32" selected={view === "gog"} onClick={() => setView("gog")}>GOG only</SmallButton>
+      <div className="flex flex-wrap items-center gap-[8px]">
+        <span className="pixel text-[11px] text-brass-4">Your Steam wishlist</span>
+        <span className="text-[12px] text-steel-3">{deals ? `${deals.length} games · ${onSale} on sale` : "Loading…"}</span>
+        <SmallButton className="ml-4 w-28" selected={!saleOnly} onClick={() => setSaleOnly(false)}>All</SmallButton>
+        <SmallButton className="w-28" selected={saleOnly} onClick={() => setSaleOnly(true)}>On sale</SmallButton>
+        <select className="field" value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort">
+          <option value="wishlist">Wishlist order</option>
+          <option value="discount">Biggest discount</option>
+          <option value="name">Name</option>
+        </select>
+        <SmallButton className="ml-auto w-28" onClick={() => setTick((t) => t + 1)} disabled={!deals}>Refresh</SmallButton>
       </div>
-      <div className="well p-3 text-[12px] leading-relaxed">
-        <span className="pixel text-[11px] text-brass-4">Sample prices</span>
-        <span className="ml-2 text-bone">
-          Live deals come from IsThereAnyDeal in step 3, using your own free key. Click a price to open that game in the Steam or GOG store tab.
-        </span>
-      </div>
-      <div className="stagger grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-[10px] overflow-y-auto pr-2">
-        {MOCK_DEALS.map((d) => (
-          <DealTile key={d.gameKey} deal={d} only={view === "unified" ? undefined : view} onOpen={onOpen} />
+      {problem && (
+        <div className="well p-3 text-[12px] leading-relaxed text-bone">
+          <span className="pixel mr-2 text-[11px] text-brass-4">Couldn't load it</span>
+          {problem} The wishlist only shows when your Steam profile's <b>Game details</b> are set to Public (Steam → Profile → Edit Profile → Privacy Settings).
+        </div>
+      )}
+      <div className="stagger grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-[10px] overflow-x-hidden overflow-y-auto p-1 pr-2">
+        {shown.map((d) => (
+          <WishTile key={d.id} deal={d} onOpen={onOpen} />
         ))}
+        {deals && !problem && shown.length === 0 && (
+          <div className="col-span-full p-4 text-[12px] text-steel-3">{deals.length ? "Nothing on your wishlist is on sale right now." : "Your Steam wishlist is empty."}</div>
+        )}
       </div>
-      <button type="button" className="self-start text-[11px] text-steel-3 underline hover:text-bone" onClick={() => onOpen("https://isthereanydeal.com/")}>
-        Price data by IsThereAnyDeal
-      </button>
+      <p className="text-[11px] text-steel-3">GOG keeps your GOG wishlist private to its own site: open GOG Store → Wishlist to see it there.</p>
     </div>
   );
 }
