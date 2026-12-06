@@ -9,7 +9,7 @@ import { WebPanelView } from "../components/WebPanelView";
 function WishTile({ deal, onOpen }: { deal: WishDeal; onOpen: (url: string) => void }) {
   const [imgFailed, setImgFailed] = useState(false);
   return (
-    <button type="button" onClick={() => onOpen(deal.url)} title="Open the store page" className="tile well flex flex-col text-left hover:outline-2 hover:outline-glow/55">
+    <button type="button" onClick={() => onOpen(deal.url)} title="Open the store page" className="slot flex flex-col text-left">
       {deal.image && !imgFailed ? (
         <img src={deal.image} alt="" loading="lazy" onError={() => setImgFailed(true)} className="block aspect-[460/215] w-full object-cover" />
       ) : (

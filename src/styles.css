@@ -496,3 +496,88 @@ body {
     background: color-mix(in srgb, var(--color-brass-2) 45%, transparent);
   }
 }
+
+/* ---------- AE2-style terminal (mixed with Steam's cover grid and the Requiem palette) ----------
+   A terminal is a raised GUI panel: light bevel top-left, dark bevel bottom-right, black rim.
+   Inside it, items sit in sunken slots (the reverse bevel) that light up on hover. */
+.terminal {
+  position: relative;
+  background: var(--color-panel);
+  border: var(--u) solid var(--color-ink);
+  box-shadow:
+    inset calc(2 * var(--u)) calc(2 * var(--u)) 0 var(--color-bevel-hi),
+    inset calc(-2 * var(--u)) calc(-2 * var(--u)) 0 var(--color-bevel-lo),
+    0 calc(3 * var(--u)) 0 color-mix(in srgb, var(--color-ink) 70%, transparent);
+  padding: calc(4 * var(--u));
+}
+/* The terminal's title strip: label left, search right (like AE2's ME terminal). */
+.terminal-bar {
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--u));
+  padding: 0 calc(1 * var(--u)) calc(3 * var(--u));
+}
+.terminal-bar .pixel {
+  color: var(--color-bone);
+  text-shadow: var(--u) var(--u) 0 var(--color-ink);
+}
+/* Sunken item slot. */
+.slot {
+  position: relative;
+  background: var(--color-ink-2);
+  border: var(--u) solid var(--color-bevel-lo);
+  border-right-color: var(--color-bevel-hi);
+  border-bottom-color: var(--color-bevel-hi);
+  box-shadow: inset var(--u) var(--u) 0 var(--color-ink);
+  transition:
+    transform 140ms ease-out,
+    box-shadow 140ms ease-out;
+}
+/* Minecraft's slot highlight: a pale wash over the item while the pointer is on it. */
+.slot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--color-pale);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 90ms linear;
+}
+.slot:hover::after {
+  opacity: 0.12;
+}
+.slot:hover {
+  box-shadow:
+    inset var(--u) var(--u) 0 var(--color-ink),
+    0 0 0 calc(2 * var(--u)) color-mix(in srgb, var(--color-glow) 45%, transparent),
+    0 0 14px color-mix(in srgb, var(--color-glow) 30%, transparent);
+}
+.slot.selected {
+  border-color: var(--color-tab);
+  box-shadow:
+    inset var(--u) var(--u) 0 var(--color-ink),
+    0 0 0 var(--u) var(--color-tab-light);
+}
+.slot img {
+  transition: filter 200ms ease-out;
+}
+.slot:hover img {
+  filter: brightness(1.12) saturate(1.1);
+}
+/* AE2's side toggles: a column of square-cornered buttons beside the terminal. */
+.side-toggles {
+  display: flex;
+  flex-direction: column;
+  gap: calc(2 * var(--u));
+}
+.side-toggles .slab-small {
+  justify-content: flex-start;
+  width: 100%;
+}
+.side-label {
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  text-transform: uppercase;
+  color: var(--color-steel-3);
+  padding: calc(3 * var(--u)) 0 calc(1 * var(--u));
+}

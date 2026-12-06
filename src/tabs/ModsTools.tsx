@@ -104,7 +104,7 @@ export function ModsTools(props: {
         The hub looks for each tool on your computer. If one isn't found, use Browse to point at its program. Pin a tool to put it on the Library quick bar.
         {canDock && " Launch opens the tool docked inside this screen; Undock gives it its own window again."}
       </p>
-      <div className="min-h-0 flex-1 overflow-y-auto pr-2">
+      <div className="terminal min-h-0 flex-1 overflow-y-auto">
         <table className="w-full border-separate border-spacing-y-[4px] text-[12px]">
           <thead className="pixel text-left text-[10px] text-steel-3">
             <tr>
@@ -116,7 +116,7 @@ export function ModsTools(props: {
           </thead>
           <tbody className="stagger">
             {props.tools.map((t) => (
-              <tr key={t.id} className={`bg-well ${t.supportedHere || t.detected ? "" : "opacity-60"}`}>
+              <tr key={t.id} className={`slot ${t.supportedHere || t.detected ? "" : "opacity-60"}`}>
                 <td className="px-3 py-2">
                   <div className="text-bone">{t.name}</div>
                   <div className="text-[11px] text-steel-3">

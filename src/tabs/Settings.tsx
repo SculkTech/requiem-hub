@@ -46,7 +46,7 @@ export function Settings({ config, sys, onSave, onRunWizard }: { config: AppConf
 
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         <PageHeader>{CATS.find((c) => c.id === cat)?.label}</PageHeader>
-        <div className="content-well well flex-1 overflow-y-auto p-4">
+        <div className="terminal flex-1 overflow-y-auto p-4">
           {cat === "general" && (
             <>
               <Toggle label="Animated background" checked={draft.ui.animated_background} onChange={(v) => set("ui", { animated_background: v })} hint="The turning gear core behind the screens." />
