@@ -16,6 +16,9 @@ export function SidePanel(props: {
   onTab: (t: TabId) => void;
   drawerOpen: boolean;
   onToggleDrawer: () => void;
+  onPopOut: () => void;
+  fullscreen: boolean;
+  onFullscreen: () => void;
   version: string;
   platform: string;
 }) {
@@ -51,6 +54,12 @@ export function SidePanel(props: {
           </SmallButton>
           <SmallButton selected={props.drawerOpen} onClick={props.onToggleDrawer} title="Show or hide the Discord drawer">
             Discord
+          </SmallButton>
+          <SmallButton onClick={props.onPopOut} title="Open this screen in its own window (for a second monitor)">
+            Pop out
+          </SmallButton>
+          <SmallButton selected={props.fullscreen} onClick={props.onFullscreen} title="Fullscreen (F11)">
+            Fullscreen
           </SmallButton>
         </div>
       </nav>

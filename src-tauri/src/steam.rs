@@ -303,6 +303,8 @@ pub fn scan(root_override: &str, userdata_id: &str) -> SteamScan {
                 last_played: (st.last_played > 0).then_some(st.last_played),
                 cover_path: find_cover(&cache, appid).map(|p| p.display().to_string()),
                 header_path: find_header(&cache, appid).map(|p| p.display().to_string()),
+                cover_url: None,
+                subtitle: None,
                 launch: LaunchSpec::Uri {
                     uri: format!("steam://rungame/{appid}"),
                 },

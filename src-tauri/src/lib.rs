@@ -1,6 +1,8 @@
 mod config;
+mod curseforge;
 mod firefox;
 mod models;
+mod panels;
 mod steam;
 mod tools;
 mod vdf;
@@ -140,35 +142,72 @@ fn bind_tools(games: &mut [Game], cfg: &AppConfig) {
 async fn library_scan(app: AppHandle) -> CmdResult<LibraryResult> {
     let hub = app.state::<Hub>();
     let cfg = hub.cfg();
-    if !cfg.library.steam.enabled {
-        *hub.games.lock().map_err(|e| err("IO", e.to_string()))? = vec![];
-        return Ok(LibraryResult {
-            games: vec![],
-            steam_root: None,
-            account_id: None,
-            warnings: vec!["Steam is turned off in Settings".into()],
-        });
+    let lib = cfg.library.clone();
+    let (scan, cf) = tauri::async_runtime::spawn_blocking(move || {
+        let s = lib
+            .steam
+            .enabled
+            .then(|| steam::scan(&lib.steam.root_override, &lib.steam.userdata_id));
+        let c = lib
+            .curseforge
+            .enabled
+            .then(|| curseforge::scan(&lib.curseforge.instances_dir));
+        (s, c)
+    })
+    .await
+    .map_err(|e| err("IO", e.to_string()))?;
+
+    let mut games = Vec::new();
+    let mut warnings = Vec::new();
+    let (mut steam_root, mut account_id) = (None, None);
+    if let Some(scan) = scan {
+        // Let the webview show cover images from Steam's cache folder (read-only, that folder only).
+        if let Some(root) = &scan.root {
+            let _ = app
+                .asset_protocol_scope()
+                .allow_directory(root.join("appcache/librarycache"), true);
+        }
+        steam_root = scan.root.map(|p| p.display().to_string());
+        account_id = scan.account_id;
+        warnings.extend(scan.warnings);
+        games.extend(scan.games);
     }
-    let s = cfg.library.steam.clone();
-    let scan =
-        tauri::async_runtime::spawn_blocking(move || steam::scan(&s.root_override, &s.userdata_id))
-            .await
-            .map_err(|e| err("IO", e.to_string()))?;
-    let mut games = scan.games;
+    if let Some((dir, packs)) = cf {
+        for g in &packs {
+            if let Some(p) = &g.cover_path {
+                let _ = app.asset_protocol_scope().allow_file(p);
+            }
+        }
+        if dir.is_some() && packs.is_empty() {
+            warnings.push("CurseForge folder found, but no modpacks in it".into());
+        }
+        games.extend(packs);
+    }
     bind_tools(&mut games, &cfg);
-    // Let the webview show cover images from Steam's cache folder (read-only, that folder only).
-    if let Some(root) = &scan.root {
-        let _ = app
-            .asset_protocol_scope()
-            .allow_directory(root.join("appcache/librarycache"), true);
-    }
     *hub.games.lock().map_err(|e| err("IO", e.to_string()))? = games.clone();
     Ok(LibraryResult {
         games,
-        steam_root: scan.root.map(|p| p.display().to_string()),
-        account_id: scan.account_id,
-        warnings: scan.warnings,
+        steam_root,
+        account_id,
+        warnings,
     })
+}
+
+/// Opens a game's folder in the file manager.
+#[tauri::command]
+fn game_open_folder(app: AppHandle, hub: State<'_, Hub>, game_id: String) -> CmdResult<()> {
+    let dir = hub
+        .games
+        .lock()
+        .map_err(|e| err("IO", e.to_string()))?
+        .iter()
+        .find(|g| g.id == game_id)
+        .and_then(|g| g.install_dir.clone())
+        .filter(|d| std::path::Path::new(d).is_dir())
+        .ok_or_else(|| err("NOT_FOUND", "That game's folder wasn't found."))?;
+    app.opener()
+        .open_path(dir, None::<&str>)
+        .map_err(|e| err("IO", e.to_string()))
 }
 
 fn open_uri(app: &AppHandle, uri: &str) -> CmdResult<()> {
@@ -207,6 +246,7 @@ fn game_launch(
     }
     match &game.launch {
         LaunchSpec::Uri { uri } => open_uri(&app, uri),
+        LaunchSpec::Tool { tool_id } => tool_launch(hub, tool_id.clone()),
         spec => tools::spawn(spec).map(|_| ()).map_err(|e| err("IO", e)),
     }
 }
@@ -343,73 +383,120 @@ fn browser_open(app: AppHandle, hub: State<'_, Hub>, url: Option<String>) -> Cmd
     firefox::open(&ff, &profile, &url, &mut running).map_err(|e| err("IO", e))
 }
 
-// ---------- Discord panel ----------
+// ---------- mounted panels (Discord, browser, Steam, GOG), fullscreen, split ----------
 
-fn discord_host_ok(url: &tauri::Url) -> bool {
-    url.scheme() == "https"
-        && url.host_str().is_some_and(|h| {
-            [
-                "discord.com",
-                "discordapp.com",
-                "discord.gg",
-                "discord.new",
-                "discordapp.net",
-                "discord.media",
-                "hcaptcha.com",
-            ]
-            .iter()
-            .any(|d| h == *d || h.ends_with(&format!(".{d}")))
-        })
+fn kind_of(name: &str) -> CmdResult<panels::Kind> {
+    panels::Kind::parse(name).ok_or_else(|| err("NOT_FOUND", "Unknown panel"))
 }
 
-/// Opens Discord's own web app in a separate hub window, next to the main one.
-/// The window loads only Discord's site and has no access to the hub's commands
-/// (capabilities/main.json grants permissions to the "main" window only).
+/// Place a panel over the rectangle the calling window's UI reserved for it (CSS pixels).
 #[tauri::command]
-async fn discord_panel(app: AppHandle) -> CmdResult<()> {
-    if let Some(w) = app.get_webview_window("discord") {
-        let _ = w.unminimize();
-        let _ = w.show();
-        let _ = w.set_focus();
-        return Ok(());
+async fn panel_show(
+    app: AppHandle,
+    window: tauri::Window,
+    name: String,
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+) -> CmdResult<()> {
+    panels::show(&app, &window, kind_of(&name)?, x, y, w, h).map_err(|e| err("IO", e.to_string()))
+}
+
+#[tauri::command]
+async fn panel_hide(app: AppHandle, window: tauri::Window, name: String) -> CmdResult<()> {
+    panels::hide(&app, &window, kind_of(&name)?).map_err(|e| err("IO", e.to_string()))
+}
+
+/// Address bar: go to a URL or search for the text. "home" goes to the panel's start page.
+#[tauri::command]
+fn panel_go(
+    app: AppHandle,
+    window: tauri::Window,
+    name: String,
+    address: String,
+) -> CmdResult<String> {
+    let kind = kind_of(&name)?;
+    let url = if address == "home" {
+        kind.home().parse().ok()
+    } else {
+        panels::parse_address(&address)
     }
-    let mut b = tauri::WebviewWindowBuilder::new(
-        &app,
-        "discord",
-        tauri::WebviewUrl::External("https://discord.com/app".parse().expect("valid url")),
-    )
-    .title("Discord · Requiem Hub")
-    .min_inner_size(380.0, 500.0)
-    .background_color(tauri::window::Color(13, 10, 20, 255));
-    // Sit to the right of the hub window, same height.
-    if let Some(main) = app.get_webview_window("main") {
-        if let (Ok(pos), Ok(size), Ok(scale)) = (
-            main.outer_position(),
-            main.outer_size(),
-            main.scale_factor(),
-        ) {
-            let h = size.height as f64 / scale;
-            b = b.inner_size(460.0, h.max(500.0)).position(
-                (pos.x as f64 + size.width as f64) / scale,
-                pos.y as f64 / scale,
-            );
-        }
+    .ok_or_else(|| err("UNSUPPORTED", "Type an address or something to search for."))?;
+    let v = panels::get(&app, &window, kind)
+        .ok_or_else(|| err("NOT_FOUND", "That panel isn't open yet"))?;
+    v.navigate(url.clone())
+        .map_err(|e| err("IO", e.to_string()))?;
+    Ok(url.to_string())
+}
+
+/// Back / forward / reload.
+#[tauri::command]
+fn panel_nav(app: AppHandle, window: tauri::Window, name: String, action: String) -> CmdResult<()> {
+    let v = panels::get(&app, &window, kind_of(&name)?)
+        .ok_or_else(|| err("NOT_FOUND", "That panel isn't open yet"))?;
+    let js = match action.as_str() {
+        "back" => "history.back()",
+        "forward" => "history.forward()",
+        "reload" => "location.reload()",
+        _ => return Err(err("UNSUPPORTED", "Unknown action")),
+    };
+    v.eval(js).map_err(|e| err("IO", e.to_string()))
+}
+
+/// Toggle (or set) fullscreen for the calling window. Returns the new state.
+#[tauri::command]
+fn window_fullscreen(window: tauri::Window, on: Option<bool>) -> CmdResult<bool> {
+    let next = on.unwrap_or(!window.is_fullscreen().unwrap_or(false));
+    window
+        .set_fullscreen(next)
+        .map_err(|e| err("IO", e.to_string()))?;
+    Ok(next)
+}
+
+const SPLIT_TABS: [&str; 7] = [
+    "library",
+    "market",
+    "tools",
+    "browser",
+    "community",
+    "settings",
+    "discord",
+];
+
+/// Pop a screen out into its own hub window (for a second monitor).
+#[tauri::command]
+async fn window_split(app: AppHandle, tab: String) -> CmdResult<()> {
+    if !SPLIT_TABS.contains(&tab.as_str()) {
+        return Err(err("UNSUPPORTED", "Unknown screen"));
     }
-    let opener = app.clone();
-    b.on_navigation(move |url| {
-        if discord_host_ok(url) || url.scheme() == "about" || url.scheme() == "blob" {
-            true
-        } else {
-            // Links people post in chat open in the normal browser, not in the Discord window.
-            if url.scheme() == "https" || url.scheme() == "http" {
-                let _ = opener.opener().open_url(url.as_str(), None::<&str>);
-            }
-            false
-        }
-    })
-    .build()
-    .map(|_| ())
-    .map_err(|e| err("IO", e.to_string()))
+    let n = (2..100)
+        .find(|n| app.get_window(&format!("hub-{n}")).is_none())
+        .ok_or_else(|| err("IO", "Too many windows"))?;
+    let title = format!("Requiem Hub · {}", tab[..1].to_uppercase() + &tab[1..]);
+    let window = tauri::window::WindowBuilder::new(&app, format!("hub-{n}"))
+        .title(title)
+        .inner_size(1100.0, 760.0)
+        .min_inner_size(640.0, 480.0)
+        .background_color(tauri::window::Color(13, 10, 20, 255))
+        .build()
+        .map_err(|e| err("IO", e.to_string()))?;
+    let size = window
+        .inner_size()
+        .and_then(|s| Ok(s.to_logical::<f64>(window.scale_factor()?)))
+        .map_err(|e| err("IO", e.to_string()))?;
+    window
+        .add_child(
+            tauri::WebviewBuilder::new(
+                format!("ui-{n}"),
+                tauri::WebviewUrl::App(format!("index.html?solo={tab}").into()),
+            )
+            .auto_resize(),
+            tauri::LogicalPosition::new(0.0, 0.0),
+            size,
+        )
+        .map(|_| ())
+        .map_err(|e| err("IO", e.to_string()))
 }
 
 // ---------- first-run wizard ----------
@@ -475,6 +562,23 @@ pub fn run() {
             for w in warnings {
                 eprintln!("[config] {w}");
             }
+            // Main window holds several webviews: the hub UI ("main") plus the
+            // Discord and browser panels, added later over spots the UI reserves.
+            let window = tauri::window::WindowBuilder::new(app, "main")
+                .title("Requiem Hub")
+                .inner_size(1366.0, 820.0)
+                .min_inner_size(1100.0, 680.0)
+                .background_color(tauri::window::Color(13, 10, 20, 255))
+                .build()?;
+            let size = window
+                .inner_size()?
+                .to_logical::<f64>(window.scale_factor()?);
+            window.add_child(
+                tauri::WebviewBuilder::new("main", tauri::WebviewUrl::App(Default::default()))
+                    .auto_resize(),
+                tauri::LogicalPosition::new(0.0, 0.0),
+                size,
+            )?;
             app.manage(Hub {
                 config_path,
                 app_data,
@@ -490,6 +594,7 @@ pub fn run() {
             system_info,
             library_scan,
             game_launch,
+            game_open_folder,
             tools_list,
             tool_launch,
             tool_browse,
@@ -498,7 +603,12 @@ pub fn run() {
             browser_open,
             wizard_detect_all,
             wizard_finish,
-            discord_panel
+            panel_show,
+            panel_hide,
+            panel_go,
+            panel_nav,
+            window_fullscreen,
+            window_split
         ])
         .build(tauri::generate_context!())
         .expect("error while building Requiem Hub")
@@ -512,17 +622,4 @@ pub fn run() {
                 }
             }
         });
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn discord_window_only_allows_discord() {
-        let ok = |u: &str| super::discord_host_ok(&u.parse().unwrap());
-        assert!(ok("https://discord.com/app"));
-        assert!(ok("https://cdn.discordapp.com/x.png"));
-        assert!(!ok("https://evil-discord.com/"));
-        assert!(!ok("http://discord.com/"));
-        assert!(!ok("https://example.com/"));
-    }
 }

@@ -413,7 +413,9 @@ pub fn spawn(spec: &LaunchSpec) -> Result<u32, String> {
             c.arg("run").arg(app_id).args(args);
             c
         }
-        LaunchSpec::Uri { .. } => return Err("URIs are opened by the opener plugin".into()),
+        LaunchSpec::Uri { .. } | LaunchSpec::Tool { .. } => {
+            return Err("This kind of launch is handled elsewhere".into())
+        }
     };
     cmd.stdin(Stdio::null())
         .stdout(Stdio::null())

@@ -19,9 +19,21 @@ pub enum SourceKind {
     rename_all_fields = "camelCase"
 )]
 pub enum LaunchSpec {
-    Uri { uri: String },
-    Exec { exe: String, args: Vec<String> },
-    Flatpak { app_id: String, args: Vec<String> },
+    Uri {
+        uri: String,
+    },
+    Exec {
+        exe: String,
+        args: Vec<String>,
+    },
+    Flatpak {
+        app_id: String,
+        args: Vec<String>,
+    },
+    /// Start a tool from the registry (e.g. the CurseForge app for a modpack).
+    Tool {
+        tool_id: String,
+    },
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -39,6 +51,10 @@ pub struct Game {
     pub cover_path: Option<String>,
     /// Wide banner from Steam's local cache.
     pub header_path: Option<String>,
+    /// Online cover image (only from known image hosts).
+    pub cover_url: Option<String>,
+    /// Small extra line, e.g. "1.21.1 · neoforge".
+    pub subtitle: Option<String>,
     pub launch: LaunchSpec,
     pub bound_tool_ids: Vec<String>,
 }

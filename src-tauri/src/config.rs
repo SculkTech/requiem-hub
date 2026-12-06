@@ -18,6 +18,8 @@ pub const SCHEMA_VERSION: u32 = 1;
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum BrowserMode {
+    /// Browser panel inside the hub (system web engine).
+    Builtin,
     External,
     Docked,
     Disabled,
@@ -35,7 +37,7 @@ pub struct BrowserCfg {
 impl Default for BrowserCfg {
     fn default() -> Self {
         Self {
-            mode: BrowserMode::External,
+            mode: BrowserMode::Builtin,
             firefox_path: String::new(),
             profile_dir: String::new(),
             apply_user_chrome: true,
@@ -89,6 +91,8 @@ pub struct UiCfg {
     pub reduce_motion: bool,
     pub animated_background: bool,
     pub nav_default: String,
+    /// Width of the Discord panel in pixels.
+    pub discord_width: u32,
 }
 impl Default for UiCfg {
     fn default() -> Self {
@@ -97,6 +101,7 @@ impl Default for UiCfg {
             reduce_motion: false,
             animated_background: true,
             nav_default: "library".into(),
+            discord_width: 420,
         }
     }
 }
@@ -120,10 +125,27 @@ impl Default for SteamCfg {
     }
 }
 
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct CurseForgeCfg {
+    pub enabled: bool,
+    /// CurseForge's Minecraft "Instances" folder, if it isn't in the usual place.
+    pub instances_dir: String,
+}
+impl Default for CurseForgeCfg {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            instances_dir: String::new(),
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 #[serde(default)]
 pub struct LibraryCfg {
     pub steam: SteamCfg,
+    pub curseforge: CurseForgeCfg,
 }
 
 /// Per-tool settings, keyed by the tool id from tools.registry.toml.
@@ -320,7 +342,7 @@ mod tests {
     #[test]
     fn bad_section_only_resets_that_section() {
         let (cfg, warn) = parse("[browser]\nmode = \"floating\"\n[market]\nregion = \"DE\"\n");
-        assert_eq!(cfg.browser.mode, BrowserMode::External);
+        assert_eq!(cfg.browser.mode, BrowserMode::Builtin);
         assert_eq!(cfg.market.region, "DE");
         assert_eq!(warn.len(), 1);
     }

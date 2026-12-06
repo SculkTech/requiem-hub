@@ -20,8 +20,8 @@ export function Wizard({ config, onDone }: { config: AppConfig; onDone: (c: AppC
           const tools = { ...c.tools };
           // Turn on what was found, leave the rest off so menus stay short.
           for (const t of d.tools) tools[t.id] = { ...toolCfg(c, t.id), enabled: t.detected };
-          // No Firefox -> links go to the default browser.
-          const browser = d.firefox.found ? c.browser : { ...c.browser, mode: "disabled" as const };
+          // No Firefox -> the external mode can't work; use the built-in panel.
+          const browser = !d.firefox.found && c.browser.mode === "external" ? { ...c.browser, mode: "builtin" as const } : c.browser;
           return { ...c, tools, browser, market: { ...c.market, region: c.first_run_completed ? c.market.region : d.regionGuess } };
         });
       })
@@ -34,12 +34,10 @@ export function Wizard({ config, onDone }: { config: AppConfig; onDone: (c: AppC
       .catch((e) => setError(errorText(e)));
 
   const set = <K extends keyof AppConfig>(k: K, v: Partial<AppConfig[K]>) => setDraft((d) => ({ ...d, [k]: { ...(d[k] as object), ...v } }));
-  const wayland = det?.sessionType === "wayland";
-  const sandboxedFx = det?.firefox.flavor === "flatpak" || det?.firefox.flavor === "snap";
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/80 p-6" role="dialog" aria-modal="true" aria-label="Setup">
-      <div className="flex h-[560px] max-h-full w-[720px] flex-col border-2 border-ink bg-panel" style={{ boxShadow: "inset 2px 2px 0 var(--color-bevel-hi), inset -2px -2px 0 var(--color-bevel-lo)" }}>
+      <div className="pop-in flex h-[560px] max-h-full w-[720px] flex-col border-2 border-ink bg-panel" style={{ boxShadow: "inset 2px 2px 0 var(--color-bevel-hi), inset -2px -2px 0 var(--color-bevel-lo)" }}>
         <div className="flex items-center gap-2 border-b-2 border-bevel-lo px-5 py-3">
           <span className="pixel text-[13px] text-brass-4">Setup</span>
           <span className="pixel ml-auto text-[10px] text-steel-3">
@@ -47,7 +45,7 @@ export function Wizard({ config, onDone }: { config: AppConfig; onDone: (c: AppC
           </span>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-5 text-[13px] leading-relaxed">
+        <div key={step} className="screen-in min-h-0 flex-1 overflow-y-auto p-5 text-[13px] leading-relaxed">
           {step === 0 && (
             <>
               <p>Welcome to Requiem Hub. This quick setup looks around your computer and picks sensible settings. Nothing changes until you press Finish, and you can change everything later in Settings.</p>
@@ -79,20 +77,19 @@ export function Wizard({ config, onDone }: { config: AppConfig; onDone: (c: AppC
             <div className="grid gap-[10px]">
               {(
                 [
-                  ["external", "External Firefox (recommended)", "A separate Firefox window with its own profile. Your normal Firefox is never touched."],
-                  ["docked", "Docked (experimental)", wayland ? "Not possible on Wayland desktops." : sandboxedFx ? "Not possible with Flatpak or Snap Firefox." : "Glues Firefox over the Browser tab. Windows/X11 only. Not built yet."],
+                  ["builtin", "Built-in browser panel (recommended)", "Web pages open inside the hub's Browser tab. Nothing extra to install."],
+                  ["external", "External Firefox", "A separate Firefox window with its own profile. Your normal Firefox is never touched."],
                   ["disabled", "Disabled", "Store links open in your normal default browser."],
                 ] as [BrowserMode, string, string][]
               ).map(([id, title, body]) => {
-                const blocked = id === "docked" && (wayland || sandboxedFx || !det?.firefox.found);
-                const off = id !== "disabled" && det && !det.firefox.found;
+                const off = id === "external" && det && !det.firefox.found;
                 return (
                   <button
                     key={id}
                     type="button"
-                    disabled={blocked || !!off}
+                    disabled={!!off}
                     onClick={() => set("browser", { mode: id })}
-                    className={`well p-3 text-left ${draft.browser.mode === id ? "outline-2 outline-tab" : "hover:outline-2 hover:outline-glow/55"} ${blocked || off ? "cursor-not-allowed opacity-45" : ""}`}
+                    className={`well p-3 text-left ${draft.browser.mode === id ? "outline-2 outline-tab" : "hover:outline-2 hover:outline-glow/55"} ${off ? "cursor-not-allowed opacity-45" : ""}`}
                   >
                     <div className={`pixel text-[11px] ${draft.browser.mode === id ? "text-brass-4" : "text-bone"}`}>{title}</div>
                     <div className="text-[12px] text-steel-3">{off ? "Firefox isn't installed." : body}</div>
@@ -106,7 +103,7 @@ export function Wizard({ config, onDone }: { config: AppConfig; onDone: (c: AppC
           {step === 2 && (
             <>
               <p className="mb-3 text-steel-3">Ticked tools show up in Launch menus. Found ones are ticked for you. You can point at missing ones later in Mods &amp; Tools.</p>
-              <Toggle label="Steam library" checked={draft.library.steam.enabled} onChange={(v) => setDraft((d) => ({ ...d, library: { steam: { ...d.library.steam, enabled: v } } }))} hint={det?.steamFound ? `${det.steamGames} games` : "Not found"} />
+              <Toggle label="Steam library" checked={draft.library.steam.enabled} onChange={(v) => setDraft((d) => ({ ...d, library: { ...d.library, steam: { ...d.library.steam, enabled: v } } }))} hint={det?.steamFound ? `${det.steamGames} games` : "Not found"} />
               <div className="mt-2 grid grid-cols-2 gap-x-6">
                 {det?.tools.map((t) => (
                   <Toggle
@@ -158,7 +155,7 @@ export function Wizard({ config, onDone }: { config: AppConfig; onDone: (c: AppC
           <SmallButton className="w-36" onClick={() =>
               finish({
                 ...config,
-                browser: det && !det.firefox.found ? { ...config.browser, mode: "disabled" } : config.browser,
+                browser: det && !det.firefox.found && config.browser.mode === "external" ? { ...config.browser, mode: "builtin" } : config.browser,
                 market: { ...config.market, region: det?.regionGuess ?? config.market.region },
               })
             }>

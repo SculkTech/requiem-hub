@@ -59,24 +59,43 @@ export function Settings({ config, sys, onSave, onRunWizard }: { config: AppConf
           )}
           {cat === "library" && (
             <>
-              <Toggle label="Read my Steam library" checked={draft.library.steam.enabled} onChange={(v) => setDraft((d) => ({ ...d, library: { steam: { ...d.library.steam, enabled: v } } }))} hint="Read-only. The hub never changes Steam's files." />
+              <Toggle label="Read my Steam library" checked={draft.library.steam.enabled} onChange={(v) => setDraft((d) => ({ ...d, library: { ...d.library, steam: { ...d.library.steam, enabled: v } } }))} hint="Read-only. The hub never changes Steam's files." />
               <label className="mt-3 block text-[12px] text-steel-3">
                 Steam folder (leave empty to find it automatically)
-                <input className="field mt-1 block w-[420px]" value={draft.library.steam.root_override} onChange={(e) => setDraft((d) => ({ ...d, library: { steam: { ...d.library.steam, root_override: e.target.value } } }))} placeholder={sys.os === "windows" ? "C:\\Program Files (x86)\\Steam" : "~/.local/share/Steam"} />
+                <input className="field mt-1 block w-[420px]" value={draft.library.steam.root_override} onChange={(e) => setDraft((d) => ({ ...d, library: { ...d.library, steam: { ...d.library.steam, root_override: e.target.value } } }))} placeholder={sys.os === "windows" ? "C:\\Program Files (x86)\\Steam" : "~/.local/share/Steam"} />
               </label>
               <label className="mt-3 block text-[12px] text-steel-3">
                 Steam account number for playtime (leave empty for the last one used)
-                <input className="field mt-1 block w-48" value={draft.library.steam.userdata_id} onChange={(e) => setDraft((d) => ({ ...d, library: { steam: { ...d.library.steam, userdata_id: e.target.value.replace(/\D/g, "") } } }))} />
+                <input className="field mt-1 block w-48" value={draft.library.steam.userdata_id} onChange={(e) => setDraft((d) => ({ ...d, library: { ...d.library, steam: { ...d.library.steam, userdata_id: e.target.value.replace(/\D/g, "") } } }))} />
               </label>
             </>
+          )}
+          {cat === "library" && (
+            <div className="mt-6">
+              <Toggle
+                label="Show my CurseForge modpacks"
+                checked={draft.library.curseforge.enabled}
+                onChange={(v) => setDraft((d) => ({ ...d, library: { ...d.library, curseforge: { ...d.library.curseforge, enabled: v } } }))}
+                hint="Reads the CurseForge app's Minecraft instance folders. Nothing is changed."
+              />
+              <label className="mt-3 block text-[12px] text-steel-3">
+                CurseForge Instances folder (leave empty for the usual place)
+                <input
+                  className="field mt-1 block w-[420px]"
+                  value={draft.library.curseforge.instances_dir}
+                  onChange={(e) => setDraft((d) => ({ ...d, library: { ...d.library, curseforge: { ...d.library.curseforge, instances_dir: e.target.value } } }))}
+                  placeholder={sys.os === "windows" ? "C:\\Users\\you\\curseforge\\minecraft\\Instances" : "~/curseforge/minecraft/Instances"}
+                />
+              </label>
+            </div>
           )}
           {cat === "browser" && (
             <>
               <label className="block text-[12px] text-steel-3">
                 Browser mode
                 <select className="field mt-1 block w-64" value={draft.browser.mode} onChange={(e) => set("browser", { mode: e.target.value as AppConfig["browser"]["mode"] })}>
-                  <option value="external">External Firefox (recommended)</option>
-                  <option value="docked" disabled={sys.sessionType === "wayland"}>Docked (experimental{sys.sessionType === "wayland" ? ", not on Wayland" : ""})</option>
+                  <option value="builtin">Built-in browser panel (recommended)</option>
+                  <option value="external">External Firefox</option>
                   <option value="disabled">Disabled</option>
                 </select>
               </label>

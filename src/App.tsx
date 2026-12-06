@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import type { AppConfig, LibraryResult, SystemInfo, TabId, ToolInfo } from "./lib/types";
-import { DEFAULT_CONFIG, configGet, configSet, errorText, libraryScan, systemInfo, toolsList } from "./lib/backend";
+import { DEFAULT_CONFIG, configGet, configSet, errorText, libraryScan, systemInfo, toolsList, windowFullscreen, windowSplit } from "./lib/backend";
+import { PanelHost } from "./components/PanelHost";
+import { SmallButton } from "./components/Slab";
 import { EyeBackground } from "./components/EyeBackground";
 import { SidePanel } from "./components/SidePanel";
 import { StatusBar } from "./components/StatusBar";
@@ -12,6 +14,12 @@ import { ModsTools } from "./tabs/ModsTools";
 import { Browser } from "./tabs/Browser";
 import { Community } from "./tabs/Community";
 import { Settings } from "./tabs/Settings";
+
+/** `?solo=market` etc.: this window was popped out and shows only that screen. */
+const SOLO = new URLSearchParams(location.search).get("solo") as TabId | "discord" | null;
+const TITLES: Record<string, string> = { library: "Library", market: "Market", tools: "Mods & Tools", browser: "Browser", community: "Community", settings: "Settings", discord: "Discord" };
+/** Screens that are full-bleed web pages (no padding around them). */
+const FULL_BLEED = new Set(["market", "browser"]);
 
 const PLATFORM: Record<string, string> = { linux: "Linux", windows: "Windows", preview: "Browser preview" };
 
@@ -26,6 +34,8 @@ export default function App() {
   const [tools, setTools] = useState<ToolInfo[]>([]);
   const [toolsLoading, setToolsLoading] = useState(false);
   const [wizard, setWizard] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [browserUrl, setBrowserUrl] = useState<string | null>(null);
 
   const showError = useCallback((m: string) => setMessage(m), []);
 
@@ -50,8 +60,8 @@ export default function App() {
       .then(([c, s]) => {
         setConfig(c);
         setSys(s);
-        setTab(c.ui.nav_default);
-        setWizard(!c.first_run_completed);
+        setTab(SOLO && SOLO !== "discord" ? SOLO : c.ui.nav_default);
+        setWizard(!SOLO && !c.first_run_completed);
         setLoaded(true);
       })
       .catch((e) => showError(errorText(e)));
@@ -71,12 +81,80 @@ export default function App() {
     return () => window.clearTimeout(id);
   }, [message]);
 
+  const toggleFullscreen = useCallback(() => {
+    windowFullscreen()
+      .then(setFullscreen)
+      .catch((e) => showError(errorText(e)));
+  }, [showError]);
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "F11") {
+        e.preventDefault();
+        toggleFullscreen();
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [toggleFullscreen]);
+
+  const popOut = (t: string) => windowSplit(t).catch((e) => showError(errorText(e)));
+
   const save = async (next: AppConfig) => setConfig(await configSet(next));
   const patch = (next: AppConfig) => save(next).catch((e) => showError(errorText(e)));
 
   const motion = !config.ui.reduce_motion;
   const platform = `${PLATFORM[sys.os] ?? sys.os}${sys.sessionType !== "unknown" && sys.sessionType !== sys.os ? ` · ${sys.sessionType}` : ""}`;
   const gameCount = library?.games.length ?? 0;
+
+  const screen = (
+    <div key={tab} className={`screen-in h-full ${FULL_BLEED.has(tab) ? "" : "p-5"}`}>
+      {tab === "library" && <Library result={library} loading={scanning} tools={tools} onRescan={scan} onError={showError} />}
+      {tab === "market" && <Market suspended={wizard} onError={showError} />}
+      {tab === "tools" && <ModsTools tools={tools} loading={toolsLoading} onTools={setTools} onRefresh={refreshTools} onError={showError} />}
+      {tab === "browser" && <Browser mode={config.browser.mode} pendingUrl={browserUrl} onPendingDone={() => setBrowserUrl(null)} suspended={wizard} onError={showError} />}
+      {tab === "community" && <Community />}
+      {tab === "settings" && (
+        <Settings
+          key={JSON.stringify(config)}
+          config={config}
+          sys={sys}
+          onSave={async (c) => {
+            await save(c);
+            scan();
+            refreshTools();
+          }}
+          onRunWizard={() => setWizard(true)}
+        />
+      )}
+    </div>
+  );
+  const status = (
+    <StatusBar
+      items={[message ? message : scanning ? "Scanning library…" : `${gameCount} games`, `Browser: ${config.browser.mode}`, `Region: ${config.market.region}`]}
+      alert={!!message}
+    />
+  );
+
+  // Popped-out window: just the one screen, a slim title bar, no side panel.
+  if (SOLO) {
+    return (
+      <div className={`relative flex h-full flex-col ${motion ? "" : "reduce-motion"}`}>
+        <EyeBackground animated={motion && config.ui.animated_background} shiftX={0} />
+        <header className="relative z-10 flex h-11 shrink-0 items-center gap-3 border-b-2 border-ink px-4" style={{ background: "color-mix(in srgb, var(--color-panel) 96%, transparent)" }}>
+          <span className="pixel text-[12px] text-brass-4">Requiem Hub</span>
+          <span className="pixel text-[11px] text-bone">{TITLES[SOLO] ?? SOLO}</span>
+          <SmallButton className="ml-auto w-28" selected={fullscreen} onClick={toggleFullscreen} title="Fullscreen (F11)">
+            Fullscreen
+          </SmallButton>
+        </header>
+        <main className="relative z-10 min-h-0 flex-1" style={{ background: "color-mix(in srgb, var(--color-ink) 45%, transparent)" }}>
+          {SOLO === "discord" ? <PanelHost name="discord" className="h-full w-full" /> : screen}
+        </main>
+        {status}
+      </div>
+    );
+  }
 
   return (
     <div className={`relative flex h-full flex-col ${motion ? "" : "reduce-motion"}`}>
@@ -87,41 +165,31 @@ export default function App() {
           onTab={setTab}
           drawerOpen={config.discord.drawer}
           onToggleDrawer={() => patch({ ...config, discord: { ...config.discord, drawer: !config.discord.drawer } })}
+          onPopOut={() => popOut(tab)}
+          fullscreen={fullscreen}
+          onFullscreen={toggleFullscreen}
           version={sys.appVersion}
           platform={platform}
         />
-        <main className="relative min-w-0 flex-1 p-5" style={{ background: "color-mix(in srgb, var(--color-ink) 45%, transparent)" }}>
-          {tab === "library" && <Library result={library} loading={scanning} tools={tools} onRescan={scan} onError={showError} />}
-          {tab === "market" && <Market />}
-          {tab === "tools" && <ModsTools tools={tools} loading={toolsLoading} onTools={setTools} onRefresh={refreshTools} onError={showError} />}
-          {tab === "browser" && <Browser sys={sys} mode={config.browser.mode} onMode={(m) => patch({ ...config, browser: { ...config.browser, mode: m } })} onError={showError} />}
-          {tab === "community" && <Community />}
-          {tab === "settings" && (
-            <Settings
-              key={JSON.stringify(config)}
-              config={config}
-              sys={sys}
-              onSave={async (c) => {
-                await save(c);
-                scan();
-                refreshTools();
-              }}
-              onRunWizard={() => setWizard(true)}
-            />
-          )}
+        <main className="relative min-w-0 flex-1 overflow-hidden" style={{ background: "color-mix(in srgb, var(--color-ink) 45%, transparent)" }}>
+          {screen}
         </main>
         {config.discord.drawer && (
-          <DiscordDrawer presence={config.discord.rich_presence} onPresence={(v) => patch({ ...config, discord: { ...config.discord, rich_presence: v } })} onError={showError} />
+          <div className="drawer-in relative z-10 flex">
+            <DiscordDrawer
+              width={config.ui.discord_width}
+              onWidth={(w) => patch({ ...config, ui: { ...config.ui, discord_width: w } })}
+              onClose={() => patch({ ...config, discord: { ...config.discord, drawer: false } })}
+              onPopOut={() => {
+                patch({ ...config, discord: { ...config.discord, drawer: false } });
+                popOut("discord");
+              }}
+              suspended={wizard}
+            />
+          </div>
         )}
       </div>
-      <StatusBar
-        items={[
-          message ? message : scanning ? "Scanning library…" : `${gameCount} games`,
-          `Browser: ${config.browser.mode}`,
-          `Region: ${config.market.region}`,
-        ]}
-        alert={!!message}
-      />
+      {status}
       {wizard && loaded && (
         <Wizard
           config={config}

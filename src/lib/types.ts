@@ -5,7 +5,8 @@ export type SourceKind = "steam" | "gog" | "curseforge" | "standalone" | "modtoo
 export type LaunchSpec =
   | { type: "uri"; uri: string }
   | { type: "exec"; exe: string; args: string[] }
-  | { type: "flatpak"; appId: string; args: string[] };
+  | { type: "flatpak"; appId: string; args: string[] }
+  | { type: "tool"; toolId: string };
 
 export interface Game {
   id: string; // "<source>:<nativeId>"
@@ -19,6 +20,8 @@ export interface Game {
   lastPlayed?: number | null;
   coverPath?: string | null;
   headerPath?: string | null;
+  coverUrl?: string | null;
+  subtitle?: string | null;
   launch: LaunchSpec;
   boundToolIds: string[];
 }
@@ -94,7 +97,7 @@ export interface Deal {
   bestStore?: Store;
 }
 
-export type BrowserMode = "external" | "docked" | "disabled";
+export type BrowserMode = "builtin" | "external" | "docked" | "disabled";
 
 /** Subset of config.toml the UI uses right now (spec §9.2). */
 export interface AppConfig {
@@ -103,9 +106,12 @@ export interface AppConfig {
   browser: { mode: BrowserMode; firefox_path: string; profile_dir: string; apply_user_chrome: boolean; close_with_hub: boolean };
   market: { enabled: boolean; source: "itad" | "direct"; region: string; allow_direct_endpoints: boolean; default_subview: "unified" | "steam" | "gog" };
   discord: { drawer: boolean; rich_presence: boolean; show_game_name: boolean };
-  ui: { theme: string; reduce_motion: boolean; animated_background: boolean; nav_default: TabId };
+  ui: { theme: string; reduce_motion: boolean; animated_background: boolean; nav_default: TabId; discord_width: number };
   privacy: { telemetry: boolean };
-  library: { steam: { enabled: boolean; root_override: string; userdata_id: string } };
+  library: {
+    steam: { enabled: boolean; root_override: string; userdata_id: string };
+    curseforge: { enabled: boolean; instances_dir: string };
+  };
   tools: Record<string, ToolCfg>;
 }
 

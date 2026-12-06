@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Game, LibraryResult, SourceKind, ToolInfo } from "../lib/types";
-import { coverSrc, errorText, gameLaunch, toolLaunch } from "../lib/backend";
+import { coverSrc, errorText, gameLaunch, gameOpenFolder, toolLaunch } from "../lib/backend";
 import { PageHeader, PlayButton, SmallButton } from "../components/Slab";
 
 const SOURCES: { id: SourceKind | "all"; label: string }[] = [
@@ -24,6 +24,7 @@ function Cover({ game, wide }: { game: Game; wide?: boolean }) {
     const s: string[] = [];
     if (!wide && game.coverPath) s.push(coverSrc(game.coverPath)!);
     if (wide && game.headerPath) s.push(coverSrc(game.headerPath)!);
+    if (game.coverUrl) s.push(game.coverUrl);
     if (game.source === "steam") {
       const base = `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${game.nativeId}`;
       s.push(wide ? `${base}/header.jpg` : `${base}/library_600x900.jpg`);
@@ -34,10 +35,20 @@ function Cover({ game, wide }: { game: Game; wide?: boolean }) {
   const [i, setI] = useState(0);
   useEffect(() => setI(0), [sources]);
   const aspect = wide ? "aspect-[460/215]" : "aspect-[2/3]";
+  const square = game.source === "curseforge"; // modpack logos are square
   if (i >= sources.length) {
     return <div className={`pixel flex ${aspect} w-full items-center justify-center bg-well p-2 text-center text-[11px] text-steel-3`}>{game.title}</div>;
   }
-  return <img src={sources[i]} alt="" loading="lazy" decoding="async" onError={() => setI((n) => n + 1)} className={`block ${aspect} w-full bg-well object-cover`} />;
+  return (
+    <img
+      src={sources[i]}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      onError={() => setI((n) => n + 1)}
+      className={`block ${aspect} w-full bg-well ${square ? "object-contain p-3" : "object-cover"}`}
+    />
+  );
 }
 
 export function Library(props: {
@@ -118,7 +129,7 @@ export function Library(props: {
       ))}
 
       <div className="flex min-h-0 flex-1 gap-4">
-        <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-[10px] overflow-y-auto pr-2">
+        <div key={`${filter}-${sort}-${installedOnly}`} className="stagger grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-[10px] overflow-y-auto p-1 pr-2">
           {games.map((g) => (
             <button
               key={g.id}
@@ -127,7 +138,7 @@ export function Library(props: {
               onClick={() => setSelectedId(g.id)}
               onDoubleClick={() => g.installed && run(gameLaunch(g.id))}
               style={{ contentVisibility: "auto", containIntrinsicSize: "130px 230px" }}
-              className={`well text-left ${g.id === selected?.id ? "outline-2 outline-tab" : "hover:outline-2 hover:outline-glow/55"}`}
+              className={`tile well text-left ${g.id === selected?.id ? "outline-2 outline-tab" : "hover:outline-2 hover:outline-glow/55"}`}
             >
               <div className={g.installed ? "" : "opacity-45 grayscale"}>
                 <Cover game={g} />
@@ -142,9 +153,10 @@ export function Library(props: {
         </div>
 
         {selected && (
-          <section className="well flex w-[300px] shrink-0 flex-col gap-3 overflow-y-auto p-3" aria-label="Game details">
+          <section key={selected.id} className="screen-in well flex w-[300px] shrink-0 flex-col gap-3 overflow-y-auto p-3" aria-label="Game details">
             <Cover game={selected} wide />
             <div className="pixel text-[13px] leading-snug text-brass-4">{selected.title}</div>
+            {selected.subtitle && <div className="-mt-2 text-[12px] text-steel-3">{selected.subtitle}</div>}
             <dl className="grid grid-cols-[100px_1fr] gap-y-1 text-[12px]">
               <dt className="text-steel-3">Playtime</dt>
               <dd>{hours(selected.playtimeMinutes)}</dd>
@@ -158,7 +170,7 @@ export function Library(props: {
             <label className="text-[12px] text-steel-3">
               Launch via
               <select className="field mt-1 w-full" value={via} onChange={(e) => setVia(e.target.value)}>
-                <option value="default">{selected.source === "steam" ? "Steam" : "Default"}</option>
+                <option value="default">{selected.source === "steam" ? "Steam" : selected.source === "curseforge" ? "CurseForge app" : "Default"}</option>
                 {bound.map((t) => (
                   <option key={t.id} value={t.id} disabled={!t.detected}>
                     {t.name}
@@ -167,6 +179,12 @@ export function Library(props: {
                 ))}
               </select>
             </label>
+            {selected.installDir && (
+              <SmallButton onClick={() => run(gameOpenFolder(selected.id))}>Open folder</SmallButton>
+            )}
+            {selected.source === "curseforge" && (
+              <p className="text-[11px] leading-relaxed text-steel-3">PLAY opens the CurseForge app. Pick the pack there and press Play. CurseForge doesn't let other apps start one pack directly.</p>
+            )}
             <div className="mt-auto">
               <PlayButton className="w-full" onClick={play} disabled={!selected.installed && via === "default"} title={selected.installed ? undefined : "Install this game in Steam first"}>
                 {via === "default" ? "Play" : "Launch"}

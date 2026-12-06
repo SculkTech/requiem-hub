@@ -7,12 +7,12 @@ import { MOCK_GAMES, MOCK_TOOLS } from "./mock";
 export const DEFAULT_CONFIG: AppConfig = {
   schema_version: 1,
   first_run_completed: false,
-  browser: { mode: "external", firefox_path: "", profile_dir: "", apply_user_chrome: true, close_with_hub: false },
+  browser: { mode: "builtin", firefox_path: "", profile_dir: "", apply_user_chrome: true, close_with_hub: false },
   market: { enabled: true, source: "itad", region: "US", allow_direct_endpoints: false, default_subview: "unified" },
   discord: { drawer: true, rich_presence: true, show_game_name: true },
-  ui: { theme: "requiem", reduce_motion: false, animated_background: true, nav_default: "library" },
+  ui: { theme: "requiem", reduce_motion: false, animated_background: true, nav_default: "library", discord_width: 420 },
   privacy: { telemetry: false },
-  library: { steam: { enabled: true, root_override: "", userdata_id: "" } },
+  library: { steam: { enabled: true, root_override: "", userdata_id: "" }, curseforge: { enabled: true, instances_dir: "" } },
   tools: {},
 };
 
@@ -56,6 +56,11 @@ export async function libraryScan(): Promise<LibraryResult> {
 export async function gameLaunch(gameId: string, toolId?: string): Promise<void> {
   if (!inTauri()) return;
   return invoke("game_launch", { gameId, toolId: toolId ?? null });
+}
+
+export async function gameOpenFolder(gameId: string): Promise<void> {
+  if (!inTauri()) return;
+  return invoke("game_open_folder", { gameId });
 }
 
 export async function toolsList(): Promise<ToolInfo[]> {
@@ -115,11 +120,58 @@ export function coverSrc(path?: string | null): string | undefined {
   return inTauri() ? convertFileSrc(path) : path;
 }
 
-/** Opens Discord's official web app in its own hub window (sign in once, full chat/friends/DMs). */
-export async function discordPanel(): Promise<void> {
+export type PanelName = "discord" | "browser" | "steam" | "gog";
+
+/** Place a mounted web panel over a rectangle (CSS px, relative to this window). */
+export async function panelShow(name: PanelName, r: { x: number; y: number; w: number; h: number }): Promise<void> {
+  if (!inTauri()) return;
+  return invoke("panel_show", { name, ...r });
+}
+export async function panelHide(name: PanelName): Promise<void> {
+  if (!inTauri()) return;
+  return invoke("panel_hide", { name });
+}
+/** Address bar ("home" = the panel's start page). Returns the URL opened. */
+export async function panelGo(name: PanelName, address: string): Promise<string> {
+  if (!inTauri()) return address;
+  return invoke<string>("panel_go", { name, address });
+}
+export async function panelNav(name: PanelName, action: "back" | "forward" | "reload"): Promise<void> {
+  if (!inTauri()) return;
+  return invoke("panel_nav", { name, action });
+}
+
+/** Label of the hub window this UI runs in ("main", "hub-2", ...). */
+export async function windowLabel(): Promise<string> {
+  if (!inTauri()) return "main";
+  const { getCurrentWindow } = await import("@tauri-apps/api/window");
+  return getCurrentWindow().label;
+}
+
+/** Calls back with every page this window's `name` panel loads. */
+export async function onPanelUrl(name: PanelName, cb: (url: string) => void): Promise<() => void> {
+  if (!inTauri()) return () => {};
+  const { listen } = await import("@tauri-apps/api/event");
+  const mine = `p-${name}-${await windowLabel()}`;
+  return listen<{ label: string; url: string }>("panel:url", (e) => {
+    if (e.payload.label === mine) cb(e.payload.url);
+  });
+}
+
+/** Pop a screen out into its own window (for a second monitor). */
+export async function windowSplit(tab: string): Promise<void> {
   if (!inTauri()) {
-    window.open("https://discord.com/app", "_blank", "noopener");
+    window.open(`${location.pathname}?solo=${tab}`, "_blank");
     return;
   }
-  return invoke("discord_panel");
+  return invoke("window_split", { tab });
+}
+
+export async function windowFullscreen(on?: boolean): Promise<boolean> {
+  if (!inTauri()) {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+    return !!document.fullscreenElement;
+  }
+  return invoke<boolean>("window_fullscreen", { on: on ?? null });
 }

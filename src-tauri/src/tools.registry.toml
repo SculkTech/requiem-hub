@@ -4,6 +4,14 @@
 schema_version = 1
 
 [[tool]]
+id = "curseforge_app"
+name = "CurseForge"
+kind = "launcher"
+os = { windows = true, linux = true }
+windows = { registry_display_names = ["CurseForge"], paths = ['%LOCALAPPDATA%\Programs\CurseForge Windows\CurseForge.exe', '%LOCALAPPDATA%\Programs\CurseForge\CurseForge.exe'] }
+linux = { desktop_ids = ["curseforge.desktop", "CurseForge.desktop", "appimagekit-curseforge.desktop"], paths = ["~/Applications/CurseForge*.AppImage", "~/Applications/curseforge*.AppImage", "/opt/CurseForge/curseforge"], exec = ["curseforge"] }
+
+[[tool]]
 id = "rimsort"
 name = "RimSort"
 kind = "mod_manager"

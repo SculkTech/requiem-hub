@@ -27,7 +27,7 @@ export function ModsTools(props: { tools: ToolInfo[]; loading: boolean; onTools:
               <th />
             </tr>
           </thead>
-          <tbody>
+          <tbody className="stagger">
             {props.tools.map((t) => (
               <tr key={t.id} className={`bg-well ${t.supportedHere || t.detected ? "" : "opacity-60"}`}>
                 <td className="px-3 py-2">

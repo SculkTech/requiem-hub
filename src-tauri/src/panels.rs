@@ -1,0 +1,250 @@
+//! Web panels mounted inside hub windows: Discord's web app, the built-in
+//! browser, and the real Steam and GOG stores. Each is a separate native
+//! webview that Rust keeps over a box the React UI reserves.
+//!
+//! Every hub window gets its own copy of a panel (label `p-<kind>-<window>`),
+//! so a screen popped out to a second monitor works on its own.
+//!
+//! Safety: panels load remote sites. Tauri refuses IPC from remote origins
+//! unless a capability allows it, and ours only grant the hub UI webviews
+//! (capabilities/main.json lists `webviews`, not `windows`), so no panel can
+//! call any hub command.
+
+use serde::Serialize;
+use tauri::webview::{NewWindowResponse, PageLoadEvent};
+use tauri::{
+    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Rect, Url, WebviewBuilder,
+    WebviewUrl, Window,
+};
+use tauri_plugin_opener::OpenerExt;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Kind {
+    Discord,
+    Browser,
+    Steam,
+    Gog,
+}
+
+impl Kind {
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "discord" => Some(Self::Discord),
+            "browser" => Some(Self::Browser),
+            "steam" => Some(Self::Steam),
+            "gog" => Some(Self::Gog),
+            _ => None,
+        }
+    }
+    fn name(self) -> &'static str {
+        match self {
+            Self::Discord => "discord",
+            Self::Browser => "browser",
+            Self::Steam => "steam",
+            Self::Gog => "gog",
+        }
+    }
+    pub fn home(self) -> &'static str {
+        match self {
+            Self::Discord => "https://discord.com/app",
+            Self::Browser => "https://duckduckgo.com/",
+            Self::Steam => "https://store.steampowered.com/",
+            Self::Gog => "https://www.gog.com/",
+        }
+    }
+}
+
+pub fn label(kind: Kind, window: &str) -> String {
+    format!("p-{}-{}", kind.name(), window)
+}
+
+pub fn discord_host_ok(url: &Url) -> bool {
+    url.scheme() == "https"
+        && url.host_str().is_some_and(|h| {
+            [
+                "discord.com",
+                "discordapp.com",
+                "discord.gg",
+                "discord.new",
+                "discordapp.net",
+                "discord.media",
+                "hcaptcha.com",
+            ]
+            .iter()
+            .any(|d| h == *d || h.ends_with(&format!(".{d}")))
+        })
+}
+
+/// Web pages only: no file://, no custom app schemes (steam:// is handed to the OS).
+pub fn web_url_ok(url: &Url) -> bool {
+    matches!(url.scheme(), "https" | "http" | "about" | "blob" | "data")
+}
+
+/// Turn what someone typed in the address bar into a URL (adds https://, or searches).
+pub fn parse_address(input: &str) -> Option<Url> {
+    let t = input.trim();
+    if t.is_empty() {
+        return None;
+    }
+    if let Ok(u) = Url::parse(t) {
+        if matches!(u.scheme(), "https" | "http") {
+            return Some(u);
+        }
+    }
+    if !t.contains(' ') && t.contains('.') {
+        if let Ok(u) = Url::parse(&format!("https://{t}")) {
+            return Some(u);
+        }
+    }
+    let mut u = Url::parse("https://duckduckgo.com/").ok()?;
+    u.query_pairs_mut().append_pair("q", t);
+    Some(u)
+}
+
+fn open_outside(app: &AppHandle, url: &Url) {
+    if matches!(url.scheme(), "https" | "http" | "steam") {
+        let _ = app.opener().open_url(url.as_str(), None::<&str>);
+    }
+}
+
+#[derive(Serialize, Clone)]
+struct UrlEvent {
+    label: String,
+    url: String,
+}
+
+fn build(
+    app: &AppHandle,
+    window: &Window,
+    kind: Kind,
+    pos: LogicalPosition<f64>,
+    size: LogicalSize<f64>,
+) -> tauri::Result<tauri::Webview> {
+    let lbl = label(kind, window.label());
+    let url: Url = kind.home().parse().expect("valid home url");
+    let (nav_app, win_app, load_app) = (app.clone(), app.clone(), app.clone());
+    let win_label = lbl.clone();
+    let builder = WebviewBuilder::new(&lbl, WebviewUrl::External(url))
+        .on_navigation(move |u| {
+            // steam:// links (Install, Play) go to the Steam app.
+            if u.scheme() == "steam" {
+                open_outside(&nav_app, u);
+                return false;
+            }
+            match kind {
+                Kind::Discord => {
+                    let ok = discord_host_ok(u) || matches!(u.scheme(), "about" | "blob");
+                    if !ok {
+                        open_outside(&nav_app, u); // links posted in chat
+                    }
+                    ok
+                }
+                _ => web_url_ok(u),
+            }
+        })
+        .on_new_window(move |u, _features| {
+            match kind {
+                // "Open in new tab" stays in the same panel.
+                Kind::Browser | Kind::Steam | Kind::Gog if web_url_ok(&u) => {
+                    if let Some(w) = win_app.get_webview(&win_label) {
+                        let _ = w.navigate(u);
+                    }
+                }
+                _ => open_outside(&win_app, &u),
+            }
+            NewWindowResponse::Deny
+        })
+        .on_page_load(move |w, payload| {
+            if matches!(
+                payload.event(),
+                PageLoadEvent::Finished | PageLoadEvent::Started
+            ) {
+                let _ = load_app.emit(
+                    "panel:url",
+                    UrlEvent {
+                        label: w.label().to_string(),
+                        url: payload.url().to_string(),
+                    },
+                );
+            }
+        });
+    window.add_child(builder, pos, size)
+}
+
+/// Show a panel at a rectangle (CSS px, relative to the window's content), creating it the first time.
+pub fn show(
+    app: &AppHandle,
+    window: &Window,
+    kind: Kind,
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+) -> tauri::Result<()> {
+    let pos = LogicalPosition::new(x, y);
+    let size = LogicalSize::new(w.max(1.0), h.max(1.0));
+    match app.get_webview(&label(kind, window.label())) {
+        Some(v) => {
+            v.set_bounds(Rect {
+                position: pos.into(),
+                size: size.into(),
+            })?;
+            v.show()
+        }
+        None => build(app, window, kind, pos, size).map(|_| ()),
+    }
+}
+
+pub fn hide(app: &AppHandle, window: &Window, kind: Kind) -> tauri::Result<()> {
+    match app.get_webview(&label(kind, window.label())) {
+        Some(v) => v.hide(),
+        None => Ok(()),
+    }
+}
+
+pub fn get(app: &AppHandle, window: &Window, kind: Kind) -> Option<tauri::Webview> {
+    app.get_webview(&label(kind, window.label()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn discord_panel_only_allows_discord() {
+        let ok = |u: &str| discord_host_ok(&u.parse().unwrap());
+        assert!(ok("https://discord.com/app"));
+        assert!(ok("https://cdn.discordapp.com/x.png"));
+        assert!(!ok("https://evil-discord.com/"));
+        assert!(!ok("http://discord.com/"));
+        assert!(!ok("https://example.com/"));
+    }
+
+    #[test]
+    fn address_bar() {
+        assert_eq!(
+            parse_address("gog.com").unwrap().as_str(),
+            "https://gog.com/"
+        );
+        assert_eq!(
+            parse_address("https://x.org/a").unwrap().as_str(),
+            "https://x.org/a"
+        );
+        assert!(parse_address("rimworld mods")
+            .unwrap()
+            .as_str()
+            .starts_with("https://duckduckgo.com/?q=rimworld+mods"));
+        assert!(parse_address("file:///etc/passwd")
+            .unwrap()
+            .as_str()
+            .starts_with("https://duckduckgo.com/"));
+        assert!(parse_address("  ").is_none());
+        assert!(!web_url_ok(&"file:///etc/passwd".parse().unwrap()));
+    }
+
+    #[test]
+    fn labels_are_per_window() {
+        assert_eq!(label(Kind::Steam, "main"), "p-steam-main");
+        assert_ne!(label(Kind::Discord, "main"), label(Kind::Discord, "hub-2"));
+    }
+}
