@@ -1,0 +1,105 @@
+import { useState } from "react";
+import type { AppConfig, SystemInfo } from "../lib/types";
+import { PageHeader, PlayButton, RowButton, Toggle } from "../components/Slab";
+
+type Cat = "general" | "browser" | "market" | "discord" | "about";
+const CATS: { id: Cat; label: string }[] = [
+  { id: "general", label: "General" },
+  { id: "browser", label: "Browser" },
+  { id: "market", label: "Market" },
+  { id: "discord", label: "Discord" },
+  { id: "about", label: "About" },
+];
+
+export function Settings({ config, sys, onSave }: { config: AppConfig; sys: SystemInfo; onSave: (c: AppConfig) => Promise<void> }) {
+  const [cat, setCat] = useState<Cat>("general");
+  const [draft, setDraft] = useState<AppConfig>(config);
+  const [saved, setSaved] = useState<string>("");
+  const dirty = JSON.stringify(draft) !== JSON.stringify(config);
+
+  const set = <K extends keyof AppConfig>(k: K, v: Partial<AppConfig[K]>) => setDraft((d) => ({ ...d, [k]: { ...(d[k] as object), ...v } }));
+
+  const save = async () => {
+    try {
+      await onSave(draft);
+      setSaved("Saved to config.toml");
+    } catch (e) {
+      setSaved(`Could not save: ${String(e)}`);
+    }
+  };
+
+  return (
+    <div className="flex h-full gap-6">
+      <div className="flex w-[170px] shrink-0 flex-col gap-[4px]">
+        <div className="pixel mb-2 text-[10px] text-steel-3">Settings</div>
+        {CATS.map((c) => (
+          <RowButton key={c.id} arrow={false} selected={cat === c.id} onClick={() => setCat(c.id)}>
+            {c.label}
+          </RowButton>
+        ))}
+        <div className="mt-auto">
+          <PlayButton className="w-full" onClick={save} disabled={!dirty}>Done</PlayButton>
+          <div className="mt-2 min-h-4 text-[11px] text-steel-3">{dirty ? "Unsaved changes" : saved}</div>
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-1 flex-col gap-4">
+        <PageHeader>{CATS.find((c) => c.id === cat)?.label}</PageHeader>
+        <div className="content-well well flex-1 overflow-y-auto p-4">
+          {cat === "general" && (
+            <>
+              <Toggle label="Animated background" checked={draft.ui.animated_background} onChange={(v) => set("ui", { animated_background: v })} hint="The turning gear core behind the screens." />
+              <Toggle label="Reduce motion" checked={draft.ui.reduce_motion} onChange={(v) => set("ui", { reduce_motion: v })} hint="Turns off slides, pulses and arrow fills." />
+              <Toggle label="Send telemetry" checked={false} disabled onChange={() => {}} hint="Never. This app has no telemetry at all." />
+            </>
+          )}
+          {cat === "browser" && (
+            <>
+              <label className="block text-[12px] text-steel-3">
+                Browser mode
+                <select className="field mt-1 block w-64" value={draft.browser.mode} onChange={(e) => set("browser", { mode: e.target.value as AppConfig["browser"]["mode"] })}>
+                  <option value="external">External Firefox (recommended)</option>
+                  <option value="docked" disabled={sys.sessionType === "wayland"}>Docked (experimental{sys.sessionType === "wayland" ? ", not on Wayland" : ""})</option>
+                  <option value="disabled">Disabled</option>
+                </select>
+              </label>
+              <div className="mt-3">
+                <Toggle label="Apply the Requiem look to Firefox" checked={draft.browser.apply_user_chrome} onChange={(v) => set("browser", { apply_user_chrome: v })} hint="Only affects the hub's own Firefox profile." />
+                <Toggle label="Close Firefox when the hub closes" checked={draft.browser.close_with_hub} onChange={(v) => set("browser", { close_with_hub: v })} hint="Only the Firefox window the hub opened." />
+              </div>
+            </>
+          )}
+          {cat === "market" && (
+            <>
+              <Toggle label="Show the Market tab" checked={draft.market.enabled} onChange={(v) => set("market", { enabled: v })} />
+              <label className="mt-2 block text-[12px] text-steel-3">
+                Region (two-letter country code)
+                <input className="field mt-1 block w-24 uppercase" maxLength={2} value={draft.market.region} onChange={(e) => set("market", { region: e.target.value.toUpperCase().replace(/[^A-Z]/g, "") })} />
+              </label>
+              <p className="mt-3 text-[12px] text-steel-3">Your IsThereAnyDeal key goes here in step 3. It is kept in your system keyring, never in a file.</p>
+            </>
+          )}
+          {cat === "discord" && (
+            <>
+              <Toggle label="Show the Discord drawer" checked={draft.discord.drawer} onChange={(v) => set("discord", { drawer: v })} />
+              <Toggle label='Show "Playing …" in Discord' checked={draft.discord.rich_presence} onChange={(v) => set("discord", { rich_presence: v })} />
+              <Toggle label="Include the game name" checked={draft.discord.show_game_name} onChange={(v) => set("discord", { show_game_name: v })} />
+            </>
+          )}
+          {cat === "about" && (
+            <dl className="grid grid-cols-[140px_1fr] gap-y-2 text-[12px]">
+              <dt className="text-steel-3">Version</dt>
+              <dd>{sys.appVersion}</dd>
+              <dt className="text-steel-3">System</dt>
+              <dd>{sys.os}</dd>
+              <dt className="text-steel-3">Desktop session</dt>
+              <dd>{sys.sessionType}</dd>
+              <dt className="text-steel-3">Settings file</dt>
+              <dd className="break-all font-mono text-[11px]">{sys.configPath}</dd>
+            </dl>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

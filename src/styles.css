@@ -1,0 +1,329 @@
+@import "tailwindcss";
+@import "@fontsource/monocraft/400.css";
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/600.css";
+
+/*
+  Requiem of Gears UI tokens (Sculk's design system), mapped to Tailwind v4.
+  Rules worth remembering:
+  - Brass = the ONE main action on a screen, or "selected". Two brass things = one is wrong.
+  - Purple tabs say "this is a button" (dim) or "this one is active" (lit). Never purple text.
+  - Square corners everywhere.
+*/
+@theme {
+  --color-ink: #0d0a14;
+  --color-ink-2: #1c1426;
+  --color-panel: #2e2d33;
+  --color-face: #3a3940;
+  --color-face-hover: #47454e;
+  --color-face-selected: #423e4c;
+  --color-face-disabled: #2c2b31;
+  --color-bevel-hi: #5c5a63;
+  --color-bevel-lo: #1d1c21;
+  --color-well: #26252b;
+  --color-field: #16131c;
+  --color-tab: #8e6ad6;
+  --color-tab-dim: #5e3fa8;
+  --color-tab-light: #c4aaf0;
+  --color-glow: #8e6ad6;
+  --color-brass-0: #3a2218;
+  --color-brass-1: #6a4122;
+  --color-brass-2: #9e6a2c;
+  --color-brass-3: #d0a044;
+  --color-brass-4: #f2d67c;
+  --color-bone: #d6d0bd;
+  --color-pale: #f2e6f8;
+  --color-steel-1: #3d3649;
+  --color-steel-2: #585463;
+  --color-steel-3: #7c7b84;
+  --color-splash: #ffe040;
+  --color-eye-teal: #4fe0c8;
+  --color-violet-1: #472a6a;
+  --color-ok: #6fbf5a;
+  --color-danger: #e0604f;
+
+  --font-pixel: "Monocraft", ui-monospace, monospace;
+  --font-sans: "Inter", "Source Sans 3", system-ui, sans-serif;
+
+  --radius-*: initial;
+  --radius-none: 0px;
+}
+
+/* 1 art pixel. The Requiem slabs are drawn at 2 screen px per art px. */
+:root {
+  --u: 2px;
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--color-ink);
+  color: var(--color-bone);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+}
+
+:focus-visible {
+  outline: var(--u) solid var(--color-tab);
+  outline-offset: var(--u);
+}
+
+/* ---------- Slab buttons (PLAY / ROW / SMALL / CATEGORY) ---------- */
+.slab {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  border: var(--u) solid var(--color-ink);
+  background: var(--color-face);
+  color: var(--color-bone);
+  font-family: var(--font-pixel);
+  font-size: calc(6 * var(--u));
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  text-shadow: var(--u) var(--u) 0 var(--color-ink);
+  box-shadow:
+    inset var(--u) var(--u) 0 var(--color-bevel-hi),
+    inset calc(-1 * var(--u)) calc(-1 * var(--u)) 0 var(--color-bevel-lo);
+  cursor: pointer;
+  white-space: nowrap;
+}
+/* The purple tab hanging off the right edge */
+.slab::after {
+  content: "";
+  position: absolute;
+  right: calc(-3 * var(--u));
+  top: calc(2 * var(--u));
+  bottom: calc(2 * var(--u));
+  width: calc(2 * var(--u));
+  background: var(--color-tab-dim);
+  border-right: var(--u) solid var(--color-ink);
+}
+.slab:hover:not(:disabled),
+.slab:focus-visible {
+  background: var(--color-face-hover);
+  color: var(--color-pale);
+  outline: var(--u) solid color-mix(in srgb, var(--color-glow) 55%, transparent);
+  outline-offset: 0;
+  box-shadow:
+    inset var(--u) var(--u) 0 var(--color-bevel-hi),
+    inset calc(-1 * var(--u)) calc(-1 * var(--u)) 0 var(--color-bevel-lo),
+    0 0 0 calc(2 * var(--u)) color-mix(in srgb, var(--color-glow) 27%, transparent);
+}
+.slab:hover:not(:disabled)::after,
+.slab:focus-visible::after {
+  background: var(--color-tab);
+  box-shadow: inset var(--u) 0 0 var(--color-tab-light);
+}
+.slab.pressed {
+  box-shadow:
+    inset var(--u) var(--u) 0 var(--color-bevel-lo),
+    inset calc(-1 * var(--u)) calc(-1 * var(--u)) 0 var(--color-bevel-hi);
+  padding-top: var(--u);
+}
+.slab:disabled {
+  background: var(--color-face-disabled);
+  color: var(--color-steel-2);
+  cursor: not-allowed;
+}
+
+.slab-row {
+  height: calc(18 * var(--u));
+  padding: 0 calc(7 * var(--u));
+  width: 100%;
+}
+.slab-small {
+  height: calc(14 * var(--u));
+  justify-content: center;
+  padding: 0 calc(4 * var(--u));
+}
+
+/* Process arrow on ROW slabs: fills brass left-to-right over 0.9 s on hover */
+.slab-arrow {
+  position: absolute;
+  right: calc(9 * var(--u));
+  top: 50%;
+  width: calc(16 * var(--u));
+  height: calc(2 * var(--u));
+  margin-top: calc(-1 * var(--u));
+  background: linear-gradient(90deg, var(--color-brass-3) 50%, var(--color-steel-1) 50%);
+  background-size: 200% 100%;
+  background-position: 100% 0;
+  transition: background-position 0s;
+}
+.slab-arrow::after {
+  content: "";
+  position: absolute;
+  right: calc(-4 * var(--u));
+  top: calc(-3 * var(--u));
+  border-left: calc(4 * var(--u)) solid var(--color-steel-1);
+  border-top: calc(4 * var(--u)) solid transparent;
+  border-bottom: calc(4 * var(--u)) solid transparent;
+}
+.slab:hover .slab-arrow,
+.slab:focus-visible .slab-arrow {
+  background-position: 0 0;
+  transition: background-position 0.9s linear;
+}
+.slab:hover .slab-arrow::after,
+.slab:focus-visible .slab-arrow::after {
+  border-left-color: var(--color-steel-2);
+  animation: arrow-head 0.9s steps(1, end) forwards;
+}
+@keyframes arrow-head {
+  to {
+    border-left-color: var(--color-brass-3);
+  }
+}
+
+/* Selected (nav item / settings category): brass bar + brass-4 label + lit tab */
+.slab.selected {
+  background: var(--color-face-selected);
+  color: var(--color-brass-4);
+}
+.slab.selected::before {
+  content: "";
+  position: absolute;
+  left: var(--u);
+  top: var(--u);
+  bottom: var(--u);
+  width: calc(2 * var(--u));
+  background: var(--color-brass-3);
+}
+.slab.selected::after {
+  background: var(--color-tab);
+}
+
+/* PLAY: the single brass main action */
+.slab-play {
+  height: calc(26 * var(--u));
+  justify-content: center;
+  background: var(--color-brass-1);
+  color: var(--color-pale);
+  font-size: calc(11 * var(--u));
+  text-shadow: calc(2 * var(--u)) calc(2 * var(--u)) 0 var(--color-brass-0);
+  padding: 0 calc(14 * var(--u));
+}
+.slab-play .win {
+  position: absolute;
+  inset: calc(2 * var(--u));
+  border-top: var(--u) solid var(--color-brass-0);
+  border-left: var(--u) solid var(--color-brass-0);
+  background: var(--color-brass-2);
+  pointer-events: none;
+}
+.slab-play > span {
+  position: relative;
+}
+.slab-play:hover:not(:disabled),
+.slab-play:focus-visible {
+  background: var(--color-brass-2);
+  color: var(--color-pale);
+}
+.slab-play:hover:not(:disabled) .win,
+.slab-play:focus-visible .win {
+  background: var(--color-brass-3);
+}
+.slab-play:disabled .win {
+  background: var(--color-face-disabled);
+  border-color: var(--color-bevel-lo);
+}
+
+/* ---------- Wells, dividers, fields ---------- */
+.well {
+  border: var(--u) solid var(--color-bevel-lo);
+  border-right-color: var(--color-bevel-hi);
+  border-bottom-color: var(--color-bevel-hi);
+  background: var(--color-well);
+}
+.content-well {
+  background: color-mix(in srgb, var(--color-ink) 72%, transparent);
+}
+.divider {
+  height: var(--u);
+  background: var(--color-bevel-lo);
+  border-bottom: var(--u) solid var(--color-bevel-hi);
+}
+.field {
+  background: var(--color-field);
+  border: var(--u) solid var(--color-bevel-lo);
+  color: var(--color-bone);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  padding: calc(3 * var(--u)) calc(4 * var(--u));
+}
+.field:focus {
+  outline: var(--u) solid var(--color-tab);
+  outline-offset: 0;
+}
+.pixel {
+  font-family: var(--font-pixel);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.tag {
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  background: var(--color-well);
+  border: 1px solid var(--color-bevel-lo);
+  color: var(--color-bone);
+}
+
+/* Scrollbars: brass thumb on a field track */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-field);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-brass-2);
+  border: 2px solid var(--color-field);
+}
+
+.panel-slide {
+  animation: panel-in 320ms cubic-bezier(0.215, 0.61, 0.355, 1);
+}
+@keyframes panel-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+.splash {
+  animation: splash-pulse 1.6s ease-in-out infinite;
+}
+@keyframes splash-pulse {
+  50% {
+    filter: brightness(0.82);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation: none !important;
+  transition: none !important;
+}

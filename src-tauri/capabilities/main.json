@@ -1,0 +1,22 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "Main hub window. No shell access: all program launching happens in Rust.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        { "url": "https://store.steampowered.com/*" },
+        { "url": "https://www.gog.com/*" },
+        { "url": "https://www.curseforge.com/*" },
+        { "url": "https://isthereanydeal.com/*" },
+        { "url": "https://itad.link/*" },
+        { "url": "https://discord.gg/*" },
+        { "url": "steam://*" },
+        { "url": "discord://*" }
+      ]
+    }
+  ]
+}

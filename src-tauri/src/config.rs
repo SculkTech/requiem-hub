@@ -1,0 +1,310 @@
+//! config.toml: load, validate, save (spec §9).
+//!
+//! Rules:
+//! - Missing file or missing keys -> safe defaults.
+//! - Bad values -> fall back to the default for that section, never crash.
+//! - Unknown keys the user added by hand are kept when we save.
+//! - Writes are atomic: write a temp file, then rename over the real one.
+//! - No secrets here, ever. API keys go to the OS keyring in later steps.
+
+use serde::{Deserialize, Serialize};
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+pub const SCHEMA_VERSION: u32 = 1;
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum BrowserMode {
+    External,
+    Docked,
+    Disabled,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct BrowserCfg {
+    pub mode: BrowserMode,
+    pub firefox_path: String,
+    pub apply_user_chrome: bool,
+    pub close_with_hub: bool,
+}
+impl Default for BrowserCfg {
+    fn default() -> Self {
+        Self {
+            mode: BrowserMode::External,
+            firefox_path: String::new(),
+            apply_user_chrome: true,
+            close_with_hub: false,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct MarketCfg {
+    pub enabled: bool,
+    pub source: String,
+    pub region: String,
+    pub allow_direct_endpoints: bool,
+    pub default_subview: String,
+}
+impl Default for MarketCfg {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            source: "itad".into(),
+            region: "US".into(),
+            allow_direct_endpoints: false,
+            default_subview: "unified".into(),
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct DiscordCfg {
+    pub drawer: bool,
+    pub rich_presence: bool,
+    pub show_game_name: bool,
+}
+impl Default for DiscordCfg {
+    fn default() -> Self {
+        Self {
+            drawer: true,
+            rich_presence: true,
+            show_game_name: true,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct UiCfg {
+    pub theme: String,
+    pub reduce_motion: bool,
+    pub animated_background: bool,
+    pub nav_default: String,
+}
+impl Default for UiCfg {
+    fn default() -> Self {
+        Self {
+            theme: "requiem".into(),
+            reduce_motion: false,
+            animated_background: true,
+            nav_default: "library".into(),
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(default)]
+pub struct PrivacyCfg {
+    pub telemetry: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct AppConfig {
+    pub schema_version: u32,
+    pub first_run_completed: bool,
+    pub browser: BrowserCfg,
+    pub market: MarketCfg,
+    pub discord: DiscordCfg,
+    pub ui: UiCfg,
+    pub privacy: PrivacyCfg,
+}
+impl Default for AppConfig {
+    fn default() -> Self {
+        Self {
+            schema_version: SCHEMA_VERSION,
+            first_run_completed: false,
+            browser: Default::default(),
+            market: Default::default(),
+            discord: Default::default(),
+            ui: Default::default(),
+            privacy: Default::default(),
+        }
+    }
+}
+
+const NAV_TABS: [&str; 6] = [
+    "library",
+    "market",
+    "tools",
+    "browser",
+    "community",
+    "settings",
+];
+
+impl AppConfig {
+    /// Clamp anything out of range back to a safe value. Returns warnings for the UI.
+    pub fn sanitize(&mut self) -> Vec<String> {
+        let mut warn = Vec::new();
+        let r = &self.market.region;
+        if r.len() != 2 || !r.chars().all(|c| c.is_ascii_uppercase()) {
+            warn.push(format!(
+                "market.region '{r}' is not a two-letter country code; using US"
+            ));
+            self.market.region = "US".into();
+        }
+        if !["itad", "direct"].contains(&self.market.source.as_str()) {
+            warn.push("market.source must be 'itad' or 'direct'; using itad".into());
+            self.market.source = "itad".into();
+        }
+        if !["unified", "steam", "gog"].contains(&self.market.default_subview.as_str()) {
+            self.market.default_subview = "unified".into();
+        }
+        if !NAV_TABS.contains(&self.ui.nav_default.as_str()) {
+            self.ui.nav_default = "library".into();
+        }
+        // No telemetry exists, so it can't be switched on.
+        self.privacy.telemetry = false;
+        self.schema_version = SCHEMA_VERSION;
+        warn
+    }
+}
+
+/// Parse a section on its own so one bad section doesn't wipe out the others.
+fn section<T: for<'de> Deserialize<'de> + Default>(
+    table: &toml::Table,
+    key: &str,
+    warn: &mut Vec<String>,
+) -> T {
+    match table.get(key) {
+        None => T::default(),
+        Some(v) => v.clone().try_into().unwrap_or_else(|e| {
+            warn.push(format!(
+                "[{key}] has an invalid value ({e}); using defaults"
+            ));
+            T::default()
+        }),
+    }
+}
+
+pub fn parse(text: &str) -> (AppConfig, Vec<String>) {
+    let mut warn = Vec::new();
+    let table: toml::Table = match text.parse() {
+        Ok(t) => t,
+        Err(e) => {
+            warn.push(format!(
+                "config.toml could not be read ({e}); using defaults"
+            ));
+            return (AppConfig::default(), warn);
+        }
+    };
+    let mut cfg = AppConfig {
+        schema_version: SCHEMA_VERSION,
+        first_run_completed: table
+            .get("first_run_completed")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false),
+        browser: section(&table, "browser", &mut warn),
+        market: section(&table, "market", &mut warn),
+        discord: section(&table, "discord", &mut warn),
+        ui: section(&table, "ui", &mut warn),
+        privacy: section(&table, "privacy", &mut warn),
+    };
+    warn.extend(cfg.sanitize());
+    (cfg, warn)
+}
+
+/// Deep-merge `ours` into `base`: our known keys win, anything else in `base` stays.
+fn merge(base: &mut toml::Table, ours: toml::Table) {
+    for (k, v) in ours {
+        match (base.get_mut(&k), v) {
+            (Some(toml::Value::Table(b)), toml::Value::Table(o)) => merge(b, o),
+            (_, v) => {
+                base.insert(k, v);
+            }
+        }
+    }
+}
+
+pub fn render(existing: Option<&str>, cfg: &AppConfig) -> Result<String, String> {
+    let mut base: toml::Table = existing.and_then(|t| t.parse().ok()).unwrap_or_default();
+    let ours = toml::Table::try_from(cfg).map_err(|e| e.to_string())?;
+    merge(&mut base, ours);
+    toml::to_string_pretty(&base).map_err(|e| e.to_string())
+}
+
+pub fn load(path: &Path) -> (AppConfig, Vec<String>) {
+    match fs::read_to_string(path) {
+        Ok(text) => parse(&text),
+        Err(_) => (AppConfig::default(), Vec::new()),
+    }
+}
+
+pub fn save(path: &Path, cfg: &AppConfig) -> Result<(), String> {
+    let mut cfg = cfg.clone();
+    cfg.sanitize();
+    let existing = fs::read_to_string(path).ok();
+    let body = render(existing.as_deref(), &cfg)?;
+    let text = format!("# Requiem Hub settings. Safe to edit by hand; unknown keys are kept.\n# API keys are NOT stored here.\n\n{body}");
+    let dir = path.parent().ok_or("config path has no parent folder")?;
+    fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let tmp: PathBuf = dir.join(".config.toml.tmp");
+    {
+        let mut f = fs::File::create(&tmp).map_err(|e| e.to_string())?;
+        f.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
+        f.sync_all().map_err(|e| e.to_string())?;
+    }
+    fs::rename(&tmp, path).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn empty_file_gives_defaults() {
+        let (cfg, warn) = parse("");
+        assert_eq!(cfg, AppConfig::default());
+        assert!(warn.is_empty());
+    }
+
+    #[test]
+    fn bad_section_only_resets_that_section() {
+        let (cfg, warn) = parse("[browser]\nmode = \"floating\"\n[market]\nregion = \"DE\"\n");
+        assert_eq!(cfg.browser.mode, BrowserMode::External);
+        assert_eq!(cfg.market.region, "DE");
+        assert_eq!(warn.len(), 1);
+    }
+
+    #[test]
+    fn bad_region_and_telemetry_are_fixed() {
+        let (cfg, warn) = parse("[market]\nregion = \"usa\"\n[privacy]\ntelemetry = true\n");
+        assert_eq!(cfg.market.region, "US");
+        assert!(!cfg.privacy.telemetry);
+        assert!(!warn.is_empty());
+    }
+
+    #[test]
+    fn unknown_keys_survive_a_save() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        fs::write(
+            &path,
+            "my_note = \"hi\"\n[browser]\nmode = \"disabled\"\nfavourite_colour = \"brass\"\n",
+        )
+        .unwrap();
+        let (mut cfg, _) = load(&path);
+        assert_eq!(cfg.browser.mode, BrowserMode::Disabled);
+        cfg.market.region = "GB".into();
+        save(&path, &cfg).unwrap();
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.contains("my_note = \"hi\""));
+        assert!(text.contains("favourite_colour = \"brass\""));
+        let (again, _) = load(&path);
+        assert_eq!(again.market.region, "GB");
+        assert_eq!(again.browser.mode, BrowserMode::Disabled);
+    }
+
+    #[test]
+    fn broken_toml_does_not_crash() {
+        let (cfg, warn) = parse("this is = = not toml");
+        assert_eq!(cfg, AppConfig::default());
+        assert_eq!(warn.len(), 1);
+    }
+}
