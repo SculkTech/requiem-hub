@@ -104,6 +104,7 @@ fn read_prism(dir: &Path) -> Option<Game> {
         cover_path: None,
         header_path: None,
         cover_url: None,
+        header_url: None,
         subtitle: (!subtitle.is_empty()).then_some(subtitle),
         // Prism can start an instance directly: `prismlauncher --launch <folder>`.
         launch: LaunchSpec::Tool {
@@ -243,6 +244,7 @@ pub fn scan_modrinth() -> Vec<Game> {
                         cover_path: get("icon_path").filter(|p| Path::new(p).is_file()),
                         header_path: None,
                         cover_url: None,
+                        header_url: None,
                         subtitle: (!subtitle.is_empty()).then_some(subtitle),
                         launch: LaunchSpec::Tool {
                             tool_id: "modrinth_app".into(),

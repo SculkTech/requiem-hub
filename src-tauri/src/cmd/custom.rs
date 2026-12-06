@@ -21,6 +21,7 @@ pub(crate) fn custom_games(cfg: &AppConfig) -> Vec<Game> {
                 cover_path: None,
                 header_path: None,
                 cover_url: None,
+                header_url: None,
                 subtitle: None,
                 launch: LaunchSpec::Exec {
                     exe: c.exe.clone(),

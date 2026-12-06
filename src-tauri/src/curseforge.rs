@@ -106,6 +106,7 @@ fn read_instance(dir: &Path) -> Option<Game> {
         cover_path: local_img.map(|p| p.display().to_string()),
         header_path: None,
         cover_url: thumb,
+        header_url: None,
         subtitle: (!subtitle.is_empty()).then_some(subtitle),
         launch: LaunchSpec::Tool {
             tool_id: "curseforge_app".into(),

@@ -49,6 +49,7 @@ pub(crate) fn dock_slot(slot: &str) -> CmdResult<&'static str> {
         "tools" => Ok("tools"),
         "browser" => Ok("browser"),
         "mods" => Ok("mods"),
+        "music" => Ok("music"),
         _ => Err(err("NOT_FOUND", "Unknown dock")),
     }
 }

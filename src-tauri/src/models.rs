@@ -60,6 +60,8 @@ pub struct Game {
     pub header_path: Option<String>,
     /// Online cover image (only from known image hosts).
     pub cover_url: Option<String>,
+    /// Online wide banner image (only from known image hosts).
+    pub header_url: Option<String>,
     /// Small extra line, e.g. "1.21.1 · neoforge".
     pub subtitle: Option<String>,
     pub launch: LaunchSpec,

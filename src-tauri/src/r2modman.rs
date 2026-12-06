@@ -136,6 +136,7 @@ pub fn scan(override_dir: &str) -> Vec<Game> {
                     cover_path: None,
                     header_path: None,
                     cover_url: None,
+                    header_url: None,
                     subtitle: Some(format!("{profile} · {on} mods · {loader}")),
                     launch: LaunchSpec::Tool {
                         tool_id: "r2modman".into(),

@@ -111,8 +111,13 @@ pub(crate) async fn library_scan(app: AppHandle) -> CmdResult<LibraryResult> {
         }
         music = scan.soundtracks;
     }
-    // Pack logos sit inside each pack's folder: allow just those files.
-    for p in found.games.iter().filter_map(|g| g.cover_path.as_ref()) {
+    // Pack logos and GOG Galaxy's cached art: allow just those files.
+    for p in found
+        .games
+        .iter()
+        .flat_map(|g| [g.cover_path.as_ref(), g.header_path.as_ref()])
+        .flatten()
+    {
         let _ = app.asset_protocol_scope().allow_file(p);
     }
     warnings.extend(found.warnings);

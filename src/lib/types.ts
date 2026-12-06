@@ -24,6 +24,7 @@ export interface Game {
   coverPath?: string | null;
   headerPath?: string | null;
   coverUrl?: string | null;
+  headerUrl?: string | null;
   subtitle?: string | null;
   launch: LaunchSpec;
   boundToolIds: string[];
@@ -148,7 +149,7 @@ export interface SystemInfo {
   regionGuess: string;
 }
 
-export type TabId = "library" | "market" | "mods" | "tools" | "browser" | "community" | "settings";
+export type TabId = "library" | "market" | "mods" | "tools" | "music" | "browser" | "community" | "settings";
 
 export interface Folder {
   name: string;

@@ -159,6 +159,7 @@ pub fn run() {
             market_wishlist,
             steam_app_info,
             custom_game_add,
+            spotify_dock,
             custom_game_rename,
             custom_game_remove,
             dock_launch,

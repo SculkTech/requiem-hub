@@ -25,6 +25,7 @@ pub enum Kind {
     Steam,
     Gog,
     Itch,
+    Spotify,
     /// Community pages: Steam friends & chat, CurseForge, IsThereAnyDeal.
     Community,
 }
@@ -37,6 +38,7 @@ impl Kind {
             "steam" => Some(Self::Steam),
             "gog" => Some(Self::Gog),
             "itch" => Some(Self::Itch),
+            "spotify" => Some(Self::Spotify),
             "community" => Some(Self::Community),
             _ => None,
         }
@@ -48,6 +50,7 @@ impl Kind {
             Self::Steam => "steam",
             Self::Gog => "gog",
             Self::Itch => "itch",
+            Self::Spotify => "spotify",
             Self::Community => "community",
         }
     }
@@ -58,6 +61,7 @@ impl Kind {
             Self::Steam => "https://store.steampowered.com/",
             Self::Gog => "https://www.gog.com/",
             Self::Itch => "https://itch.io/",
+            Self::Spotify => "https://open.spotify.com/",
             Self::Community => "https://steamcommunity.com/chat",
         }
     }
@@ -177,7 +181,12 @@ fn build(
         .on_new_window(move |u, _features| {
             match kind {
                 // "Open in new tab" stays in the same panel.
-                Kind::Browser | Kind::Steam | Kind::Gog | Kind::Itch | Kind::Community
+                Kind::Browser
+                | Kind::Steam
+                | Kind::Gog
+                | Kind::Itch
+                | Kind::Spotify
+                | Kind::Community
                     if web_url_ok(&u) =>
                 {
                     if let Some(w) = win_app.get_webview(&win_label) {

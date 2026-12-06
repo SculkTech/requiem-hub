@@ -112,3 +112,11 @@ name = "Razer Cortex"
 kind = "utility"
 os = { windows = true, linux = false, linux_note = "Windows only." }
 windows = { registry_display_names = ["Razer Cortex"], paths = ['%PROGRAMFILES(X86)%\Razer\Razer Cortex\RazerCortex.exe'] }
+
+[[tool]]
+id = "spotify"
+name = "Spotify"
+kind = "utility"
+os = { windows = true, linux = true }
+windows = { registry_display_names = ["Spotify"], paths = ['%APPDATA%\Spotify\Spotify.exe'] }
+linux = { flatpak_ids = ["com.spotify.Client"], desktop_ids = ["spotify.desktop", "com.spotify.Client.desktop", "spotify-client.desktop"], exec = ["spotify"] }

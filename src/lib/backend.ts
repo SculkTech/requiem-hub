@@ -10,7 +10,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   browser: { mode: "builtin", firefox_path: "", custom_path: "", profile_dir: "", apply_user_chrome: true, close_with_hub: false },
   market: { enabled: true, source: "itad", region: "US", allow_direct_endpoints: false, default_subview: "unified" },
   discord: { drawer: true, rich_presence: true, show_game_name: true },
-  ui: { theme: "requiem", reduce_motion: false, animated_background: true, nav_default: "library", discord_width: 420, sidebar_collapsed: false, nav_order: ["library", "market", "mods", "tools", "browser", "community", "settings", "discord", "pop", "full"], nav_hidden: [] },
+  ui: { theme: "requiem", reduce_motion: false, animated_background: true, nav_default: "library", discord_width: 420, sidebar_collapsed: false, nav_order: ["library", "market", "mods", "tools", "music", "browser", "community", "settings", "discord", "pop", "full"], nav_hidden: [] },
   privacy: { telemetry: false },
   library: { steam: { enabled: true, root_override: "", userdata_id: "" }, gog: { enabled: true }, curseforge: { enabled: true, instances_dir: "" }, r2modman: { enabled: true, data_dir: "" }, itch: { enabled: true }, folders: [], favorites: [], custom: [] },
   tools: {},
@@ -120,7 +120,7 @@ export function coverSrc(path?: string | null): string | undefined {
   return inTauri() ? convertFileSrc(path) : path;
 }
 
-export type PanelName = "discord" | "browser" | "steam" | "gog" | "itch" | "community";
+export type PanelName = "discord" | "browser" | "steam" | "gog" | "itch" | "spotify" | "community";
 
 /** Place a mounted web panel over a rectangle (CSS px, relative to this window). */
 export async function panelShow(name: PanelName, r: { x: number; y: number; w: number; h: number }): Promise<void> {
@@ -221,7 +221,7 @@ export async function dockLaunch(toolId: string, slot: DockSlot = "tools", gameI
   return invoke<DockState>("dock_launch", { toolId, slot, gameId });
 }
 /** Where a docked window lives: Mods & Tools, or the Browser tab. */
-export type DockSlot = "tools" | "browser" | "mods";
+export type DockSlot = "tools" | "browser" | "mods" | "music";
 export async function dockPoll(slot: DockSlot): Promise<DockState> {
   if (!inTauri()) return NO_DOCK;
   return invoke<DockState>("dock_poll", { slot });
@@ -301,4 +301,10 @@ export async function customGameRename(id: string, title: string): Promise<void>
 export async function customGameRemove(id: string): Promise<void> {
   if (!inTauri()) return;
   return invoke("custom_game_remove", { id });
+}
+
+/** Start Spotify and dock it in the Music screen (Windows). */
+export async function spotifyDock(): Promise<DockState> {
+  if (!inTauri()) return NO_DOCK;
+  return invoke<DockState>("spotify_dock");
 }

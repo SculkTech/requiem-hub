@@ -13,15 +13,16 @@ import { Library } from "./tabs/Library";
 import { Market } from "./tabs/Market";
 import { ModsTools } from "./tabs/ModsTools";
 import { Mods } from "./tabs/Mods";
+import { Music } from "./tabs/Music";
 import { Browser } from "./tabs/Browser";
 import { Community } from "./tabs/Community";
 import { Settings } from "./tabs/Settings";
 
 /** `?solo=market` etc.: this window was popped out and shows only that screen. */
 const SOLO = new URLSearchParams(location.search).get("solo") as TabId | "discord" | null;
-const TITLES: Record<string, string> = { library: "Library", market: "Market", mods: "Mods", tools: "Tools", browser: "Browser", community: "Community", settings: "Settings", discord: "Discord" };
+const TITLES: Record<string, string> = { library: "Library", market: "Market", mods: "Mods", tools: "Tools", music: "Music", browser: "Browser", community: "Community", settings: "Settings", discord: "Discord" };
 /** Screens that are full-bleed web pages (no padding around them). */
-const FULL_BLEED = new Set(["market", "browser", "community"]);
+const FULL_BLEED = new Set(["market", "browser", "community", "music"]);
 
 const PLATFORM: Record<string, string> = { linux: "Linux", windows: "Windows", preview: "Browser preview" };
 
@@ -151,6 +152,7 @@ export default function App() {
         />}
       {tab === "market" && <Market suspended={wizard} onError={showError} />}
       {tab === "mods" && <Mods games={library?.games ?? []} tools={tools} canDock={sys.os === "windows"} suspended={wizard} onError={showError} />}
+      {tab === "music" && <Music soundtracks={library?.soundtracks ?? []} tools={tools} canDock={sys.os === "windows"} suspended={wizard} onError={showError} />}
       {tab === "tools" && <ModsTools tools={tools} loading={toolsLoading} canDock={sys.os === "windows"} suspended={wizard} onTools={setTools} onRefresh={refreshTools} onError={showError} />}
       {tab === "browser" && (
         <Browser

@@ -52,6 +52,7 @@ pub fn galaxy_client() -> Option<PathBuf> {
 struct Rel {
     title: Option<String>,
     cover: Option<String>,
+    hero: Option<String>,
     minutes: Option<u64>,
     last: Option<u64>,
     exe: Option<String>,
@@ -121,15 +122,20 @@ fn read_db(db: &Connection) -> BTreeMap<String, Rel> {
     }
     for piece in ["originalImages", "images"] {
         for (k, v) in json_piece(piece) {
-            if let (Some(r), Some(u)) = (
-                rels.get_mut(&k),
-                v.get("verticalCover").and_then(Value::as_str),
-            ) {
-                // Galaxy keeps GOG's "url_format" with {formatter}/{ext} placeholders.
-                let u = u.replace("{formatter}", "").replace("{ext}", "jpg");
-                if gog_image_ok(&u) {
-                    r.cover = Some(u);
-                }
+            let Some(r) = rels.get_mut(&k) else { continue };
+            // Galaxy keeps GOG's "url_format" with {formatter}/{ext} placeholders;
+            // fill them with the sizes Galaxy itself shows.
+            let url = |key: &str, formatter: &str| {
+                v.get(key)
+                    .and_then(Value::as_str)
+                    .map(|u| u.replace("{formatter}", formatter).replace("{ext}", "webp"))
+                    .filter(|u| gog_image_ok(u))
+            };
+            if let Some(u) = url("verticalCover", "_glx_vertical_cover") {
+                r.cover = Some(u);
+            }
+            if let Some(u) = url("background", "_glx_bg_top_padding_7") {
+                r.hero = Some(u);
             }
         }
     }
@@ -173,6 +179,44 @@ fn read_db(db: &Connection) -> BTreeMap<String, Rel> {
         }
     }
     rels
+}
+
+/// Art Galaxy already downloaded: `ProgramData/GOG.com/Galaxy/webcache/<user>/<platform>/<game id>/`
+/// holds files like `<hash>_glx_vertical_cover.webp`. Maps game id -> (cover, banner).
+fn webcache_art() -> HashMap<String, (Option<PathBuf>, Option<PathBuf>)> {
+    let mut out: HashMap<String, (Option<PathBuf>, Option<PathBuf>)> = HashMap::new();
+    let Some(base) = std::env::var_os("ProgramData").map(PathBuf::from) else {
+        return out;
+    };
+    let mut stack = vec![(base.join("GOG.com/Galaxy/webcache"), 0)];
+    while let Some((d, depth)) = stack.pop() {
+        let Ok(rd) = std::fs::read_dir(&d) else {
+            continue;
+        };
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                if depth < 3 {
+                    stack.push((p, depth + 1));
+                }
+                continue;
+            }
+            let name = p
+                .file_name()
+                .map(|n| n.to_string_lossy().to_lowercase())
+                .unwrap_or_default();
+            let Some(id) = d.file_name().map(|n| n.to_string_lossy().to_string()) else {
+                continue;
+            };
+            let slot = out.entry(id).or_default();
+            if name.contains("vertical_cover") {
+                slot.0 = Some(p);
+            } else if name.contains("_glx_bg") || name.contains("background") {
+                slot.1 = Some(p);
+            }
+        }
+    }
+    out
 }
 
 /// Only GOG's own image hosts (the page's CSP allows those).
@@ -247,6 +291,7 @@ fn to_game(key: &str, r: Rel, client: Option<&Path>) -> Option<Game> {
         cover_path: None,
         header_path: None,
         cover_url: r.cover,
+        header_url: r.hero,
         subtitle: key
             .starts_with("generic_")
             .then(|| "Added in Galaxy".to_string()),
@@ -324,6 +369,7 @@ pub fn scan() -> GogScan {
                 cover_path: None,
                 header_path: None,
                 cover_url: None,
+                header_url: None,
                 subtitle: None,
                 launch: LaunchSpec::Exec {
                     exe,
@@ -331,6 +377,14 @@ pub fn scan() -> GogScan {
                 },
                 bound_tool_ids: Vec::new(),
             }),
+        }
+    }
+    // Prefer the pictures Galaxy already has on disk (they work offline, custom art too).
+    let cached = webcache_art();
+    for g in games.iter_mut() {
+        if let Some((cover, hero)) = cached.get(&g.native_id) {
+            g.cover_path = cover.as_ref().map(|p| p.display().to_string());
+            g.header_path = hero.as_ref().map(|p| p.display().to_string());
         }
     }
     out.games = games;
@@ -398,7 +452,7 @@ mod tests {
         assert!(menace.last_played.is_some());
         assert_eq!(
             menace.cover_url.as_deref(),
-            Some("https://images.gog-statics.com/abc.jpg")
+            Some("https://images.gog-statics.com/abc_glx_vertical_cover.webp")
         );
         let gamma = games.iter().find(|g| g.id == "gog:generic_9").unwrap();
         assert_eq!(

@@ -128,6 +128,7 @@ fn read_db(db: &Connection) -> rusqlite::Result<Vec<Game>> {
             cover_url: still
                 .filter(|u| image_ok(u))
                 .or(cover.filter(|u| image_ok(u))),
+            header_url: None,
             subtitle: None,
             launch,
             bound_tool_ids: vec![],

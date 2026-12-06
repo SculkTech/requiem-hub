@@ -105,11 +105,12 @@ pub struct UiCfg {
 }
 
 /// Every side panel button, in the default order.
-pub const NAV_BUTTONS: [&str; 10] = [
+pub const NAV_BUTTONS: [&str; 11] = [
     "library",
     "market",
     "mods",
     "tools",
+    "music",
     "browser",
     "community",
     "settings",
@@ -281,10 +282,11 @@ impl Default for AppConfig {
     }
 }
 
-const NAV_TABS: [&str; 7] = [
+const NAV_TABS: [&str; 8] = [
     "library",
     "market",
     "mods",
+    "music",
     "tools",
     "browser",
     "community",

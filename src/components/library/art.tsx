@@ -6,6 +6,17 @@ export const isMc = (g: Game) => MINECRAFT.includes(g.source);
 /** True when the cover (or banner) is a picture the user picked (saved as "<id>~<time>.<ext>"). */
 export const hasCustomArt = (g: Game, banner = false) => /[\\/]art[\\/][^\\/]+~\d+\.\w+$/.test((banner ? g.headerPath : g.coverPath) ?? "");
 
+/**
+ * Online covers: the store's link, plus other sizes GOG serves the same picture in
+ * (Galaxy's vertical cover as WebP, then JPG, then the original upload).
+ */
+export function onlineCovers(game: Game): string[] {
+  const u = game.coverUrl;
+  if (!u) return [];
+  const m = /^(https:\/\/[^/]*gog-statics\.com\/[^_./]+)_glx_vertical_cover\.webp$/.exec(u);
+  return m ? [u, `${m[1]}_glx_vertical_cover.jpg`, `${m[1]}.jpg`, `${m[1]}.png`] : [u];
+}
+
 /** Steam app id for store art: Steam games, and r2modman profiles of Steam games. */
 export const steamArtId = (g: Game) => (g.source === "steam" || g.source === "r2modman" ? g.nativeId : "");
 
@@ -15,7 +26,7 @@ export function Cover({ game, wide, mini }: { game: Game; wide?: boolean; mini?:
     const s: string[] = [];
     if (!wide && game.coverPath) s.push(coverSrc(game.coverPath)!);
     if (wide && game.headerPath) s.push(coverSrc(game.headerPath)!);
-    if (game.coverUrl) s.push(game.coverUrl);
+    s.push(...onlineCovers(game));
     if (steamArtId(game)) {
       const base = `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${steamArtId(game)}`;
       s.push(wide ? `${base}/header.jpg` : `${base}/library_600x900.jpg`);
@@ -39,7 +50,8 @@ export function Cover({ game, wide, mini }: { game: Game; wide?: boolean; mini?:
       loading="lazy"
       decoding="async"
       onError={() => setI((n) => n + 1)}
-      className={`block ${aspect} w-full bg-well ${square ? "object-contain p-3" : "object-cover"}`}
+      onLoad={(e) => e.currentTarget.classList.add("loaded")}
+      className={`fade-img block ${aspect} w-full bg-well ${square ? "object-contain p-3" : "object-cover"}`}
     />
   );
 }
@@ -54,13 +66,14 @@ export function Banner({ game }: { game: Game }) {
   const heroes = useMemo(() => {
     const s: string[] = [];
     if (game.headerPath) s.push(coverSrc(game.headerPath)!);
+    if (game.headerUrl) s.push(game.headerUrl);
     if (id) s.push(`https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/library_hero.jpg`);
     return s;
   }, [game, id]);
   const covers = useMemo(() => {
     const s: string[] = [];
     if (game.coverPath) s.push(coverSrc(game.coverPath)!);
-    if (game.coverUrl) s.push(game.coverUrl);
+    s.push(...onlineCovers(game));
     if (id) s.push(`https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/library_600x900.jpg`);
     return s;
   }, [game, id]);
