@@ -405,12 +405,11 @@ fn dock_launch(
     launch_tool(&hub, &tool_id, &[])?;
     #[cfg(windows)]
     {
-        let hwnd = window.hwnd().map_err(|e| err("IO", e.to_string()))?.0 as isize;
         let exe = match &found.launch {
             LaunchSpec::Exec { exe, .. } => exe.clone(),
             _ => found.location.clone(),
         };
-        let st = dock::begin(hwnd, &tool_id, &exe);
+        let st = dock::begin(&tool_id, &exe);
         place_dock(&window, &hub);
         Ok(st)
     }
@@ -884,7 +883,8 @@ pub fn run() {
                             place_dock(&w, &hub);
                         }
                     }
-                    // Windows destroys owned windows with their owner: hand the tool back first.
+                    tauri::WindowEvent::Focused(true) => dock::bring_to_front(),
+                    // Give the tool its frame back before the hub goes away.
                     tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed => {
                         dock::undock();
                     }

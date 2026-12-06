@@ -211,8 +211,10 @@ export interface DockState {
   toolId: string | null;
   docked: boolean;
   waiting: boolean;
+  /** The tool stopped responding and was undocked. */
+  frozen: boolean;
 }
-const NO_DOCK: DockState = { toolId: null, docked: false, waiting: false };
+const NO_DOCK: DockState = { toolId: null, docked: false, waiting: false, frozen: false };
 
 export async function dockLaunch(toolId: string): Promise<DockState> {
   if (!inTauri()) return NO_DOCK;

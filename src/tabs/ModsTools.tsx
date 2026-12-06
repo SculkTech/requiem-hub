@@ -7,7 +7,7 @@ import { DockHost } from "../components/PanelHost";
 const KIND: Record<string, string> = { mod_manager: "Mod manager", launcher: "Launcher", game: "Game", utility: "Utility" };
 const VIA: Record<string, string> = { registry: "Installed apps", desktop: "App menu", flatpak: "Flatpak", path: "Found on disk", user: "You picked it", drive: "Found on another drive" };
 
-const NO_DOCK: DockState = { toolId: null, docked: false, waiting: false };
+const NO_DOCK: DockState = { toolId: null, docked: false, waiting: false, frozen: false };
 const WAIT_MS = 30_000;
 
 export function ModsTools(props: {
@@ -43,7 +43,12 @@ export function ModsTools(props: {
           onError(`${docked?.name ?? "The tool"} didn't open a window the hub could dock, so it was left as a normal window.`);
           return;
         }
-        dockPoll().then(setDock).catch(() => {});
+        dockPoll()
+          .then((st) => {
+            if (st.frozen) onError(`${docked?.name ?? "The tool"} stopped responding, so it was undocked into its own window.`);
+            setDock(st);
+          })
+          .catch(() => {});
       },
       dock.docked ? 3000 : 1000,
     );
