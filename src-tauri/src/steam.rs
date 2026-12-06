@@ -180,6 +180,39 @@ fn playtimes(localconfig: &Path) -> HashMap<u64, PlayStats> {
     out
 }
 
+/// Wide banner from Steam's cache: legacy `<appid>_header.jpg`, or `header.jpg` inside `<appid>/...`.
+fn find_header(cache: &Path, appid: u64) -> Option<PathBuf> {
+    let legacy = cache.join(format!("{appid}_header.jpg"));
+    if legacy.is_file() {
+        return Some(legacy);
+    }
+    find_in_app_dir(cache, appid, &["header.jpg"])
+}
+
+/// Look for one of `names` in `<cache>/<appid>/` and up to two folders below it.
+fn find_in_app_dir(cache: &Path, appid: u64, names: &[&str]) -> Option<PathBuf> {
+    let dir = cache.join(appid.to_string());
+    for n in names {
+        let direct = dir.join(n);
+        if direct.is_file() {
+            return Some(direct);
+        }
+    }
+    let mut stack = vec![(dir, 0)];
+    while let Some((d, depth)) = stack.pop() {
+        let Ok(rd) = fs::read_dir(&d) else { continue };
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() && depth < 2 {
+                stack.push((p, depth + 1));
+            } else if p.file_name().is_some_and(|f| names.iter().any(|n| f == *n)) {
+                return Some(p);
+            }
+        }
+    }
+    None
+}
+
 /// Portrait cover from Steam's cache: legacy `<appid>_library_600x900.jpg`, or the
 /// newer `<appid>/<hash>/library_600x900.jpg` / `<appid>/library_600x900.jpg` layout.
 fn find_cover(cache: &Path, appid: u64) -> Option<PathBuf> {
@@ -269,6 +302,7 @@ pub fn scan(root_override: &str, userdata_id: &str) -> SteamScan {
                 playtime_minutes: (st.minutes > 0).then_some(st.minutes),
                 last_played: (st.last_played > 0).then_some(st.last_played),
                 cover_path: find_cover(&cache, appid).map(|p| p.display().to_string()),
+                header_path: find_header(&cache, appid).map(|p| p.display().to_string()),
                 launch: LaunchSpec::Uri {
                     uri: format!("steam://rungame/{appid}"),
                 },

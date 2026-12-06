@@ -18,6 +18,7 @@ export interface Game {
   /** Unix seconds */
   lastPlayed?: number | null;
   coverPath?: string | null;
+  headerPath?: string | null;
   launch: LaunchSpec;
   boundToolIds: string[];
 }

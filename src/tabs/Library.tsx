@@ -23,6 +23,7 @@ function Cover({ game, wide }: { game: Game; wide?: boolean }) {
   const sources = useMemo(() => {
     const s: string[] = [];
     if (!wide && game.coverPath) s.push(coverSrc(game.coverPath)!);
+    if (wide && game.headerPath) s.push(coverSrc(game.headerPath)!);
     if (game.source === "steam") {
       const base = `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${game.nativeId}`;
       s.push(wide ? `${base}/header.jpg` : `${base}/library_600x900.jpg`);

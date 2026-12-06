@@ -37,6 +37,8 @@ pub struct Game {
     /// Unix seconds.
     pub last_played: Option<u64>,
     pub cover_path: Option<String>,
+    /// Wide banner from Steam's local cache.
+    pub header_path: Option<String>,
     pub launch: LaunchSpec,
     pub bound_tool_ids: Vec<String>,
 }
