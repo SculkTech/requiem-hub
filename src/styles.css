@@ -42,8 +42,9 @@
   --color-ok: #6fbf5a;
   --color-danger: #e0604f;
 
-  --font-pixel: "Monocraft", ui-monospace, monospace;
-  --font-sans: "Inter", "Source Sans 3", system-ui, sans-serif;
+  /* Steam's font (loaded from your Steam install at start), with Steam's own fallbacks. */
+  --font-sans: "Motiva Sans", Arial, Helvetica, sans-serif;
+  --font-pixel: var(--font-sans);
 
   --radius-*: initial;
   --radius-none: 0px;
@@ -267,8 +268,9 @@ body {
 }
 .pixel {
   font-family: var(--font-pixel);
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.06em;
 }
 .tag {
   font-family: var(--font-pixel);
@@ -497,66 +499,77 @@ body {
   }
 }
 
-/* ---------- AE2-style terminal (mixed with Steam's cover grid and the Requiem palette) ----------
-   A terminal is a raised GUI panel: light bevel top-left, dark bevel bottom-right, black rim.
-   Inside it, items sit in sunken slots (the reverse bevel) that light up on hover. */
+/* ---------- AE2 Blackout-style terminal (mixed with Steam's cover grid and the Requiem palette) ----------
+   Colours sampled from the AE2 Blackout resource pack's ME terminal: a black rim, a thin
+   grey line, a slate panel, and slots in a darker blue-slate with a grey frame.
+   The panel's middle is see-through so the animated background shows behind the slots. */
+:root {
+  --ae-rim: #0a090e;
+  --ae-line: #8e8e8e;
+  --ae-panel: #42434b;
+  --ae-slot: #2d2f3c;
+  --ae-track: #242631;
+  --ae-shadow: #1d2029;
+  --ae-hilite: #9cd3ff;
+}
 .terminal {
   position: relative;
-  background: var(--color-panel);
-  border: var(--u) solid var(--color-ink);
-  box-shadow:
-    inset calc(2 * var(--u)) calc(2 * var(--u)) 0 var(--color-bevel-hi),
-    inset calc(-2 * var(--u)) calc(-2 * var(--u)) 0 var(--color-bevel-lo),
-    0 calc(3 * var(--u)) 0 color-mix(in srgb, var(--color-ink) 70%, transparent);
+  background: transparent;
+  border: var(--u) solid var(--ae-line);
+  outline: var(--u) solid var(--ae-rim);
+  box-shadow: 0 calc(2 * var(--u)) 0 calc(var(--u)) var(--ae-shadow);
   padding: calc(4 * var(--u));
+  margin: var(--u);
+}
+/* Solid panels (details, settings) keep the slate fill. */
+.terminal.solid {
+  background: var(--ae-panel);
 }
 /* The terminal's title strip: label left, search right (like AE2's ME terminal). */
 .terminal-bar {
   display: flex;
   align-items: center;
   gap: calc(4 * var(--u));
-  padding: 0 calc(1 * var(--u)) calc(3 * var(--u));
+  margin: calc(-4 * var(--u)) calc(-4 * var(--u)) calc(3 * var(--u));
+  padding: calc(3 * var(--u)) calc(4 * var(--u));
+  background: var(--ae-panel);
+  border-bottom: var(--u) solid var(--ae-line);
 }
 .terminal-bar .pixel {
-  color: var(--color-bone);
-  text-shadow: var(--u) var(--u) 0 var(--color-ink);
+  color: var(--color-pale);
 }
-/* Sunken item slot. */
+.terminal-bar .field {
+  background: var(--ae-track);
+  border-color: var(--ae-line);
+}
+/* Item slot: dark slate, grey frame, Minecraft-style pale wash on hover. */
 .slot {
   position: relative;
-  background: var(--color-ink-2);
-  border: var(--u) solid var(--color-bevel-lo);
-  border-right-color: var(--color-bevel-hi);
-  border-bottom-color: var(--color-bevel-hi);
-  box-shadow: inset var(--u) var(--u) 0 var(--color-ink);
+  background: var(--ae-slot);
+  border: var(--u) solid var(--ae-line);
+  outline: var(--u) solid var(--ae-rim);
   transition:
     transform 140ms ease-out,
     box-shadow 140ms ease-out;
 }
-/* Minecraft's slot highlight: a pale wash over the item while the pointer is on it. */
 .slot::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: var(--color-pale);
+  background: #ffffff;
   opacity: 0;
   pointer-events: none;
   transition: opacity 90ms linear;
 }
 .slot:hover::after {
-  opacity: 0.12;
+  opacity: 0.1;
 }
 .slot:hover {
-  box-shadow:
-    inset var(--u) var(--u) 0 var(--color-ink),
-    0 0 0 calc(2 * var(--u)) color-mix(in srgb, var(--color-glow) 45%, transparent),
-    0 0 14px color-mix(in srgb, var(--color-glow) 30%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--ae-hilite) 35%, transparent);
 }
 .slot.selected {
-  border-color: var(--color-tab);
-  box-shadow:
-    inset var(--u) var(--u) 0 var(--color-ink),
-    0 0 0 var(--u) var(--color-tab-light);
+  border-color: var(--ae-hilite);
+  box-shadow: 0 0 0 var(--u) color-mix(in srgb, var(--ae-hilite) 55%, transparent);
 }
 .slot img {
   transition: filter 200ms ease-out;
@@ -564,7 +577,7 @@ body {
 .slot:hover img {
   filter: brightness(1.12) saturate(1.1);
 }
-/* AE2's side toggles: a column of square-cornered buttons beside the terminal. */
+/* AE2's side toggles: a column of dark square-cornered buttons beside the terminal. */
 .side-toggles {
   display: flex;
   flex-direction: column;
@@ -573,11 +586,27 @@ body {
 .side-toggles .slab-small {
   justify-content: flex-start;
   width: 100%;
+  background: var(--ae-shadow);
+  border-color: var(--ae-rim);
+}
+.side-toggles .slab-small.selected {
+  background: var(--ae-panel);
+  color: var(--ae-hilite);
 }
 .side-label {
   font-family: var(--font-pixel);
-  font-size: 9px;
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-steel-3);
   padding: calc(3 * var(--u)) 0 calc(1 * var(--u));
+}
+/* Scrollbars like the terminal's: dark track, grey-framed thumb. */
+.terminal ::-webkit-scrollbar-track {
+  background: var(--ae-track);
+}
+.terminal ::-webkit-scrollbar-thumb {
+  background: var(--ae-panel);
+  border: var(--u) solid var(--ae-line);
 }

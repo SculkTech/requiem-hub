@@ -37,6 +37,56 @@ pub struct SteamScan {
     pub warnings: Vec<String>,
 }
 
+/// Steam's own UI font (Motiva Sans) from the Steam install, as (CSS weight, file).
+/// Read from your copy of Steam at runtime, never shipped with the hub.
+pub fn ui_fonts(override_root: &str) -> Vec<(u16, PathBuf)> {
+    let Some(root) = candidate_roots(override_root)
+        .into_iter()
+        .find(|r| r.is_dir())
+    else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    let mut stack: Vec<(PathBuf, u8)> = ["steamui", "clientui", "resource"]
+        .iter()
+        .map(|d| (root.join(d), 0))
+        .collect();
+    while let Some((dir, depth)) = stack.pop() {
+        let Ok(rd) = fs::read_dir(&dir) else { continue };
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                if depth < 3 {
+                    stack.push((p, depth + 1));
+                }
+                continue;
+            }
+            let name = e.file_name().to_string_lossy().to_lowercase();
+            let font = [".ttf", ".otf", ".woff2", ".woff"]
+                .iter()
+                .any(|x| name.ends_with(x));
+            if !font || !name.starts_with("motivasans") || name.contains("italic") {
+                continue;
+            }
+            let weight = [
+                ("thin", 100),
+                ("light", 300),
+                ("medium", 500),
+                ("bold", 700),
+                ("black", 900),
+            ]
+            .iter()
+            .find(|(k, _)| name.contains(k))
+            .map_or(400, |(_, w)| *w);
+            if !out.iter().any(|(w, _)| *w == weight) {
+                out.push((weight, p));
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
 /// All plausible Steam roots for this OS, best first, de-duplicated after resolving symlinks.
 pub fn candidate_roots(override_root: &str) -> Vec<PathBuf> {
     let mut c: Vec<PathBuf> = Vec::new();

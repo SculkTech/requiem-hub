@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { AppConfig, LibraryResult, SystemInfo, TabId, ToolInfo } from "./lib/types";
-import { DEFAULT_CONFIG, configGet, configSet, errorText, libraryScan, systemInfo, toolsList, windowFullscreen, windowSplit, onHubOpen, openUrl } from "./lib/backend";
+import { DEFAULT_CONFIG, configGet, configSet, errorText, libraryScan, systemInfo, toolsList, windowFullscreen, windowSplit, onHubOpen, openUrl, loadSteamFont } from "./lib/backend";
 import { PanelHost } from "./components/PanelHost";
 import { SmallButton } from "./components/Slab";
 import { EyeBackground } from "./components/EyeBackground";
@@ -54,6 +54,10 @@ export default function App() {
       .catch((e) => showError(errorText(e)))
       .finally(() => setToolsLoading(false));
   }, [showError]);
+
+  useEffect(() => {
+    loadSteamFont().catch(() => {});
+  }, []);
 
   useEffect(() => {
     Promise.all([configGet(), systemInfo()])

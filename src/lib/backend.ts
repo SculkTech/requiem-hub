@@ -255,3 +255,21 @@ export async function artClear(gameId: string): Promise<void> {
   if (!inTauri()) return;
   return invoke("art_clear", { gameId });
 }
+
+/**
+ * Use Steam's own UI font (Motiva Sans) straight from your Steam install.
+ * The hub doesn't ship the font; without Steam it falls back to Arial, like Steam does.
+ */
+export async function loadSteamFont(): Promise<boolean> {
+  if (!inTauri()) return false;
+  const files = await invoke<[number, string][]>("steam_fonts");
+  const faces = await Promise.all(
+    files.map(([weight, path]) =>
+      new FontFace("Motiva Sans", `url("${convertFileSrc(path)}")`, { weight: String(weight) })
+        .load()
+        .catch(() => null),
+    ),
+  );
+  faces.forEach((f) => f && document.fonts.add(f));
+  return faces.some(Boolean);
+}

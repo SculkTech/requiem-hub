@@ -12,6 +12,7 @@ mod r2modman;
 mod steam;
 mod tools;
 mod vdf;
+mod vortex;
 
 use config::{AppConfig, BrowserMode};
 use models::{Game, LaunchSpec, SourceKind, ToolInfo};
@@ -142,7 +143,10 @@ fn bind_tools(games: &mut [Game], cfg: &AppConfig) {
             .iter()
             .filter(|d| {
                 let bound = d.bind_games.contains(&g.id)
-                    || (g.source == SourceKind::R2modman && d.id == "r2modman");
+                    || (g.source == SourceKind::R2modman && d.id == "r2modman")
+                    || (g.source == SourceKind::Steam
+                        && d.id == "vortex"
+                        && vortex::game_id(&g.native_id).is_some());
                 bound && cfg.tools.get(&d.id).is_none_or(|t| t.enabled)
             })
             .map(|d| d.id.clone())
@@ -259,6 +263,17 @@ async fn library_scan(app: AppHandle) -> CmdResult<LibraryResult> {
         account_id,
         warnings,
     })
+}
+
+/// Steam's UI font files from your Steam install (weight, path); the page loads them.
+#[tauri::command]
+fn steam_fonts(app: AppHandle, hub: State<'_, Hub>) -> Vec<(u16, String)> {
+    let fonts = steam::ui_fonts(&hub.cfg().library.steam.root_override);
+    fonts
+        .into_iter()
+        .filter(|(_, p)| app.asset_protocol_scope().allow_file(p).is_ok())
+        .map(|(w, p)| (w, p.display().to_string()))
+        .collect()
 }
 
 // ---------- custom art ----------
@@ -418,7 +433,13 @@ fn game_launch(
         if !game.bound_tool_ids.contains(&tid) {
             return Err(err("NOT_FOUND", "That tool isn't linked to this game."));
         }
-        return launch_tool(&hub, &tid, &[]).map(|_| ());
+        // Vortex opens straight on this game.
+        let args = if tid == "vortex" && game.source == SourceKind::Steam {
+            vortex::args_for(&game.native_id)
+        } else {
+            Vec::new()
+        };
+        return launch_tool(&hub, &tid, &args).map(|_| ());
     }
     if game.source == SourceKind::R2modman {
         if let Some(spec) = r2modman_modded(&hub, &game)? {
@@ -1149,6 +1170,7 @@ pub fn run() {
             browser_dock,
             browser_pick,
             art_pick,
+            steam_fonts,
             art_clear,
             dock_poll,
             dock_place,

@@ -623,7 +623,7 @@ export function Library(props: {
         {selected && (
           <section
             key={selected.id}
-            className="screen-in terminal flex w-[300px] shrink-0 flex-col gap-3 overflow-y-auto p-3"
+            className="screen-in terminal solid flex w-[300px] shrink-0 flex-col gap-3 overflow-y-auto p-3"
             aria-label="Game details"
           >
             <Banner game={selected} />
@@ -699,6 +699,11 @@ export function Library(props: {
               >
                 Mods
               </SmallButton>
+            )}
+            {selected.boundToolIds.includes("vortex") && (
+              <p className="text-[11px] leading-relaxed text-steel-3">
+                Vortex supports this game: pick Vortex under Launch via to manage its mods (it opens straight on this game). PLAY starts the game with whatever Vortex deployed.
+              </p>
             )}
             {selected.source === "r2modman" && (
               <p className="text-[11px] leading-relaxed text-steel-3">
