@@ -1,8 +1,20 @@
 import { useState } from "react";
-import type { Folder, Game, ToolInfo } from "../../lib/types";
-import { artClear, artPick, errorText, gameLaunch, gameOpenFolder } from "../../lib/backend";
+import type { Folder, Game, Soundtrack, ToolInfo } from "../../lib/types";
+import { SoundtrackList } from "./SoundtrackList";
+import { AboutGame } from "./AboutGame";
+import { artClear, artPick, customGameRemove, customGameRename, errorText, gameLaunch, gameOpenFolder } from "../../lib/backend";
 import { PlayButton, SmallButton } from "../Slab";
+import { Cog } from "lucide-react";
 import { Banner, hasCustomArt, isMc } from "./art";
+
+/** The favorite mark: a brass gear in the corner of a cover. */
+export function FavGear() {
+  return (
+    <span className="fav-gear" title="Favorite" aria-hidden="true">
+      <Cog size={16} strokeWidth={2.25} />
+    </span>
+  );
+}
 
 const SOURCE_NAME: Record<string, string> = {
   steam: "Steam",
@@ -12,6 +24,7 @@ const SOURCE_NAME: Record<string, string> = {
   modrinth: "Modrinth App",
   r2modman: "r2modman",
   itch: "itch.io",
+  standalone: "Added by you",
 };
 /** What PLAY does by default, per source. */
 const VIA_NAME: Record<string, string> = {
@@ -22,6 +35,7 @@ const VIA_NAME: Record<string, string> = {
   modrinth: "Modrinth App",
   r2modman: "r2modman",
   itch: "itch.io",
+  standalone: "The game itself",
 };
 
 const hours = (m?: number | null) => (!m ? "None yet" : m < 60 ? `${m} min` : `${(m / 60).toFixed(m < 600 ? 1 : 0)} h`);
@@ -40,6 +54,9 @@ export function GameDetails({
   onRescan,
   onError,
   onMods,
+  favorite,
+  onFavorite,
+  soundtrack,
 }: {
   game: Game;
   tools: ToolInfo[];
@@ -48,29 +65,74 @@ export function GameDetails({
   onRescan: () => void;
   onError: (msg: string) => void;
   onMods: () => void;
+  favorite: boolean;
+  onFavorite: () => void;
+  soundtrack?: Soundtrack;
 }) {
   const [via, setVia] = useState("default");
+  const [rename, setRename] = useState<string | null>(null);
+  const mine = game.source === "standalone";
   const bound = tools.filter((t) => game.boundToolIds.includes(t.id));
   const run = (p: Promise<void>) => p.catch((e) => onError(errorText(e)));
   const play = () => run(gameLaunch(game.id, via === "default" ? undefined : via));
   const toggleIn = (name: string) =>
     onFolders(folders.map((f) => (f.name !== name ? f : { ...f, games: f.games.includes(game.id) ? f.games.filter((g) => g !== game.id) : [...f.games, game.id] })));
 
+  const fav = (
+    <button
+      type="button"
+      className={`fav-toggle ${favorite ? "on" : ""}`}
+      onClick={onFavorite}
+      aria-pressed={favorite}
+      title={favorite ? "Remove from favorites" : "Add to favorites"}
+      aria-label="Favorite"
+    >
+      <Cog size={18} strokeWidth={favorite ? 2.5 : 1.75} />
+    </button>
+  );
+  const steamId = game.source === "steam" || game.source === "r2modman" ? game.nativeId : "";
+
+  // Steam-style order: art, name, PLAY right away, then facts, about, music and extras.
   return (
-    <section key={game.id} className="screen-in terminal solid flex w-[300px] shrink-0 flex-col gap-3 overflow-y-auto p-3" aria-label="Game details">
+    <section key={game.id} className="screen-in terminal solid flex w-[340px] shrink-0 flex-col gap-3 overflow-y-auto p-3" aria-label="Game details">
       <Banner game={game} />
-      <div className="pixel text-[13px] leading-snug text-brass-4">{game.title}</div>
-      {game.subtitle && <div className="-mt-2 text-[12px] text-steel-3">{game.subtitle}</div>}
-      <dl className="grid grid-cols-[100px_1fr] gap-y-1 text-[12px]">
-        <dt className="text-steel-3">Playtime</dt>
-        <dd>{hours(game.playtimeMinutes)}</dd>
-        <dt className="text-steel-3">Last played</dt>
-        <dd>{since(game.lastPlayed)}</dd>
-        <dt className="text-steel-3">Status</dt>
-        <dd>{game.installed ? "Installed" : "Not installed"}</dd>
-        <dt className="text-steel-3">Source</dt>
-        <dd>{SOURCE_NAME[game.source] ?? game.source}</dd>
-      </dl>
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          {rename !== null ? (
+            <input
+              className="field w-full"
+              autoFocus
+              maxLength={100}
+              value={rename}
+              aria-label="Game name"
+              onChange={(e) => setRename(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setRename(null);
+                if (e.key === "Enter") e.currentTarget.blur();
+              }}
+              onBlur={() => {
+                const name = rename.trim();
+                setRename(null);
+                if (name && name !== game.title) run(customGameRename(game.id, name).then(onRescan));
+              }}
+            />
+          ) : (
+            <div className="pixel text-[14px] leading-snug text-brass-4">{game.title}</div>
+          )}
+          {game.subtitle && <div className="text-[12px] text-steel-3">{game.subtitle}</div>}
+        </div>
+        {fav}
+      </div>
+      <div className="flex items-stretch gap-[6px]">
+        <PlayButton
+          className="flex-1"
+          onClick={play}
+          disabled={!game.installed && via === "default" && game.launch.type !== "uri"}
+          title={game.installed ? undefined : `Opens ${VIA_NAME[game.source] ?? "the store"} so you can install it`}
+        >
+          {via !== "default" ? "Launch" : game.installed ? "Play" : "Install"}
+        </PlayButton>
+      </div>
       <label className="text-[12px] text-steel-3">
         Launch via
         <select className="field mt-1 w-full" value={via} onChange={(e) => setVia(e.target.value)}>
@@ -83,30 +145,57 @@ export function GameDetails({
           ))}
         </select>
       </label>
-      {game.installDir && <SmallButton onClick={() => run(gameOpenFolder(game.id))}>Open folder</SmallButton>}
-      <div className="flex gap-[8px]">
-        <SmallButton
-          className="flex-1"
-          title="Use your own picture for this game"
-          onClick={() =>
-            artPick(game.id)
-              .then((set) => set && onRescan())
-              .catch((e) => onError(errorText(e)))
-          }
-        >
-          Change art
-        </SmallButton>
-        {hasCustomArt(game) && (
-          <SmallButton className="flex-1" title="Go back to the normal picture" onClick={() => run(artClear(game.id).then(onRescan))}>
-            Reset art
+      <dl className="grid grid-cols-4 gap-[4px] text-center text-[11px]">
+        {(
+          [
+            ["Played", hours(game.playtimeMinutes)],
+            ["Last", since(game.lastPlayed)],
+            ["Status", game.installed ? "Installed" : "Not installed"],
+            ["From", SOURCE_NAME[game.source] ?? game.source],
+          ] as const
+        ).map(([k, v]) => (
+          <div key={k} className="border border-[var(--ae-rim)] bg-[var(--ae-slot)] px-1 py-1.5">
+            <dt className="text-steel-3">{k}</dt>
+            <dd className="truncate text-bone" title={v}>
+              {v}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <div className="grid grid-cols-2 gap-[6px]">
+        {game.installDir && <SmallButton onClick={() => run(gameOpenFolder(game.id))}>Open folder</SmallButton>}
+        {(isMc(game) || game.source === "r2modman") && (
+          <SmallButton onClick={() => onMods()} title="See the mods in this pack">
+            Mods
           </SmallButton>
         )}
+        {mine && <SmallButton onClick={() => setRename(game.title)}>Rename</SmallButton>}
+        {mine && (
+          <SmallButton title="Take this game out of the hub (its files stay where they are)" onClick={() => run(customGameRemove(game.id).then(onRescan))}>
+            Remove
+          </SmallButton>
+        )}
+        {([false, true] as const).map((banner) => (
+          <SmallButton
+            key={String(banner)}
+            title={banner ? "Use your own wide picture at the top of this panel" : "Use your own picture for this game's tile"}
+            onClick={() =>
+              artPick(game.id, banner)
+                .then((set) => set && onRescan())
+                .catch((e) => onError(errorText(e)))
+            }
+          >
+            {banner ? "Change banner" : "Change cover"}
+          </SmallButton>
+        ))}
+        {([false, true] as const)
+          .filter((banner) => hasCustomArt(game, banner))
+          .map((banner) => (
+            <SmallButton key={`r${banner}`} title="Go back to the store's picture" onClick={() => run(artClear(game.id, banner).then(onRescan))}>
+              {banner ? "Reset banner" : "Reset cover"}
+            </SmallButton>
+          ))}
       </div>
-      {(isMc(game) || game.source === "r2modman") && (
-        <SmallButton onClick={() => onMods()} title="See the mods in this pack">
-          Mods
-        </SmallButton>
-      )}
       {game.boundToolIds.includes("vortex") && (
         <p className="text-[11px] leading-relaxed text-steel-3">
           Vortex supports this game: pick Vortex under Launch via to manage its mods (it opens straight on this game). PLAY starts the game with whatever Vortex deployed.
@@ -123,6 +212,8 @@ export function GameDetails({
           PLAY opens the {VIA_NAME[game.source]}. Pick the pack there and press Play: it doesn't let other apps start one pack directly. Prism Launcher packs start straight away.
         </p>
       )}
+      {steamId && <AboutGame appId={steamId} />}
+      {soundtrack && <SoundtrackList album={soundtrack} compact />}
       {folders.length > 0 && (
         <fieldset className="text-[12px]">
           <legend className="mb-1 text-steel-3">In folders</legend>
@@ -136,16 +227,6 @@ export function GameDetails({
           </div>
         </fieldset>
       )}
-      <div className="mt-auto">
-        <PlayButton
-          className="w-full"
-          onClick={play}
-          disabled={!game.installed && via === "default" && game.launch.type !== "uri"}
-          title={game.installed ? undefined : `Opens ${VIA_NAME[game.source] ?? "the store"} so you can install it`}
-        >
-          {via !== "default" ? "Launch" : game.installed ? "Play" : "Install"}
-        </PlayButton>
-      </div>
     </section>
   );
 }

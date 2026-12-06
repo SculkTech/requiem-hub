@@ -5,16 +5,21 @@ import { SmallButton } from "../components/Slab";
 import { ModsDialog } from "../components/ModsDialog";
 import { Cover, isMc } from "../components/library/art";
 import { DRAG, FolderTile } from "../components/library/FolderTile";
-import { GameDetails } from "../components/library/GameDetails";
+import { FavGear, GameDetails } from "../components/library/GameDetails";
+import { SoundtrackList, SoundtrackTile } from "../components/library/SoundtrackList";
+import { coverSrc, customGameAdd } from "../lib/backend";
 
-type Filter = "all" | "steam" | "gog" | "itch" | "minecraft" | "r2modman";
+type Filter = "all" | "favorites" | "soundtracks" | "steam" | "gog" | "itch" | "minecraft" | "r2modman" | "standalone";
 const SOURCES: { id: Filter; label: string }[] = [
   { id: "all", label: "All" },
+  { id: "favorites", label: "Favorites" },
   { id: "steam", label: "Steam" },
   { id: "gog", label: "GOG" },
   { id: "itch", label: "itch.io" },
   { id: "minecraft", label: "Minecraft" },
   { id: "r2modman", label: "r2modman" },
+  { id: "standalone", label: "My games" },
+  { id: "soundtracks", label: "Soundtracks" },
 ];
 type Sort = "recent" | "name" | "hours";
 
@@ -26,6 +31,8 @@ export function Library(props: {
   onError: (msg: string) => void;
   folders: Folder[];
   onFolders: (f: Folder[]) => void;
+  favorites: string[];
+  onFavorites: (ids: string[]) => void;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [folder, setFolder] = useState<string | null>(null);
@@ -44,20 +51,25 @@ export function Library(props: {
   // Like a phone's home screen: games that live in a folder show inside it, not loose
   // on the main screen. Searching looks everywhere.
   const filedAway = useMemo(() => new Set(props.folders.flatMap((f) => f.games)), [props.folders]);
-  const shows = (g: Game) => (filter === "all" || (filter === "minecraft" ? isMc(g) : g.source === filter)) && (!installedOnly || g.installed);
+  const fav = useMemo(() => new Set(props.favorites), [props.favorites]);
+  const inFilter = (id: Filter, g: Game) => id === "all" || (id === "favorites" ? fav.has(g.id) : id === "minecraft" ? isMc(g) : g.source === id);
+  const shows = (g: Game) => inFilter(filter, g) && (!installedOnly || g.installed);
+  // Favorites show wherever they're filed, like a search.
+  const everywhere = searching || filter === "favorites";
+  const toggleFav = (id: string) => props.onFavorites(fav.has(id) ? props.favorites.filter((f) => f !== id) : [...props.favorites, id]);
   const games = useMemo(() => {
     const q = query.toLowerCase();
     const inFolder = folder ? new Set(props.folders.find((f) => f.name === folder)?.games ?? []) : null;
-    const list = all.filter((g) => shows(g) && (inFolder ? inFolder.has(g.id) : searching || !filedAway.has(g.id)) && g.title.toLowerCase().includes(q));
+    const list = all.filter((g) => shows(g) && (inFolder ? inFolder.has(g.id) : everywhere || !filedAway.has(g.id)) && g.title.toLowerCase().includes(q));
     const by: Record<Sort, (a: Game, b: Game) => number> = {
       recent: (a, b) => (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0) || a.title.localeCompare(b.title),
       name: (a, b) => a.title.localeCompare(b.title),
       hours: (a, b) => (b.playtimeMinutes ?? 0) - (a.playtimeMinutes ?? 0),
     };
     return [...list].sort(by[sort]);
-  }, [all, filter, query, sort, installedOnly, folder, props.folders, filedAway, searching]);
+  }, [all, filter, query, sort, installedOnly, folder, props.folders, filedAway, everywhere, fav]);
   const folderTiles =
-    folder || searching
+    folder || everywhere
       ? []
       : props.folders
           .map((f) => ({
@@ -111,7 +123,13 @@ export function Library(props: {
   const takeOut = (id: string) => props.onFolders(props.folders.map((f) => (f.name === folder ? { ...f, games: f.games.filter((g) => g !== id) } : f)));
   const [dropOn, setDropOn] = useState<string | null>(null);
 
-  const selected = all.find((g) => g.id === selectedId) ?? games[0];
+  // Soundtracks: listed on their own, and shown with their game.
+  const albums = props.result?.soundtracks ?? [];
+  const listening = filter === "soundtracks";
+  const shownAlbums = listening ? albums.filter((a) => a.title.toLowerCase().includes(query.toLowerCase())) : [];
+  const [albumId, setAlbumId] = useState<string | null>(null);
+  const album = listening ? (shownAlbums.find((a) => a.appId === albumId) ?? shownAlbums[0]) : undefined;
+  const selected = listening ? undefined : (all.find((g) => g.id === selectedId) ?? games[0]);
   const pinned = props.tools.filter((t) => t.pinned && t.detected);
 
   const run = (p: Promise<void>) => p.catch((e) => props.onError(errorText(e)));
@@ -191,39 +209,48 @@ export function Library(props: {
         </div>
       ))}
 
-      <div className="flex min-h-0 flex-1 gap-3">
-        {/* AE2-style side toggles: what to show, how to sort, library actions. */}
-        <aside className="side-toggles w-[118px] shrink-0 overflow-y-auto" aria-label="Library filters">
-          <div className="side-label">Show</div>
-          {SOURCES.map((s) => (
-            <SmallButton key={s.id} selected={filter === s.id} onClick={() => setFilter(s.id)}>
-              {s.label}
-            </SmallButton>
-          ))}
-          <div className="side-label">Sort</div>
-          {(
-            [
-              ["recent", "Recent"],
-              ["name", "A to Z"],
-              ["hours", "Most played"],
-            ] as [Sort, string][]
-          ).map(([id, label]) => (
-            <SmallButton key={id} selected={sort === id} onClick={() => setSort(id)}>
-              {label}
-            </SmallButton>
-          ))}
-          <SmallButton selected={installedOnly} onClick={() => setInstalledOnly(!installedOnly)} title="Only show installed games">
-            Installed
+      {/* Top bar: only stores you actually have games from, then sort and library actions. */}
+      <nav className="top-toggles flex flex-wrap items-center gap-[6px]" aria-label="Library filters">
+        {SOURCES.filter((s) => s.id === "all" || (s.id === "soundtracks" ? albums.length > 0 : all.some((g) => inFilter(s.id, g)))).map((s) => (
+          <SmallButton key={s.id} className="px-4" selected={filter === s.id} onClick={() => setFilter(s.id)}>
+            {s.label}
           </SmallButton>
-          <div className="side-label">Library</div>
-          <SmallButton onClick={() => setNaming({ old: null, text: "" })} title="Make a new folder (or drag one game onto another)">
-            + Folder
-          </SmallButton>
-          <SmallButton onClick={props.onRescan} disabled={props.loading}>
-            {props.loading ? "Scanning" : "Rescan"}
-          </SmallButton>
-        </aside>
+        ))}
+        <span className="mx-1 h-6 w-px bg-[var(--ae-line)] opacity-40" aria-hidden="true" />
+        <select className="field w-36" value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort by">
+          <option value="recent">Recent</option>
+          <option value="name">A to Z</option>
+          <option value="hours">Most played</option>
+        </select>
+        <SmallButton className="px-4" selected={installedOnly} onClick={() => setInstalledOnly(!installedOnly)} title="Only show installed games">
+          Installed
+        </SmallButton>
+        <span className="ml-auto" />
+        <SmallButton
+          className="px-4"
+          title="Add any game or program on this computer"
+          onClick={() =>
+            customGameAdd()
+              .then((id) => {
+                if (!id) return;
+                setFilter("all");
+                setSelectedId(id);
+                props.onRescan();
+              })
+              .catch((e) => props.onError(errorText(e)))
+          }
+        >
+          + Add game
+        </SmallButton>
+        <SmallButton className="px-4" onClick={() => setNaming({ old: null, text: "" })} title="Make a new folder (or drag one game onto another)">
+          + Folder
+        </SmallButton>
+        <SmallButton className="px-4" onClick={props.onRescan} disabled={props.loading}>
+          {props.loading ? "Scanning" : "Rescan"}
+        </SmallButton>
+      </nav>
 
+      <div className="flex min-h-0 flex-1 gap-3">
         <div className="terminal flex min-h-0 min-w-0 flex-1 flex-col">
           <div className="terminal-bar">
             <span className="pixel text-[12px]">
@@ -238,6 +265,9 @@ export function Library(props: {
           >
             {folderTiles.map(({ f, games: inside }) => (
               <FolderTile key={`folder:${f.name}`} folder={f} games={inside} onOpen={() => pickFolder(f.name)} onDropGame={(id) => dropInto(f.name, id)} />
+            ))}
+            {shownAlbums.map((a) => (
+              <SoundtrackTile key={a.appId} album={a} selected={a.appId === album?.appId} onSelect={() => setAlbumId(a.appId)} />
             ))}
             {games.map((g) => (
               <button
@@ -270,13 +300,14 @@ export function Library(props: {
                 }}
                 className={`slot text-left ${dropOn === g.id ? "scale-105 outline-2 outline-brass-3" : g.id === selected?.id ? "selected" : ""}`}
               >
-                <div className={g.installed ? "" : "opacity-45 grayscale"}>
+                <div className={`relative ${g.installed ? "" : "opacity-45 grayscale"}`}>
                   <Cover game={g} />
+                  {fav.has(g.id) && <FavGear />}
                 </div>
                 <div className="truncate px-2 py-1.5 text-[12px] text-bone">{g.title}</div>
               </button>
             ))}
-            {props.result && !props.loading && games.length === 0 && folderTiles.length === 0 && (
+            {props.result && !props.loading && games.length === 0 && folderTiles.length === 0 && shownAlbums.length === 0 && (
               <div className="col-span-full p-4 text-steel-3">
                 {folder && all.length
                   ? "This folder is empty. Go back and drag games onto it."
@@ -301,7 +332,27 @@ export function Library(props: {
             onRescan={props.onRescan}
             onError={props.onError}
             onMods={() => setModsFor(selected)}
+            favorite={fav.has(selected.id)}
+            onFavorite={() => toggleFav(selected.id)}
+            soundtrack={albums.find((a) => a.gameId === selected.id)}
           />
+        )}
+        {album && (
+          <section key={album.appId} className="screen-in terminal solid flex w-[340px] shrink-0 flex-col gap-3 overflow-y-auto p-3" aria-label="Soundtrack">
+            {album.coverPath && <img src={coverSrc(album.coverPath)} alt="" className="aspect-square w-full border border-[var(--ae-rim)] object-cover" />}
+            <div className="pixel text-[14px] leading-snug text-brass-4">{album.title}</div>
+            {album.gameId && (
+              <SmallButton
+                onClick={() => {
+                  setFilter("all");
+                  setSelectedId(album.gameId ?? null);
+                }}
+              >
+                Go to game
+              </SmallButton>
+            )}
+            <SoundtrackList album={album} />
+          </section>
         )}
       </div>
       {modsFor && <ModsDialog game={modsFor} onClose={() => setModsFor(null)} onError={props.onError} />}

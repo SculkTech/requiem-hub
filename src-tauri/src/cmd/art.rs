@@ -1,4 +1,4 @@
-//! Custom cover art the user picks for a game.
+//! Custom art the user picks for a game: a cover (the tile) and a banner (the details panel).
 
 use crate::*;
 
@@ -24,9 +24,19 @@ pub(crate) fn art_key(game_id: &str) -> String {
         .collect()
 }
 
-/// Saved as "<key>~<time>.<ext>": a new name per pick, so the picture never shows stale.
-pub(crate) fn art_file(dir: &std::path::Path, game_id: &str) -> Option<std::path::PathBuf> {
-    let prefix = format!("{}~", art_key(game_id));
+/// Key for a game's cover, or its banner ("steam_294100__banner").
+pub(crate) fn art_slot(game_id: &str, banner: bool) -> String {
+    let key = art_key(game_id);
+    if banner {
+        format!("{key}__banner")
+    } else {
+        key
+    }
+}
+
+/// Saved as "<slot>~<time>.<ext>": a new name per pick, so the picture never shows stale.
+pub(crate) fn art_file(dir: &std::path::Path, slot: &str) -> Option<std::path::PathBuf> {
+    let prefix = format!("{slot}~");
     std::fs::read_dir(dir)
         .ok()?
         .flatten()
@@ -38,8 +48,8 @@ pub(crate) fn art_file(dir: &std::path::Path, game_id: &str) -> Option<std::path
         })
 }
 
-pub(crate) fn art_remove(dir: &std::path::Path, game_id: &str) {
-    while let Some(p) = art_file(dir, game_id) {
+pub(crate) fn art_remove(dir: &std::path::Path, slot: &str) {
+    while let Some(p) = art_file(dir, slot) {
         if std::fs::remove_file(p).is_err() {
             break;
         }
@@ -49,13 +59,22 @@ pub(crate) fn art_remove(dir: &std::path::Path, game_id: &str) {
 /// Pick a picture for a game. The file is copied into the hub's own folder,
 /// so moving or deleting the original doesn't break it. Returns true if set.
 #[tauri::command]
-pub(crate) async fn art_pick(app: AppHandle, game_id: String) -> CmdResult<bool> {
+pub(crate) async fn art_pick(
+    app: AppHandle,
+    game_id: String,
+    banner: Option<bool>,
+) -> CmdResult<bool> {
     let hub = app.state::<Hub>();
     find_any_game(&hub, &game_id)?;
+    let slot = art_slot(&game_id, banner == Some(true));
     let Some(picked) = app
         .dialog()
         .file()
-        .set_title("Pick a picture for this game")
+        .set_title(if banner == Some(true) {
+            "Pick a wide banner picture for this game"
+        } else {
+            "Pick a cover picture for this game"
+        })
         .add_filter("Pictures", &ART_EXT)
         .blocking_pick_file()
     else {
@@ -75,22 +94,23 @@ pub(crate) async fn art_pick(app: AppHandle, game_id: String) -> CmdResult<bool>
     }
     let dir = art_dir(&hub);
     std::fs::create_dir_all(&dir).map_err(|e| err("IO", e.to_string()))?;
-    art_remove(&dir, &game_id);
+    art_remove(&dir, &slot);
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis())
         .unwrap_or_default();
-    std::fs::copy(
-        &src,
-        dir.join(format!("{}~{stamp}.{ext}", art_key(&game_id))),
-    )
-    .map_err(|e| err("IO", e.to_string()))?;
+    std::fs::copy(&src, dir.join(format!("{slot}~{stamp}.{ext}")))
+        .map_err(|e| err("IO", e.to_string()))?;
     Ok(true)
 }
 
 /// Go back to the game's normal art.
 #[tauri::command]
-pub(crate) fn art_clear(hub: State<'_, Hub>, game_id: String) -> CmdResult<()> {
-    art_remove(&art_dir(&hub), &game_id);
+pub(crate) fn art_clear(
+    hub: State<'_, Hub>,
+    game_id: String,
+    banner: Option<bool>,
+) -> CmdResult<()> {
+    art_remove(&art_dir(&hub), &art_slot(&game_id, banner == Some(true)));
     Ok(())
 }

@@ -28,10 +28,10 @@ function WishTile({ deal, onOpen }: { deal: WishDeal; onOpen: (url: string) => v
   );
 }
 
-type View = "steam" | "gog" | "deals";
+type View = "steam" | "gog" | "itch" | "deals";
 
 /**
- * MARKET: the real Steam and GOG stores mounted inside the hub (sign in, wishlist,
+ * MARKET: the real Steam, GOG and itch.io stores mounted inside the hub (sign in, wishlist,
  * buy, everything the sites do), plus a Steam-vs-GOG deals view.
  */
 export function Market(props: { suspended: boolean; onError: (m: string) => void }) {
@@ -47,9 +47,18 @@ export function Market(props: { suspended: boolean; onError: (m: string) => void
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-center gap-[8px] px-5 pt-4 pb-3">
         <span className="pixel mr-3 text-[12px] text-brass-4">Market</span>
-        <SmallButton className="w-36" selected={view === "steam"} onClick={() => setView("steam")}>Steam Store</SmallButton>
-        <SmallButton className="w-36" selected={view === "gog"} onClick={() => setView("gog")}>GOG Store</SmallButton>
-        <SmallButton className="w-36" selected={view === "deals"} onClick={() => setView("deals")}>Deals</SmallButton>
+        <SmallButton className="w-36" selected={view === "steam"} onClick={() => setView("steam")}>
+          Steam Store
+        </SmallButton>
+        <SmallButton className="w-36" selected={view === "gog"} onClick={() => setView("gog")}>
+          GOG Store
+        </SmallButton>
+        <SmallButton className="w-36" selected={view === "itch"} onClick={() => setView("itch")}>
+          itch.io
+        </SmallButton>
+        <SmallButton className="w-36" selected={view === "deals"} onClick={() => setView("deals")}>
+          Deals
+        </SmallButton>
       </div>
       <div key={view} className="screen-in flex min-h-0 flex-1 flex-col">
         {view === "steam" && (
@@ -74,6 +83,7 @@ export function Market(props: { suspended: boolean; onError: (m: string) => void
             onPendingDone={() => setPending(null)}
           />
         )}
+        {view === "itch" && <WebPanelView name="itch" home="https://itch.io/" addressBar={false} suspended={props.suspended} onError={props.onError} />}
         {view === "deals" && <Deals onOpen={openDeal} />}
       </div>
     </div>
@@ -114,14 +124,20 @@ function Deals({ onOpen }: { onOpen: (url: string) => void }) {
       <div className="flex flex-wrap items-center gap-[8px]">
         <span className="pixel text-[11px] text-brass-4">Your Steam wishlist</span>
         <span className="text-[12px] text-steel-3">{deals ? `${deals.length} games · ${onSale} on sale` : "Loading…"}</span>
-        <SmallButton className="ml-4 w-28" selected={!saleOnly} onClick={() => setSaleOnly(false)}>All</SmallButton>
-        <SmallButton className="w-28" selected={saleOnly} onClick={() => setSaleOnly(true)}>On sale</SmallButton>
+        <SmallButton className="ml-4 w-28" selected={!saleOnly} onClick={() => setSaleOnly(false)}>
+          All
+        </SmallButton>
+        <SmallButton className="w-28" selected={saleOnly} onClick={() => setSaleOnly(true)}>
+          On sale
+        </SmallButton>
         <select className="field" value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort">
           <option value="wishlist">Wishlist order</option>
           <option value="discount">Biggest discount</option>
           <option value="name">Name</option>
         </select>
-        <SmallButton className="ml-auto w-28" onClick={() => setTick((t) => t + 1)} disabled={!deals}>Refresh</SmallButton>
+        <SmallButton className="ml-auto w-28" onClick={() => setTick((t) => t + 1)} disabled={!deals}>
+          Refresh
+        </SmallButton>
       </div>
       {problem && (
         <div className="well p-3 text-[12px] leading-relaxed text-bone">

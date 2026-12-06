@@ -10,9 +10,9 @@ export const DEFAULT_CONFIG: AppConfig = {
   browser: { mode: "builtin", firefox_path: "", custom_path: "", profile_dir: "", apply_user_chrome: true, close_with_hub: false },
   market: { enabled: true, source: "itad", region: "US", allow_direct_endpoints: false, default_subview: "unified" },
   discord: { drawer: true, rich_presence: true, show_game_name: true },
-  ui: { theme: "requiem", reduce_motion: false, animated_background: true, nav_default: "library", discord_width: 420, sidebar_collapsed: false },
+  ui: { theme: "requiem", reduce_motion: false, animated_background: true, nav_default: "library", discord_width: 420, sidebar_collapsed: false, nav_order: ["library", "market", "tools", "browser", "community", "settings", "discord", "pop", "full"], nav_hidden: [] },
   privacy: { telemetry: false },
-  library: { steam: { enabled: true, root_override: "", userdata_id: "" }, gog: { enabled: true }, curseforge: { enabled: true, instances_dir: "" }, r2modman: { enabled: true, data_dir: "" }, itch: { enabled: true }, folders: [] },
+  library: { steam: { enabled: true, root_override: "", userdata_id: "" }, gog: { enabled: true }, curseforge: { enabled: true, instances_dir: "" }, r2modman: { enabled: true, data_dir: "" }, itch: { enabled: true }, folders: [], favorites: [], custom: [] },
   tools: {},
 };
 
@@ -120,7 +120,7 @@ export function coverSrc(path?: string | null): string | undefined {
   return inTauri() ? convertFileSrc(path) : path;
 }
 
-export type PanelName = "discord" | "browser" | "steam" | "gog" | "community";
+export type PanelName = "discord" | "browser" | "steam" | "gog" | "itch" | "community";
 
 /** Place a mounted web panel over a rectangle (CSS px, relative to this window). */
 export async function panelShow(name: PanelName, r: { x: number; y: number; w: number; h: number }): Promise<void> {
@@ -247,13 +247,14 @@ export async function browserPick(): Promise<AppConfig> {
 
 // ---------- custom art ----------
 /** Pick a picture file for a game. True if one was set (then rescan to show it). */
-export async function artPick(gameId: string): Promise<boolean> {
+/** Pick your own cover (tile) or banner (details panel) picture for a game. */
+export async function artPick(gameId: string, banner = false): Promise<boolean> {
   if (!inTauri()) return false;
-  return invoke<boolean>("art_pick", { gameId });
+  return invoke<boolean>("art_pick", { gameId, banner });
 }
-export async function artClear(gameId: string): Promise<void> {
+export async function artClear(gameId: string, banner = false): Promise<void> {
   if (!inTauri()) return;
-  return invoke("art_clear", { gameId });
+  return invoke("art_clear", { gameId, banner });
 }
 
 /**
@@ -272,4 +273,32 @@ export async function loadSteamFont(): Promise<boolean> {
   );
   faces.forEach((f) => f && document.fonts.add(f));
   return faces.some(Boolean);
+}
+
+export interface AppInfo {
+  description: string;
+  genres: string[];
+  developers: string[];
+  released?: string | null;
+  screenshots: [string, string][];
+}
+
+/** Steam store details for a game (description, genres, screenshots). Null when offline or not on Steam. */
+export async function steamAppInfo(appId: string): Promise<AppInfo | null> {
+  if (!inTauri()) return null;
+  return invoke<AppInfo>("steam_app_info", { appId }).catch(() => null);
+}
+
+/** Add a game of your own: opens a file picker for its program. Returns the new game's id. */
+export async function customGameAdd(): Promise<string | null> {
+  if (!inTauri()) return null;
+  return invoke<string | null>("custom_game_add");
+}
+export async function customGameRename(id: string, title: string): Promise<void> {
+  if (!inTauri()) return;
+  return invoke("custom_game_rename", { id, title });
+}
+export async function customGameRemove(id: string): Promise<void> {
+  if (!inTauri()) return;
+  return invoke("custom_game_remove", { id });
 }

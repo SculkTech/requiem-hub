@@ -11,6 +11,7 @@ mod minecraft;
 mod models;
 mod panels;
 mod r2modman;
+mod soundtracks;
 mod steam;
 mod tools;
 mod vdf;
@@ -156,6 +157,10 @@ pub fn run() {
             mod_set,
             mods_open_folder,
             market_wishlist,
+            steam_app_info,
+            custom_game_add,
+            custom_game_rename,
+            custom_game_remove,
             dock_launch,
             browser_dock,
             browser_pick,

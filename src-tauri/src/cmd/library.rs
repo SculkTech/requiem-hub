@@ -8,6 +8,7 @@ use crate::*;
 #[serde(rename_all = "camelCase")]
 pub(crate) struct LibraryResult {
     games: Vec<Game>,
+    soundtracks: Vec<soundtracks::Soundtrack>,
     steam_root: Option<String>,
     account_id: Option<String>,
     warnings: Vec<String>,
@@ -89,6 +90,7 @@ pub(crate) async fn library_scan(app: AppHandle) -> CmdResult<LibraryResult> {
     let mut games = Vec::new();
     let mut warnings = Vec::new();
     let (mut steam_root, mut account_id) = (None, None);
+    let mut music = Vec::new();
     if let Some(scan) = scan {
         // Let the webview show cover images from Steam's cache folder (read-only, that folder only).
         if let Some(root) = &scan.root {
@@ -100,6 +102,14 @@ pub(crate) async fn library_scan(app: AppHandle) -> CmdResult<LibraryResult> {
         account_id = scan.account_id;
         warnings.extend(scan.warnings);
         games.extend(scan.games);
+        // Let the player read just the soundtrack folders.
+        for s in &scan.soundtracks {
+            let _ = app.asset_protocol_scope().allow_directory(&s.dir, true);
+            if let Some(c) = &s.cover_path {
+                let _ = app.asset_protocol_scope().allow_file(c);
+            }
+        }
+        music = scan.soundtracks;
     }
     // Pack logos sit inside each pack's folder: allow just those files.
     for p in found.games.iter().filter_map(|g| g.cover_path.as_ref()) {
@@ -107,6 +117,7 @@ pub(crate) async fn library_scan(app: AppHandle) -> CmdResult<LibraryResult> {
     }
     warnings.extend(found.warnings);
     games.extend(found.games);
+    games.extend(custom_games(&cfg));
     // r2modman profiles borrow their game's Steam art.
     for mut p in r2 {
         if let Some(s) = games
@@ -128,16 +139,18 @@ pub(crate) async fn library_scan(app: AppHandle) -> CmdResult<LibraryResult> {
     if art.is_dir() {
         let _ = app.asset_protocol_scope().allow_directory(&art, false);
         for g in games.iter_mut() {
-            if let Some(p) = art_file(&art, &g.id) {
-                let p = Some(p.display().to_string());
-                g.cover_path.clone_from(&p);
-                g.header_path = p;
+            if let Some(p) = art_file(&art, &art_slot(&g.id, false)) {
+                g.cover_path = Some(p.display().to_string());
+            }
+            if let Some(p) = art_file(&art, &art_slot(&g.id, true)) {
+                g.header_path = Some(p.display().to_string());
             }
         }
     }
     *hub.games.lock().map_err(|e| err("IO", e.to_string()))? = games.clone();
     Ok(LibraryResult {
         games,
+        soundtracks: music,
         steam_root,
         account_id,
         warnings,

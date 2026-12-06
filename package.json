@@ -1,7 +1,7 @@
 {
   "name": "requiem-hub",
   "private": true,
-  "version": "0.0.12",
+  "version": "0.0.13",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -15,6 +15,7 @@
     "@fontsource/monocraft": "5.2.2",
     "@tauri-apps/api": "2.13.0",
     "@tauri-apps/plugin-opener": "2.7.3",
+    "lucide-react": "^1.88.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

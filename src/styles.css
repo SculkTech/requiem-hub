@@ -583,15 +583,21 @@ body {
   flex-direction: column;
   gap: calc(2 * var(--u));
 }
+.top-toggles .slab-small,
 .side-toggles .slab-small {
   justify-content: flex-start;
   width: 100%;
   background: var(--ae-shadow);
   border-color: var(--ae-rim);
 }
+.top-toggles .slab-small.selected,
 .side-toggles .slab-small.selected {
   background: var(--ae-panel);
   color: var(--ae-hilite);
+}
+.top-toggles .slab-small {
+  width: auto;
+  justify-content: center;
 }
 .side-label {
   font-family: var(--font-pixel);
@@ -609,4 +615,111 @@ body {
 .terminal ::-webkit-scrollbar-thumb {
   background: var(--ae-panel);
   border: var(--u) solid var(--ae-line);
+}
+
+/* ---------- side panel: icon rail and rows ---------- */
+.nav-icon,
+.nav-row {
+  display: flex;
+  align-items: center;
+  border: 1px solid transparent;
+  color: var(--color-steel-4, #c9c6d2);
+  background: transparent;
+  transition: background 120ms, color 120ms, border-color 120ms;
+}
+.nav-icon {
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+}
+.nav-icon.sm {
+  width: 24px;
+  height: 28px;
+}
+.nav-row {
+  flex: 1;
+  min-width: 0;
+  gap: 12px;
+  height: 38px;
+  padding: 0 10px;
+  font-size: 13px;
+  text-align: left;
+}
+.nav-icon:hover:not(:disabled),
+.nav-row:hover:not(:disabled) {
+  background: var(--ae-slot);
+  border-color: var(--ae-rim);
+  color: var(--color-bone);
+}
+.nav-icon.on,
+.nav-row.on {
+  background: var(--ae-panel);
+  border-color: var(--ae-rim);
+  color: var(--color-brass-4);
+  box-shadow: inset 3px 0 0 var(--color-brass-3);
+}
+.nav-icon:disabled {
+  opacity: 0.3;
+}
+.nav-row:disabled {
+  cursor: default;
+}
+.nav-icon:focus-visible,
+.nav-row:focus-visible {
+  outline: 2px solid var(--ae-hilite);
+  outline-offset: -2px;
+}
+
+/* ---------- favorites: a brass gear ---------- */
+.fav-gear {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  padding: 3px;
+  color: var(--color-brass-4);
+  background: color-mix(in srgb, var(--ae-rim) 80%, transparent);
+  border: 1px solid var(--color-brass-2, #8a6a2c);
+  filter: drop-shadow(0 0 3px rgba(208, 160, 68, 0.45));
+}
+.fav-toggle {
+  display: flex;
+  padding: 4px;
+  color: var(--color-steel-3);
+  border: 1px solid var(--ae-rim);
+  background: var(--ae-slot);
+  transition: color 120ms, transform 200ms;
+}
+.fav-toggle:hover {
+  color: var(--color-bone);
+}
+.fav-toggle.on {
+  color: var(--color-brass-4);
+  transform: rotate(30deg);
+}
+
+/* ---------- music player ---------- */
+.music-bar {
+  background: color-mix(in srgb, var(--ae-shadow) 96%, transparent);
+}
+.music-range {
+  accent-color: var(--color-brass-3);
+  height: 4px;
+}
+.track-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 6px;
+  font-size: 12px;
+  text-align: left;
+  color: var(--color-bone);
+}
+.track-row:hover {
+  background: var(--ae-slot);
+}
+.track-row.on {
+  color: var(--color-brass-4);
+  background: var(--ae-panel);
 }

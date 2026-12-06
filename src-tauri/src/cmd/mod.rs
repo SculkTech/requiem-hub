@@ -2,6 +2,7 @@
 
 mod art;
 mod browser;
+mod custom;
 mod library;
 mod market;
 mod mods;
@@ -11,6 +12,7 @@ mod window;
 
 pub(crate) use art::*;
 pub(crate) use browser::*;
+pub(crate) use custom::*;
 pub(crate) use library::*;
 pub(crate) use market::*;
 pub(crate) use mods::*;

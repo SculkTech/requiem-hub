@@ -6,6 +6,7 @@ import { SmallButton } from "./components/Slab";
 import { EyeBackground } from "./components/EyeBackground";
 import { SidePanel } from "./components/SidePanel";
 import { StatusBar } from "./components/StatusBar";
+import { MusicBar } from "./components/MusicBar";
 import { DiscordDrawer } from "./components/DiscordDrawer";
 import { Wizard } from "./components/Wizard";
 import { Library } from "./tabs/Library";
@@ -144,6 +145,8 @@ export default function App() {
           onError={showError}
           folders={config.library.folders}
           onFolders={(folders) => patch({ ...config, library: { ...config.library, folders } })}
+          favorites={config.library.favorites ?? []}
+          onFavorites={(favorites) => patch({ ...config, library: { ...config.library, favorites } })}
         />}
       {tab === "market" && <Market suspended={wizard} onError={showError} />}
       {tab === "tools" && <ModsTools tools={tools} loading={toolsLoading} canDock={sys.os === "windows"} suspended={wizard} onTools={setTools} onRefresh={refreshTools} onError={showError} />}
@@ -177,10 +180,13 @@ export default function App() {
     </div>
   );
   const status = (
-    <StatusBar
+    <>
+      <MusicBar />
+      <StatusBar
       items={[message ? message : scanning ? "Scanning library…" : `${gameCount} games`, `Browser: ${config.browser.mode}`, `Region: ${config.market.region}`]}
       alert={!!message}
-    />
+      />
+    </>
   );
 
   // Popped-out window: just the one screen, a slim title bar, no side panel.
@@ -217,6 +223,9 @@ export default function App() {
           onCollapse={() => patch({ ...config, ui: { ...config.ui, sidebar_collapsed: !config.ui.sidebar_collapsed } })}
           fullscreen={fullscreen}
           onFullscreen={toggleFullscreen}
+          order={config.ui.nav_order ?? []}
+          hidden={config.ui.nav_hidden ?? []}
+          onLayout={(nav_order, nav_hidden) => patch({ ...config, ui: { ...config.ui, nav_order, nav_hidden } })}
           version={sys.appVersion}
           platform={platform}
         />

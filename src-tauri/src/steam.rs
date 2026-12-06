@@ -33,6 +33,7 @@ fn is_tool(appid: u64, name: &str) -> bool {
 pub struct SteamScan {
     pub root: Option<PathBuf>,
     pub games: Vec<Game>,
+    pub soundtracks: Vec<crate::soundtracks::Soundtrack>,
     pub account_id: Option<String>,
     pub warnings: Vec<String>,
 }
@@ -230,13 +231,19 @@ fn playtimes(localconfig: &Path) -> HashMap<u64, PlayStats> {
     out
 }
 
-/// Wide banner from Steam's cache: legacy `<appid>_header.jpg`, or `header.jpg` inside `<appid>/...`.
+/// Wide banner from Steam's cache: the big library "hero" picture if Steam has it,
+/// else the store header. Legacy `<appid>_<name>` files, or `<name>` inside `<appid>/...`.
 fn find_header(cache: &Path, appid: u64) -> Option<PathBuf> {
-    let legacy = cache.join(format!("{appid}_header.jpg"));
-    if legacy.is_file() {
-        return Some(legacy);
+    for name in ["library_hero.jpg", "header.jpg"] {
+        let legacy = cache.join(format!("{appid}_{name}"));
+        if legacy.is_file() {
+            return Some(legacy);
+        }
+        if let Some(p) = find_in_app_dir(cache, appid, &[name]) {
+            return Some(p);
+        }
     }
-    find_in_app_dir(cache, appid, &["header.jpg"])
+    None
 }
 
 /// Look for one of `names` in `<cache>/<appid>/` and up to two folders below it.
@@ -300,6 +307,7 @@ pub fn scan(root_override: &str, userdata_id: &str) -> SteamScan {
         return SteamScan {
             root: None,
             games: vec![],
+            soundtracks: vec![],
             account_id: None,
             warnings: vec!["Steam was not found".into()],
         };
@@ -313,6 +321,7 @@ pub fn scan(root_override: &str, userdata_id: &str) -> SteamScan {
     let cache = root.join("appcache/librarycache");
 
     let mut games: Vec<Game> = Vec::new();
+    let mut soundtracks = Vec::new();
     let mut seen = HashSet::new();
     for lib in library_folders(&root) {
         let Ok(rd) = fs::read_dir(lib.join("steamapps")) else {
@@ -335,6 +344,19 @@ pub fn scan(root_override: &str, userdata_id: &str) -> SteamScan {
                 continue;
             };
             if is_tool(appid, title) || !seen.insert(appid) {
+                continue;
+            }
+            let music = app
+                .get_str("installdir")
+                .map(|d| lib.join("steamapps/music").join(d));
+            if crate::soundtracks::is_soundtrack(music.as_deref(), title) {
+                if let Some(dir) = music.filter(|d| d.is_dir()) {
+                    let mut s = crate::soundtracks::read(&appid.to_string(), title, &dir);
+                    if s.cover_path.is_none() {
+                        s.cover_path = find_cover(&cache, appid).map(|p| p.display().to_string());
+                    }
+                    soundtracks.push(s);
+                }
                 continue;
             }
             let st = stats.get(&appid).copied().unwrap_or_default();
@@ -367,9 +389,11 @@ pub fn scan(root_override: &str, userdata_id: &str) -> SteamScan {
             .cmp(&a.last_played)
             .then_with(|| a.title.to_lowercase().cmp(&b.title.to_lowercase()))
     });
+    crate::soundtracks::link(&mut soundtracks, &games);
     SteamScan {
         root: Some(root),
         games,
+        soundtracks,
         account_id: user.map(|(id, _)| id),
         warnings,
     }
@@ -400,6 +424,19 @@ mod tests {
         write(&root.join("steamapps/appmanifest_294100.acf"), "\"AppState\" { \"appid\" \"294100\" \"name\" \"RimWorld\" \"StateFlags\" \"4\" \"installdir\" \"RimWorld\" }");
         write(&root.join("steamapps/appmanifest_1493710.acf"), "\"AppState\" { \"appid\" \"1493710\" \"name\" \"Proton Experimental\" \"StateFlags\" \"4\" }");
         write(&lib2.join("steamapps/appmanifest_394360.acf"), "\"AppState\" { \"appid\" \"394360\" \"name\" \"Hearts of Iron IV\" \"StateFlags\" \"6\" }");
+        write(&root.join("steamapps/appmanifest_1149640.acf"), "\"AppState\" { \"appid\" \"1149640\" \"name\" \"RimWorld - Soundtrack\" \"StateFlags\" \"4\" \"installdir\" \"RimWorld Soundtrack\" }");
+        write(
+            &root.join("steamapps/music/RimWorld Soundtrack/02 - Night.mp3"),
+            "x",
+        );
+        write(
+            &root.join("steamapps/music/RimWorld Soundtrack/01 - Dawn.mp3"),
+            "x",
+        );
+        write(
+            &root.join("steamapps/music/RimWorld Soundtrack/cover.jpg"),
+            "x",
+        );
         write(
             &root.join("userdata/123/config/localconfig.vdf"),
             "\"UserLocalConfigStore\" { \"Software\" { \"Valve\" { \"Steam\" { \"apps\" { \"294100\" { \"Playtime\" \"61200\" \"LastPlayed\" \"1765000000\" } } } } } }",
@@ -420,6 +457,12 @@ mod tests {
             .unwrap()
             .ends_with("library_600x900.jpg"));
         assert_eq!(s.account_id.as_deref(), Some("123"));
+        // The soundtrack is not a game: it's listed apart and linked to RimWorld.
+        let ost = &s.soundtracks[0];
+        assert_eq!(ost.game_id.as_deref(), Some("steam:294100"));
+        let tracks: Vec<_> = ost.tracks.iter().map(|t| t.title.as_str()).collect();
+        assert_eq!(tracks, ["Dawn", "Night"]);
+        assert!(ost.cover_path.as_deref().unwrap().ends_with("cover.jpg"));
     }
 
     #[test]

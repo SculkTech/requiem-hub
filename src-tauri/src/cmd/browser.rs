@@ -32,13 +32,39 @@ pub(crate) fn browser_dock(
             "No browser picked yet. Use Pick browser to choose its program.",
         )
     })?;
-    let args = if url.is_empty() { vec![] } else { vec![url] };
-    let pid = tools::spawn(&LaunchSpec::Exec {
-        exe: exe.clone(),
-        args,
+    let args = browser_args(&dock::file_name(&exe), url);
+    start_dock(&window, &hub, "browser", "browser", &exe, || {
+        tools::spawn(&LaunchSpec::Exec {
+            exe: exe.clone(),
+            args,
+        })
+        .map_err(|e| err("IO", format!("Could not start your browser: {e}")))
     })
-    .map_err(|e| err("IO", format!("Could not start your browser: {e}")))?;
-    Ok(start_dock(&window, &hub, "browser", "browser", &exe, pid))
+}
+
+/// Ask the browser for a window of its own. Started with a link, a running Firefox or
+/// Chrome just adds a tab to a window you already have, so there'd be nothing new to
+/// dock; Firefox and Chromium browsers both take `--new-window <link>`. Started with
+/// no link, they open a new window anyway.
+fn browser_args(exe_name: &str, url: String) -> Vec<String> {
+    const KNOWN: [&str; 11] = [
+        "firefox.exe",
+        "librewolf.exe",
+        "waterfox.exe",
+        "floorp.exe",
+        "zen.exe",
+        "chrome.exe",
+        "msedge.exe",
+        "brave.exe",
+        "vivaldi.exe",
+        "opera.exe",
+        "chromium.exe",
+    ];
+    match (url.is_empty(), KNOWN.contains(&exe_name)) {
+        (true, _) => Vec::new(),
+        (false, true) => vec!["--new-window".into(), url],
+        (false, false) => vec![url],
+    }
 }
 
 /// Pick the browser program to dock.
@@ -119,4 +145,18 @@ pub(crate) fn browser_open(
     firefox::prepare_profile(&profile, cfg.browser.apply_user_chrome).map_err(|e| err("IO", e))?;
     let mut running = hub.firefox.lock().map_err(|e| err("IO", e.to_string()))?;
     firefox::open(&ff, &profile, &url, &mut running).map_err(|e| err("IO", e))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn browsers_get_a_new_window_for_links() {
+        let link = "https://itch.io/".to_string();
+        assert_eq!(
+            super::browser_args("firefox.exe", link.clone()),
+            ["--new-window", "https://itch.io/"]
+        );
+        assert_eq!(super::browser_args("other.exe", link), ["https://itch.io/"]);
+        assert!(super::browser_args("firefox.exe", String::new()).is_empty());
+    }
 }

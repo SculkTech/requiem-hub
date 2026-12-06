@@ -3,8 +3,8 @@ import { MINECRAFT, type Game } from "../../lib/types";
 import { coverSrc } from "../../lib/backend";
 
 export const isMc = (g: Game) => MINECRAFT.includes(g.source);
-/** True when the cover is a picture the user picked (saved as "<id>~<time>.<ext>"). */
-export const hasCustomArt = (g: Game) => /[\\/]art[\\/][^\\/]+~\d+\.\w+$/.test(g.coverPath ?? "");
+/** True when the cover (or banner) is a picture the user picked (saved as "<id>~<time>.<ext>"). */
+export const hasCustomArt = (g: Game, banner = false) => /[\\/]art[\\/][^\\/]+~\d+\.\w+$/.test((banner ? g.headerPath : g.coverPath) ?? "");
 
 /** Steam app id for store art: Steam games, and r2modman profiles of Steam games. */
 export const steamArtId = (g: Game) => (g.source === "steam" || g.source === "r2modman" ? g.nativeId : "");
@@ -45,24 +45,50 @@ export function Cover({ game, wide, mini }: { game: Game; wide?: boolean; mini?:
 }
 
 /**
- * Detail banner: the game's own box art, centred over a blurred copy of itself.
- * (Steam's wide "header" file is sometimes an event image, like Dawn of War's rabbit.)
+ * Detail banner, Steam style: the wide library "hero" picture (yours, Steam's cached
+ * one, or Steam's CDN) with the game's portrait cover over its corner. With no hero,
+ * the cover sits centred over a blurred copy of itself.
  */
 export function Banner({ game }: { game: Game }) {
-  const src = useMemo(() => {
+  const id = steamArtId(game);
+  const heroes = useMemo(() => {
+    const s: string[] = [];
+    if (game.headerPath) s.push(coverSrc(game.headerPath)!);
+    if (id) s.push(`https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/library_hero.jpg`);
+    return s;
+  }, [game, id]);
+  const covers = useMemo(() => {
     const s: string[] = [];
     if (game.coverPath) s.push(coverSrc(game.coverPath)!);
     if (game.coverUrl) s.push(game.coverUrl);
-    if (steamArtId(game)) s.push(`https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${steamArtId(game)}/library_600x900.jpg`);
+    if (id) s.push(`https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/library_600x900.jpg`);
     return s;
-  }, [game]);
-  const [i, setI] = useState(0);
-  useEffect(() => setI(0), [src]);
-  if (i >= src.length) return <Cover game={game} wide />;
+  }, [game, id]);
+  const [h, setH] = useState(0);
+  const [c, setC] = useState(0);
+  useEffect(() => {
+    setH(0);
+    setC(0);
+  }, [heroes, covers]);
+  const cover = covers[c];
+  const hero = heroes[h];
+  if (!hero && !cover) return <Cover game={game} wide />;
   return (
-    <div className="relative aspect-[460/215] w-full overflow-hidden bg-well">
-      <img src={src[i]} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-60 blur-md" />
-      <img src={src[i]} alt="" onError={() => setI((n) => n + 1)} className={`relative mx-auto block h-full ${isMc(game) ? "p-3 object-contain" : "object-contain"}`} />
+    <div className="relative aspect-[16/10] w-full overflow-hidden bg-well">
+      {hero ? (
+        <img src={hero} alt="" aria-hidden="true" onError={() => setH((n) => n + 1)} className="absolute inset-0 h-full w-full object-cover" />
+      ) : (
+        <img src={cover} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-60 blur-md" />
+      )}
+      <div className="absolute inset-0 bg-gradient-to-t from-[var(--ae-panel)] via-transparent to-transparent" />
+      {cover && (
+        <img
+          src={cover}
+          alt=""
+          onError={() => setC((n) => n + 1)}
+          className={`absolute bottom-2 left-2 h-[70%] border border-[var(--ae-rim)] shadow-lg ${isMc(game) ? "aspect-square bg-well object-contain p-1" : "aspect-[2/3] object-cover"}`}
+        />
+      )}
     </div>
   );
 }

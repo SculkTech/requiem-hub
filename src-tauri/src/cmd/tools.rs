@@ -66,14 +66,17 @@ pub(crate) fn dock_launch(
             format!("{} wasn't found. Use Browse to point at it.", def.name),
         )
     })?;
-    let pid = launch_tool(&hub, &tool_id, &[])?;
     let exe = match &found.launch {
         LaunchSpec::Exec { exe, .. } => exe.clone(),
         _ => found.location.clone(),
     };
-    Ok(start_dock(&window, &hub, "tools", &tool_id, &exe, pid))
+    start_dock(&window, &hub, "tools", &tool_id, &exe, || {
+        launch_tool(&hub, &tool_id, &[])
+    })
 }
 
+/// Start a program with `spawn` and dock its window in `slot`. Its windows from just
+/// before the start are noted, so a window the launch opens can be told apart.
 #[cfg(windows)]
 pub(crate) fn start_dock(
     window: &tauri::Window,
@@ -81,11 +84,13 @@ pub(crate) fn start_dock(
     slot: &str,
     id: &str,
     exe: &str,
-    pid: u32,
-) -> dock::DockState {
-    let st = dock::begin(slot, id, exe, pid);
+    spawn: impl FnOnce() -> CmdResult<u32>,
+) -> CmdResult<dock::DockState> {
+    let before = dock::windows_of(exe);
+    let pid = spawn()?;
+    let st = dock::begin(slot, id, exe, pid, before);
     place_dock(window, hub);
-    st
+    Ok(st)
 }
 
 #[cfg(not(windows))]
@@ -95,9 +100,10 @@ pub(crate) fn start_dock(
     _: &str,
     _: &str,
     _: &str,
-    _: u32,
-) -> dock::DockState {
-    dock::DockState::default()
+    spawn: impl FnOnce() -> CmdResult<u32>,
+) -> CmdResult<dock::DockState> {
+    spawn()?;
+    Ok(dock::DockState::default())
 }
 
 #[tauri::command]

@@ -40,10 +40,10 @@ mod imp {
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         EnumWindows, GetWindow, GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId,
-        IsHungAppWindow, IsWindow, IsWindowVisible, SetWindowLongPtrW, SetWindowPos,
-        ShowWindowAsync, GWL_STYLE, GW_OWNER, HWND_TOP, SWP_ASYNCWINDOWPOS, SWP_FRAMECHANGED,
-        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_SHOWNA,
-        WS_CAPTION, WS_THICKFRAME,
+        IsHungAppWindow, IsIconic, IsWindow, IsWindowVisible, IsZoomed, SetWindowLongPtrW,
+        SetWindowPos, ShowWindowAsync, GWL_STYLE, GW_OWNER, HWND_TOP, SWP_ASYNCWINDOWPOS,
+        SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW,
+        SW_HIDE, SW_RESTORE, SW_SHOWNA, WS_CAPTION, WS_THICKFRAME,
     };
 
     #[derive(Default)]
@@ -59,6 +59,23 @@ mod imp {
         /// Last box in screen pixels; None = hidden.
         pub rect: Option<(i32, i32, i32, i32)>,
         pub waiting: bool,
+        /// Windows of this program that were open before we started it. Browsers like
+        /// Firefox hand a launch to the copy already running (or to a launcher process),
+        /// so the new window is found by being new, not by its process id.
+        pub before: Vec<isize>,
+        /// When we started waiting; after a few seconds an older window is accepted
+        /// (single-window tools just bring their existing window forward).
+        pub started: Option<std::time::Instant>,
+    }
+
+    /// How long to hold out for a brand-new window before taking an existing one.
+    const NEW_WINDOW_WAIT: std::time::Duration = std::time::Duration::from_secs(6);
+
+    impl Dock {
+        pub fn find(&self) -> Option<isize> {
+            let old_ok = self.started.is_none_or(|s| s.elapsed() > NEW_WINDOW_WAIT);
+            find_window(&self.exe_name, self.pid, &self.before, old_ok)
+        }
     }
 
     /// One docked window per slot ("tools" in Mods & Tools, "browser" in the Browser tab).
@@ -94,48 +111,78 @@ mod imp {
         exe: String,
         /// Process we started, if known: its windows win over other windows of the same program.
         pid: u32,
+        before: Vec<isize>,
+        old_ok: bool,
         best: isize,
         area: i64,
-        mine: bool,
+        /// Rank of the best window so far: 2 = from our process, 1 = new, 0 = was already open.
+        rank: u8,
+    }
+
+    /// A visible, unowned top-level window whose program file is `exe` (lower case).
+    unsafe fn is_main_window_of(hwnd: HWND, exe: &str) -> bool {
+        if !IsWindowVisible(hwnd).as_bool()
+            || GetWindow(hwnd, GW_OWNER).is_ok_and(|o| !o.is_invalid())
+        {
+            return false;
+        }
+        exe_of_window(hwnd)
+            .is_some_and(|path| path.rsplit('\\').next().unwrap_or("").to_lowercase() == exe)
     }
 
     unsafe extern "system" fn each(hwnd: HWND, lp: LPARAM) -> BOOL {
         let s = &mut *(lp.0 as *mut Search);
-        if !IsWindowVisible(hwnd).as_bool()
-            || GetWindow(hwnd, GW_OWNER).is_ok_and(|o| !o.is_invalid())
-        {
-            return BOOL(1);
-        }
-        let Some(path) = exe_of_window(hwnd) else {
-            return BOOL(1);
-        };
-        let name = path.rsplit('\\').next().unwrap_or("").to_lowercase();
-        if name == s.exe {
+        if is_main_window_of(hwnd, &s.exe) {
             let mut pid = 0u32;
             GetWindowThreadProcessId(hwnd, Some(&mut pid));
-            let mine = s.pid != 0 && pid == s.pid;
+            let rank = if s.pid != 0 && pid == s.pid {
+                2
+            } else if !s.before.contains(&(hwnd.0 as isize)) {
+                1
+            } else {
+                0
+            };
             let mut r = RECT::default();
-            if GetWindowRect(hwnd, &mut r).is_ok() {
+            if (rank > 0 || s.old_ok) && GetWindowRect(hwnd, &mut r).is_ok() {
                 let area = i64::from(r.right - r.left) * i64::from(r.bottom - r.top);
                 // The main window is the biggest one (not a splash or tray popup).
-                let better = (mine && !s.mine) || (mine == s.mine && area > s.area);
-                if better && area > 200 * 150 {
+                let better = rank > s.rank || (rank == s.rank && area > s.area);
+                if (better || s.best == 0) && area > 200 * 150 {
                     s.area = area;
                     s.best = hwnd.0 as isize;
-                    s.mine = mine;
+                    s.rank = rank;
                 }
             }
         }
         BOOL(1)
     }
 
-    pub fn find_window(exe: &str, pid: u32) -> Option<isize> {
+    /// Every visible main window of a program right now (to tell new windows from old ones).
+    pub fn windows_of(exe_path: &str) -> Vec<isize> {
+        struct Collect(String, Vec<isize>);
+        unsafe extern "system" fn add(hwnd: HWND, lp: LPARAM) -> BOOL {
+            let c = &mut *(lp.0 as *mut Collect);
+            if is_main_window_of(hwnd, &c.0) {
+                c.1.push(hwnd.0 as isize);
+            }
+            BOOL(1)
+        }
+        let mut c = Collect(super::file_name(exe_path), Vec::new());
+        unsafe {
+            let _ = EnumWindows(Some(add), LPARAM(&mut c as *mut Collect as isize));
+        }
+        c.1
+    }
+
+    pub fn find_window(exe: &str, pid: u32, before: &[isize], old_ok: bool) -> Option<isize> {
         let mut s = Search {
             exe: exe.to_lowercase(),
             pid,
+            before: before.to_vec(),
+            old_ok,
             best: 0,
             area: 0,
-            mine: false,
+            rank: 0,
         };
         unsafe {
             let _ = EnumWindows(Some(each), LPARAM(&mut s as *mut Search as isize));
@@ -158,6 +205,10 @@ mod imp {
         d.waiting = false;
         if !hung(hwnd) {
             unsafe {
+                // A maximized (or minimized) window ignores moves, so make it a normal window first.
+                if IsZoomed(h(hwnd)).as_bool() || IsIconic(h(hwnd)).as_bool() {
+                    let _ = ShowWindowAsync(h(hwnd), SW_RESTORE);
+                }
                 // Hide the title bar and resize border while docked.
                 d.style = GetWindowLongPtrW(h(hwnd), GWL_STYLE);
                 SetWindowLongPtrW(h(hwnd), GWL_STYLE, d.style & !FRAME);
@@ -257,12 +308,20 @@ mod imp {
 pub use imp::*;
 
 /// Start docking `tool_id` in `slot`: remember which program (and process) to look for.
+/// Lower-case program file name of a path ("C:\\...\\Firefox.exe" -> "firefox.exe").
+pub fn file_name(exe_path: &str) -> String {
+    exe_path
+        .rsplit(['\\', '/'])
+        .next()
+        .unwrap_or_default()
+        .to_lowercase()
+}
+
+/// Start docking `tool_id` in `slot`: remember which program (and process) to look for.
+/// `before` = that program's windows from just before it was started (see `windows_of`).
 #[cfg(windows)]
-pub fn begin(slot: &str, tool_id: &str, exe_path: &str, pid: u32) -> DockState {
-    let exe = std::path::Path::new(exe_path)
-        .file_name()
-        .map(|n| n.to_string_lossy().to_lowercase())
-        .unwrap_or_default();
+pub fn begin(slot: &str, tool_id: &str, exe_path: &str, pid: u32, before: Vec<isize>) -> DockState {
+    let exe = file_name(exe_path);
     let Ok(mut g) = DOCKS.lock() else {
         return DockState::default();
     };
@@ -282,10 +341,11 @@ pub fn begin(slot: &str, tool_id: &str, exe_path: &str, pid: u32) -> DockState {
         exe_name: exe,
         pid,
         waiting: true,
+        before,
+        started: Some(std::time::Instant::now()),
         ..Default::default()
     };
-    // With a known process, wait for its own window instead of grabbing another one.
-    if let Some(w) = find_window(&d.exe_name, pid) {
+    if let Some(w) = d.find() {
         attach(&mut d, w);
     }
     let st = state_of(Some(&d));
@@ -313,7 +373,7 @@ pub fn poll(slot: &str) -> DockState {
         if !alive(d.hwnd) {
             d.hwnd = 0;
             if d.waiting {
-                if let Some(w) = find_window(&d.exe_name, d.pid) {
+                if let Some(w) = d.find() {
                     attach(d, w);
                 }
             } else {

@@ -98,7 +98,24 @@ pub struct UiCfg {
     pub discord_width: u32,
     /// Side panel folded down to a thin strip.
     pub sidebar_collapsed: bool,
+    /// Side panel buttons, in the order you put them.
+    pub nav_order: Vec<String>,
+    /// Side panel buttons you hid (Settings can't be hidden).
+    pub nav_hidden: Vec<String>,
 }
+
+/// Every side panel button, in the default order.
+pub const NAV_BUTTONS: [&str; 9] = [
+    "library",
+    "market",
+    "tools",
+    "browser",
+    "community",
+    "settings",
+    "discord",
+    "pop",
+    "full",
+];
 impl Default for UiCfg {
     fn default() -> Self {
         Self {
@@ -108,6 +125,8 @@ impl Default for UiCfg {
             nav_default: "library".into(),
             discord_width: 420,
             sidebar_collapsed: false,
+            nav_order: NAV_BUTTONS.map(String::from).to_vec(),
+            nav_hidden: Vec::new(),
         }
     }
 }
@@ -191,6 +210,20 @@ pub struct LibraryCfg {
     pub r2modman: R2modmanCfg,
     pub itch: GogCfg,
     pub folders: Vec<FolderCfg>,
+    /// Game ids you marked as favorites (shown with a gear).
+    pub favorites: Vec<String>,
+    /// Games you added yourself (any program on this computer).
+    pub custom: Vec<CustomGameCfg>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(default)]
+pub struct CustomGameCfg {
+    /// "custom:<number>"
+    pub id: String,
+    pub title: String,
+    /// The program you picked (Browse only; never typed in by a web page).
+    pub exe: String,
 }
 
 /// Per-tool settings, keyed by the tool id from tools.registry.toml.
@@ -287,7 +320,42 @@ impl AppConfig {
             !f.name.is_empty() && seen.insert(f.name.to_lowercase())
         });
         self.library.folders.truncate(100);
+        let mut fav = std::collections::HashSet::new();
+        self.library
+            .favorites
+            .retain(|g| g.len() <= 200 && fav.insert(g.clone()));
+        self.library.favorites.truncate(5000);
+        let mut ids = std::collections::HashSet::new();
+        self.library.custom.retain_mut(|g| {
+            g.title = g.title.trim().chars().take(100).collect();
+            g.id.starts_with("custom:")
+                && g.id.len() <= 40
+                && !g.exe.trim().is_empty()
+                && ids.insert(g.id.clone())
+        });
+        self.library.custom.truncate(500);
         self.ui.discord_width = self.ui.discord_width.clamp(320, 1100);
+        // Side panel: known buttons once each, any missing ones added at the end.
+        let mut order: Vec<String> = Vec::new();
+        for b in self
+            .ui
+            .nav_order
+            .iter()
+            .chain(NAV_BUTTONS.map(String::from).iter())
+        {
+            if NAV_BUTTONS.contains(&b.as_str()) && !order.contains(b) {
+                order.push(b.clone());
+            }
+        }
+        self.ui.nav_order = order;
+        let hidden = std::mem::take(&mut self.ui.nav_hidden);
+        self.ui.nav_hidden = self
+            .ui
+            .nav_order
+            .iter()
+            .filter(|b| *b != "settings" && hidden.contains(b))
+            .cloned()
+            .collect();
         // No telemetry exists, so it can't be switched on.
         self.privacy.telemetry = false;
         self.schema_version = SCHEMA_VERSION;
@@ -387,6 +455,41 @@ pub fn save(path: &Path, cfg: &AppConfig) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn side_panel_layout_is_cleaned_up() {
+        let mut c = AppConfig::default();
+        c.ui.nav_order = vec![
+            "full".into(),
+            "bogus".into(),
+            "full".into(),
+            "library".into(),
+        ];
+        c.ui.nav_hidden = vec!["settings".into(), "market".into(), "bogus".into()];
+        c.sanitize();
+        assert_eq!(c.ui.nav_order.len(), NAV_BUTTONS.len());
+        assert_eq!(&c.ui.nav_order[..2], ["full", "library"]);
+        assert_eq!(c.ui.nav_hidden, ["market"]);
+    }
+
+    #[test]
+    fn added_games_are_cleaned_up() {
+        let mut c = AppConfig::default();
+        let g = |id: &str, exe: &str| CustomGameCfg {
+            id: id.into(),
+            title: "  Game  ".into(),
+            exe: exe.into(),
+        };
+        c.library.custom = vec![
+            g("custom:1", "C:/a.exe"),
+            g("custom:1", "C:/b.exe"),
+            g("steam:5", "C:/c.exe"),
+            g("custom:2", ""),
+        ];
+        c.sanitize();
+        assert_eq!(c.library.custom.len(), 1);
+        assert_eq!(c.library.custom[0].title, "Game");
+    }
 
     #[test]
     fn empty_file_gives_defaults() {

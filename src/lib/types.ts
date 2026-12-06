@@ -43,8 +43,24 @@ export interface ToolInfo {
   supportedHere: boolean;
 }
 
+export interface Track {
+  title: string;
+  path: string;
+}
+
+/** A Steam soundtrack installed in steamapps/music, linked to its game when possible. */
+export interface Soundtrack {
+  appId: string;
+  title: string;
+  dir: string;
+  coverPath?: string | null;
+  tracks: Track[];
+  gameId?: string | null;
+}
+
 export interface LibraryResult {
   games: Game[];
+  soundtracks?: Soundtrack[];
   steamRoot?: string | null;
   accountId?: string | null;
   warnings: string[];
@@ -109,7 +125,7 @@ export interface AppConfig {
   browser: { mode: BrowserMode; firefox_path: string; custom_path: string; profile_dir: string; apply_user_chrome: boolean; close_with_hub: boolean };
   market: { enabled: boolean; source: "itad" | "direct"; region: string; allow_direct_endpoints: boolean; default_subview: "unified" | "steam" | "gog" };
   discord: { drawer: boolean; rich_presence: boolean; show_game_name: boolean };
-  ui: { theme: string; reduce_motion: boolean; animated_background: boolean; nav_default: TabId; discord_width: number; sidebar_collapsed: boolean };
+  ui: { theme: string; reduce_motion: boolean; animated_background: boolean; nav_default: TabId; discord_width: number; sidebar_collapsed: boolean; nav_order: string[]; nav_hidden: string[] };
   privacy: { telemetry: boolean };
   library: {
     steam: { enabled: boolean; root_override: string; userdata_id: string };
@@ -118,6 +134,8 @@ export interface AppConfig {
     r2modman: { enabled: boolean; data_dir: string };
     itch: { enabled: boolean };
     folders: Folder[];
+    favorites: string[];
+    custom: { id: string; title: string; exe: string }[];
   };
   tools: Record<string, ToolCfg>;
 }
