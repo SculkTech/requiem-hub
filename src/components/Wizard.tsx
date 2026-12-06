@@ -102,7 +102,7 @@ export function Wizard({ config, onDone }: { config: AppConfig; onDone: (c: AppC
 
           {step === 2 && (
             <>
-              <p className="mb-3 text-steel-3">Ticked tools show up in Launch menus. Found ones are ticked for you. You can point at missing ones later in Mods &amp; Tools.</p>
+              <p className="mb-3 text-steel-3">Ticked tools show up in Launch menus. Found ones are ticked for you. You can point at missing ones later in Tools.</p>
               <Toggle label="Steam library" checked={draft.library.steam.enabled} onChange={(v) => setDraft((d) => ({ ...d, library: { ...d.library, steam: { ...d.library.steam, enabled: v } } }))} hint={det?.steamFound ? `${det.steamGames} games` : "Not found"} />
               <div className="mt-2 grid grid-cols-2 gap-x-6">
                 {det?.tools.map((t) => (

@@ -198,13 +198,7 @@ export function GameDetails({
       </div>
       {game.boundToolIds.includes("vortex") && (
         <p className="text-[11px] leading-relaxed text-steel-3">
-          Vortex supports this game: pick Vortex under Launch via to manage its mods (it opens straight on this game). PLAY starts the game with whatever Vortex deployed.
-        </p>
-      )}
-      {game.source === "r2modman" && (
-        <p className="text-[11px] leading-relaxed text-steel-3">
-          PLAY starts the game through Steam with this profile's mods, like r2modman's Start modded. To add, update or switch off mods, open r2modman from Mods &amp; Tools, where
-          it docks inside the hub.
+          Vortex supports this game: manage its mods in the Mods screen (Vortex opens there, straight on this game). PLAY starts the game with whatever Vortex deployed.
         </p>
       )}
       {(game.source === "curseforge" || game.source === "modrinth") && (

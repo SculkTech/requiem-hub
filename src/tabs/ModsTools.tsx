@@ -68,7 +68,7 @@ export function ModsTools(props: {
           </div>
         }
       >
-        Mods &amp; Tools
+        Tools
       </PageHeader>
       <p className="text-[12px] text-steel-3">
         The hub looks for each tool on your computer. If one isn't found, use Browse to point at its program. Pin a tool to put it on the Library quick bar.

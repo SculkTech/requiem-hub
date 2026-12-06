@@ -9,7 +9,7 @@ import { FavGear, GameDetails } from "../components/library/GameDetails";
 import { SoundtrackList, SoundtrackTile } from "../components/library/SoundtrackList";
 import { coverSrc, customGameAdd } from "../lib/backend";
 
-type Filter = "all" | "favorites" | "soundtracks" | "steam" | "gog" | "itch" | "minecraft" | "r2modman" | "standalone";
+type Filter = "all" | "favorites" | "soundtracks" | "steam" | "gog" | "itch" | "minecraft" | "standalone";
 const SOURCES: { id: Filter; label: string }[] = [
   { id: "all", label: "All" },
   { id: "favorites", label: "Favorites" },
@@ -17,7 +17,6 @@ const SOURCES: { id: Filter; label: string }[] = [
   { id: "gog", label: "GOG" },
   { id: "itch", label: "itch.io" },
   { id: "minecraft", label: "Minecraft" },
-  { id: "r2modman", label: "r2modman" },
   { id: "standalone", label: "My games" },
   { id: "soundtracks", label: "Soundtracks" },
 ];
@@ -46,7 +45,8 @@ export function Library(props: {
   const [installedOnly, setInstalledOnly] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const all = props.result?.games ?? [];
+  // r2modman profiles live in the Mods screen, not here.
+  const all = useMemo(() => (props.result?.games ?? []).filter((g) => g.source !== "r2modman"), [props.result]);
   const searching = query.trim() !== "";
   // Like a phone's home screen: games that live in a folder show inside it, not loose
   // on the main screen. Searching looks everywhere.

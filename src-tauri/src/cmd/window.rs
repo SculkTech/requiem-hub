@@ -82,9 +82,10 @@ pub(crate) fn window_fullscreen(window: tauri::Window, on: Option<bool>) -> CmdR
     Ok(next)
 }
 
-pub(crate) const SPLIT_TABS: [&str; 7] = [
+pub(crate) const SPLIT_TABS: [&str; 8] = [
     "library",
     "market",
+    "mods",
     "tools",
     "browser",
     "community",

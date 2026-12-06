@@ -148,7 +148,7 @@ export interface SystemInfo {
   regionGuess: string;
 }
 
-export type TabId = "library" | "market" | "tools" | "browser" | "community" | "settings";
+export type TabId = "library" | "market" | "mods" | "tools" | "browser" | "community" | "settings";
 
 export interface Folder {
   name: string;

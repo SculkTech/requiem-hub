@@ -48,17 +48,26 @@ pub(crate) fn dock_slot(slot: &str) -> CmdResult<&'static str> {
     match slot {
         "tools" => Ok("tools"),
         "browser" => Ok("browser"),
+        "mods" => Ok("mods"),
         _ => Err(err("NOT_FOUND", "Unknown dock")),
     }
 }
 
-/// Start a tool and dock its window into the Mods & Tools screen (Windows).
+/// Start a tool and dock its window into a screen (Windows): Mods & Tools by default,
+/// or the Mods screen. With a game, Vortex opens straight on that game.
 #[tauri::command]
 pub(crate) fn dock_launch(
     window: tauri::Window,
     hub: State<'_, Hub>,
     tool_id: String,
+    slot: Option<String>,
+    game_id: Option<String>,
 ) -> CmdResult<dock::DockState> {
+    let slot = dock_slot(slot.as_deref().unwrap_or("tools"))?;
+    let extra = match game_id {
+        Some(g) if tool_id == "vortex" => vortex::args_for(&find_any_game(&hub, &g)?.native_id),
+        _ => Vec::new(),
+    };
     let def = tools::find_def(&tool_id).ok_or_else(|| err("NOT_FOUND", "Unknown tool"))?;
     let found = tools::resolve(&def, hub.cfg().tools.get(&tool_id)).ok_or_else(|| {
         err(
@@ -70,8 +79,8 @@ pub(crate) fn dock_launch(
         LaunchSpec::Exec { exe, .. } => exe.clone(),
         _ => found.location.clone(),
     };
-    start_dock(&window, &hub, "tools", &tool_id, &exe, || {
-        launch_tool(&hub, &tool_id, &[])
+    start_dock(&window, &hub, slot, &tool_id, &exe, || {
+        launch_tool(&hub, &tool_id, &extra)
     })
 }
 

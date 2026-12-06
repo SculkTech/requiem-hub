@@ -10,7 +10,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   browser: { mode: "builtin", firefox_path: "", custom_path: "", profile_dir: "", apply_user_chrome: true, close_with_hub: false },
   market: { enabled: true, source: "itad", region: "US", allow_direct_endpoints: false, default_subview: "unified" },
   discord: { drawer: true, rich_presence: true, show_game_name: true },
-  ui: { theme: "requiem", reduce_motion: false, animated_background: true, nav_default: "library", discord_width: 420, sidebar_collapsed: false, nav_order: ["library", "market", "tools", "browser", "community", "settings", "discord", "pop", "full"], nav_hidden: [] },
+  ui: { theme: "requiem", reduce_motion: false, animated_background: true, nav_default: "library", discord_width: 420, sidebar_collapsed: false, nav_order: ["library", "market", "mods", "tools", "browser", "community", "settings", "discord", "pop", "full"], nav_hidden: [] },
   privacy: { telemetry: false },
   library: { steam: { enabled: true, root_override: "", userdata_id: "" }, gog: { enabled: true }, curseforge: { enabled: true, instances_dir: "" }, r2modman: { enabled: true, data_dir: "" }, itch: { enabled: true }, folders: [], favorites: [], custom: [] },
   tools: {},
@@ -216,12 +216,12 @@ export interface DockState {
 }
 const NO_DOCK: DockState = { toolId: null, docked: false, waiting: false, frozen: false };
 
-export async function dockLaunch(toolId: string): Promise<DockState> {
+export async function dockLaunch(toolId: string, slot: DockSlot = "tools", gameId?: string): Promise<DockState> {
   if (!inTauri()) return NO_DOCK;
-  return invoke<DockState>("dock_launch", { toolId });
+  return invoke<DockState>("dock_launch", { toolId, slot, gameId });
 }
 /** Where a docked window lives: Mods & Tools, or the Browser tab. */
-export type DockSlot = "tools" | "browser";
+export type DockSlot = "tools" | "browser" | "mods";
 export async function dockPoll(slot: DockSlot): Promise<DockState> {
   if (!inTauri()) return NO_DOCK;
   return invoke<DockState>("dock_poll", { slot });

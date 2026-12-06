@@ -14,6 +14,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Pencil,
+  Puzzle,
   RotateCcw,
   Settings,
   Store,
@@ -29,7 +30,8 @@ type Icon = ComponentType<{ size?: number; strokeWidth?: number; className?: str
 export const NAV_ITEMS: { id: string; label: string; icon: Icon; tab?: TabId; hint?: string }[] = [
   { id: "library", label: "Library", icon: Gamepad2, tab: "library" },
   { id: "market", label: "Market", icon: Store, tab: "market" },
-  { id: "tools", label: "Mods & Tools", icon: Wrench, tab: "tools" },
+  { id: "mods", label: "Mods", icon: Puzzle, tab: "mods" },
+  { id: "tools", label: "Tools", icon: Wrench, tab: "tools" },
   { id: "browser", label: "Browser", icon: Globe, tab: "browser" },
   { id: "community", label: "Community", icon: Users, tab: "community" },
   { id: "settings", label: "Settings", icon: Settings, tab: "settings" },
