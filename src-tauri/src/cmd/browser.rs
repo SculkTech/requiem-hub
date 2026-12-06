@@ -1,0 +1,122 @@
+//! The hub's browser: the user's own docked browser, and the Firefox profile.
+
+use crate::*;
+
+// ---------- your own browser, docked ----------
+
+/// The browser the Browser tab docks: the one you picked, else Firefox.
+pub(crate) fn dock_browser_exe(cfg: &AppConfig) -> Option<String> {
+    let picked = cfg.browser.custom_path.trim();
+    if !picked.is_empty() && std::path::Path::new(picked).is_file() {
+        return Some(picked.to_string());
+    }
+    firefox::detect(&cfg.browser.firefox_path)
+        .path
+        .filter(|p| p.to_lowercase().ends_with(".exe"))
+}
+
+/// Start your browser (optionally at a link) and dock it into the Browser tab (Windows).
+#[tauri::command]
+pub(crate) fn browser_dock(
+    window: tauri::Window,
+    hub: State<'_, Hub>,
+    url: Option<String>,
+) -> CmdResult<dock::DockState> {
+    let url = url.unwrap_or_default();
+    if !(url.is_empty() || url.starts_with("https://")) {
+        return Err(err("UNSUPPORTED", "Only https:// links can be opened."));
+    }
+    let exe = dock_browser_exe(&hub.cfg()).ok_or_else(|| {
+        err(
+            "NOT_FOUND",
+            "No browser picked yet. Use Pick browser to choose its program.",
+        )
+    })?;
+    let args = if url.is_empty() { vec![] } else { vec![url] };
+    let pid = tools::spawn(&LaunchSpec::Exec {
+        exe: exe.clone(),
+        args,
+    })
+    .map_err(|e| err("IO", format!("Could not start your browser: {e}")))?;
+    Ok(start_dock(&window, &hub, "browser", "browser", &exe, pid))
+}
+
+/// Pick the browser program to dock.
+#[tauri::command]
+pub(crate) async fn browser_pick(app: AppHandle) -> CmdResult<AppConfig> {
+    let hub = app.state::<Hub>();
+    if let Some(path) = pick_program(&app, "Pick your browser's program".into())? {
+        hub.update(|c| c.browser.custom_path = path.display().to_string())?;
+    }
+    Ok(hub.cfg())
+}
+
+// ---------- browser ----------
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct BrowserStatus {
+    firefox: firefox::FirefoxInfo,
+    running: bool,
+    profile_dir: Option<String>,
+}
+
+pub(crate) fn profile_for(
+    hub: &Hub,
+    cfg: &AppConfig,
+    ff: &firefox::FirefoxInfo,
+) -> Option<PathBuf> {
+    ff.flavor
+        .as_ref()
+        .map(|f| firefox::profile_dir(&hub.app_data, f, &cfg.browser.profile_dir))
+}
+
+#[tauri::command]
+pub(crate) fn browser_status(hub: State<'_, Hub>) -> BrowserStatus {
+    let cfg = hub.cfg();
+    let ff = firefox::detect(&cfg.browser.firefox_path);
+    let running = hub
+        .firefox
+        .lock()
+        .map(|mut r| r.is_running())
+        .unwrap_or(false);
+    BrowserStatus {
+        profile_dir: profile_for(&hub, &cfg, &ff).map(|p| p.display().to_string()),
+        firefox: ff,
+        running,
+    }
+}
+
+/// Open a store page or other link according to the browser mode.
+#[tauri::command]
+pub(crate) fn browser_open(
+    app: AppHandle,
+    hub: State<'_, Hub>,
+    url: Option<String>,
+) -> CmdResult<()> {
+    let url = url.unwrap_or_default();
+    if !(url.is_empty() || url.starts_with("https://") || url.starts_with("steam://")) {
+        return Err(err(
+            "UNSUPPORTED",
+            "Only https:// and steam:// links can be opened.",
+        ));
+    }
+    let cfg = hub.cfg();
+    if url.starts_with("steam://") || cfg.browser.mode == BrowserMode::Disabled {
+        return if url.is_empty() {
+            Err(err("UNSUPPORTED", "The browser is turned off in Settings."))
+        } else {
+            open_uri(&app, &url)
+        };
+    }
+    // "docked" isn't built yet (experimental, later step): behaves like external.
+    let ff = firefox::detect(&cfg.browser.firefox_path);
+    if !ff.found {
+        return Err(err("NOT_FOUND", "Firefox isn't installed. Install it, or set Browser to Disabled to use your default browser."));
+    }
+    let profile =
+        profile_for(&hub, &cfg, &ff).ok_or_else(|| err("NOT_FOUND", "Firefox not found"))?;
+    firefox::prepare_profile(&profile, cfg.browser.apply_user_chrome).map_err(|e| err("IO", e))?;
+    let mut running = hub.firefox.lock().map_err(|e| err("IO", e.to_string()))?;
+    firefox::open(&ff, &profile, &url, &mut running).map_err(|e| err("IO", e))
+}

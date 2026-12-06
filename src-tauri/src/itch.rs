@@ -11,7 +11,7 @@
 //! game in the itch app.
 
 use crate::models::{Game, LaunchSpec, SourceKind};
-use rusqlite::{Connection, OpenFlags};
+use rusqlite::Connection;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
@@ -136,36 +136,19 @@ fn read_db(db: &Connection) -> rusqlite::Result<Vec<Game>> {
     Ok(out)
 }
 
-fn read_copy(db_path: &Path) -> Result<Vec<Game>, String> {
-    let tmp = std::env::temp_dir().join(format!("requiem-hub-itch-{}", std::process::id()));
-    std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
-    let copy = tmp.join("butler.db");
-    let res = (|| {
-        std::fs::copy(db_path, &copy).map_err(|e| e.to_string())?;
-        // Recent changes may still sit in the write-ahead log next to it.
-        let wal = db_path.with_extension("db-wal");
-        if wal.is_file() {
-            let _ = std::fs::copy(&wal, tmp.join("butler.db-wal"));
-        }
-        let db = Connection::open_with_flags(&copy, OpenFlags::SQLITE_OPEN_READ_WRITE)
-            .map_err(|e| e.to_string())?;
-        read_db(&db).map_err(|e| e.to_string())
-    })();
-    let _ = std::fs::remove_dir_all(&tmp);
-    res
-}
-
 /// Installed itch.io games, plus a warning if the itch database couldn't be read.
 pub fn scan() -> (Vec<Game>, Option<String>) {
     match butler_db() {
         None => (Vec::new(), None),
-        Some(db) => match read_copy(&db) {
-            Ok(g) => (g, None),
-            Err(e) => (
-                Vec::new(),
-                Some(format!("Couldn't read the itch app's library: {e}")),
-            ),
-        },
+        Some(db) => {
+            match crate::dbcopy::read(&db, "itch", |c| read_db(c).map_err(|e| e.to_string())) {
+                Ok(g) => (g, None),
+                Err(e) => (
+                    Vec::new(),
+                    Some(format!("Couldn't read the itch app's library: {e}")),
+                ),
+            }
+        }
     }
 }
 

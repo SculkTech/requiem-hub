@@ -1,12 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
+import { useDock } from "../hooks/useDock";
 import type { AppConfig, BrowserMode } from "../lib/types";
-import { browserDock, browserOpen, browserPick, dockPoll, dockUndock, errorText, type DockState } from "../lib/backend";
+import { browserDock, browserOpen, browserPick, errorText } from "../lib/backend";
 import { WebPanelView } from "../components/WebPanelView";
 import { DockHost } from "../components/PanelHost";
 import { SmallButton } from "../components/Slab";
 
-const NO_DOCK: DockState = { toolId: null, docked: false, waiting: false, frozen: false };
-const WAIT_MS = 30_000;
 const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
 
 /** Built-in / My browser switch, shown on top of either view (Windows only). */
@@ -34,50 +33,17 @@ function DockedBrowser(props: {
   onError: (m: string) => void;
 }) {
   const { onError, pendingUrl, onPendingDone } = props;
-  const [dock, setDock] = useState<DockState>(NO_DOCK);
-  const waitSince = useRef(0);
   const picked = props.config.browser.custom_path;
   const name = picked ? fileName(picked) : "Firefox";
-
-  const start = (url?: string) => {
-    waitSince.current = Date.now();
-    browserDock(url)
-      .then(setDock)
-      .catch((e) => onError(errorText(e)));
-  };
-
-  useEffect(() => {
-    dockPoll("browser").then(setDock).catch(() => {});
-  }, []);
+  const { dock, start: track, undock } = useDock("browser", true, name, onError);
+  const start = (url?: string) => track(() => browserDock(url));
 
   // Links sent to the Browser tab (from Discord, the store…) open in your browser.
   useEffect(() => {
     if (!pendingUrl) return;
     start(pendingUrl);
     onPendingDone();
-    // start only reads stable setters
   }, [pendingUrl, onPendingDone]);
-
-  useEffect(() => {
-    if (!dock.toolId) return;
-    const id = window.setInterval(
-      () => {
-        if (dock.waiting && !dock.docked && Date.now() - waitSince.current > WAIT_MS) {
-          dockUndock("browser").then(setDock).catch(() => {});
-          onError(`${name} didn't open a window the hub could dock.`);
-          return;
-        }
-        dockPoll("browser")
-          .then((st) => {
-            if (st.frozen) onError(`${name} stopped responding, so it was undocked into its own window.`);
-            setDock(st);
-          })
-          .catch(() => {});
-      },
-      dock.docked ? 3000 : 1000,
-    );
-    return () => window.clearInterval(id);
-  }, [dock.toolId, dock.docked, dock.waiting, name, onError]);
 
   return (
     <div className="flex h-full flex-col gap-3">
@@ -91,7 +57,7 @@ function DockedBrowser(props: {
             Pick browser
           </SmallButton>
           {dock.toolId ? (
-            <SmallButton className="w-28" onClick={() => dockUndock("browser").then(setDock).catch(() => {})} title="Give the browser back its own window">
+            <SmallButton className="w-28" onClick={undock} title="Give the browser back its own window">
               Undock
             </SmallButton>
           ) : (

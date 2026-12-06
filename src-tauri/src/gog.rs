@@ -7,7 +7,7 @@
 //! (no Galaxy) are found in the registry instead.
 
 use crate::models::{Game, LaunchSpec, SourceKind};
-use rusqlite::{Connection, OpenFlags};
+use rusqlite::Connection;
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -283,33 +283,12 @@ fn registry_games() -> HashMap<String, (String, String, String)> {
     HashMap::new()
 }
 
-fn read_copy(db_path: &Path) -> Result<BTreeMap<String, Rel>, String> {
-    let tmp = tempdir_path();
-    std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
-    let copy = tmp.join("galaxy-2.0.db");
-    std::fs::copy(db_path, &copy).map_err(|e| e.to_string())?;
-    // Recent changes may still sit in the write-ahead log next to it.
-    let wal = db_path.with_extension("db-wal");
-    if wal.is_file() {
-        let _ = std::fs::copy(&wal, tmp.join("galaxy-2.0.db-wal"));
-    }
-    let rels = Connection::open_with_flags(&copy, OpenFlags::SQLITE_OPEN_READ_WRITE)
-        .map(|db| read_db(&db))
-        .map_err(|e| e.to_string());
-    let _ = std::fs::remove_dir_all(&tmp);
-    rels
-}
-
-fn tempdir_path() -> PathBuf {
-    std::env::temp_dir().join(format!("requiem-hub-gog-{}", std::process::id()))
-}
-
 pub fn scan() -> GogScan {
     let mut out = GogScan::default();
     let mut rels = BTreeMap::new();
     if let Some(db) = galaxy_db() {
         out.found = true;
-        match read_copy(&db) {
+        match crate::dbcopy::read(&db, "gog", |c| Ok(read_db(c))) {
             Ok(r) => rels = r,
             Err(e) => out
                 .warnings
