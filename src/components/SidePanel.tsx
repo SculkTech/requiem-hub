@@ -19,8 +19,10 @@ import {
   RotateCcw,
   Settings,
   Store,
+  Tv,
   Users,
   Wrench,
+  BarChart3,
 } from "lucide-react";
 import type { TabId } from "../lib/types";
 import { SPLASHES } from "../lib/mock";
@@ -34,12 +36,14 @@ export const NAV_ITEMS: { id: string; label: string; icon: Icon; tab?: TabId; hi
   { id: "mods", label: "Mods", icon: Puzzle, tab: "mods" },
   { id: "tools", label: "Tools", icon: Wrench, tab: "tools" },
   { id: "music", label: "Music", icon: Music, tab: "music" },
+  { id: "stats", label: "Stats", icon: BarChart3, tab: "stats" },
   { id: "browser", label: "Browser", icon: Globe, tab: "browser" },
   { id: "community", label: "Community", icon: Users, tab: "community" },
   { id: "settings", label: "Settings", icon: Settings, tab: "settings" },
   { id: "discord", label: "Discord", icon: MessageSquare, hint: "Show or hide the Discord panel" },
   { id: "pop", label: "Pop out", icon: ExternalLink, hint: "Open this screen in its own window (for a second monitor)" },
   { id: "full", label: "Fullscreen", icon: Maximize, hint: "Fullscreen (F11)" },
+  { id: "couch", label: "Couch mode", icon: Tv, hint: "Big-screen mode for a controller (Ctrl+B, or Start on a controller)" },
 ];
 export const NAV_DEFAULT = NAV_ITEMS.map((n) => n.id);
 
@@ -51,6 +55,7 @@ export function SidePanel(props: {
   onPopOut: () => void;
   fullscreen: boolean;
   onFullscreen: () => void;
+  onCouch: () => void;
   collapsed: boolean;
   onCollapse: () => void;
   order: string[];
@@ -66,8 +71,11 @@ export function SidePanel(props: {
     return () => window.clearInterval(id);
   }, []);
 
-  // Older settings files have no saved order yet; any button missing from it goes at the end.
-  const order = [...props.order.filter((id) => NAV_DEFAULT.includes(id)), ...NAV_DEFAULT.filter((id) => !props.order.includes(id))];
+  // A button that is new since you arranged them goes right after the one it follows by default.
+  const order = props.order.filter((id, i, a) => NAV_DEFAULT.includes(id) && a.indexOf(id) === i);
+  NAV_DEFAULT.forEach((id, i) => {
+    if (!order.includes(id)) order.splice(i === 0 ? 0 : order.indexOf(NAV_DEFAULT[i - 1]) + 1, 0, id);
+  });
   const items = order.map((id) => NAV_ITEMS.find((n) => n.id === id)).filter((n): n is (typeof NAV_ITEMS)[number] => !!n);
   const shown = editing ? items : items.filter((n) => !props.hidden.includes(n.id));
   const isOn = (id: string) => {
@@ -80,6 +88,7 @@ export function SidePanel(props: {
     else if (id === "discord") props.onToggleDrawer();
     else if (id === "pop") props.onPopOut();
     else if (id === "full") props.onFullscreen();
+    else if (id === "couch") props.onCouch();
   };
   const iconOf = (n: (typeof NAV_ITEMS)[number]) => (n.id === "full" && props.fullscreen ? Minimize : n.icon);
   const move = (id: string, by: number) => {

@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Folder, Game, Soundtrack, ToolInfo } from "../../lib/types";
 import { SoundtrackList } from "./SoundtrackList";
 import { AboutGame } from "./AboutGame";
+import { PackUpdate } from "./PackUpdate";
 import { artClear, artPick, customGameRemove, customGameRename, errorText, gameLaunch, gameOpenFolder } from "../../lib/backend";
 import { PlayButton, SmallButton } from "../Slab";
 import { Cog } from "lucide-react";
@@ -57,6 +58,8 @@ export function GameDetails({
   favorite,
   onFavorite,
   soundtrack,
+  hidden,
+  onHide,
 }: {
   game: Game;
   tools: ToolInfo[];
@@ -68,6 +71,8 @@ export function GameDetails({
   favorite: boolean;
   onFavorite: () => void;
   soundtrack?: Soundtrack;
+  hidden: boolean;
+  onHide: () => void;
 }) {
   const [via, setVia] = useState("default");
   const [rename, setRename] = useState<string | null>(null);
@@ -169,6 +174,9 @@ export function GameDetails({
             Mods
           </SmallButton>
         )}
+        <SmallButton onClick={onHide} title={hidden ? "Show this game in the Library again" : "Hide this game from the Library (see it again under Hidden)"}>
+          {hidden ? "Unhide" : "Hide"}
+        </SmallButton>
         {mine && <SmallButton onClick={() => setRename(game.title)}>Rename</SmallButton>}
         {mine && (
           <SmallButton title="Take this game out of the hub (its files stay where they are)" onClick={() => run(customGameRemove(game.id).then(onRescan))}>
@@ -206,6 +214,7 @@ export function GameDetails({
           PLAY opens the {VIA_NAME[game.source]}. Pick the pack there and press Play: it doesn't let other apps start one pack directly. Prism Launcher packs start straight away.
         </p>
       )}
+      {game.source === "modrinth" && <PackUpdate gameId={game.id} />}
       {steamId && <AboutGame appId={steamId} />}
       {soundtrack && <SoundtrackList album={soundtrack} compact />}
       {folders.length > 0 && (

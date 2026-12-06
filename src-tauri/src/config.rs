@@ -105,18 +105,20 @@ pub struct UiCfg {
 }
 
 /// Every side panel button, in the default order.
-pub const NAV_BUTTONS: [&str; 11] = [
+pub const NAV_BUTTONS: [&str; 13] = [
     "library",
     "market",
     "mods",
     "tools",
     "music",
+    "stats",
     "browser",
     "community",
     "settings",
     "discord",
     "pop",
     "full",
+    "couch",
 ];
 impl Default for UiCfg {
     fn default() -> Self {
@@ -216,6 +218,8 @@ pub struct LibraryCfg {
     pub favorites: Vec<String>,
     /// Games you added yourself (any program on this computer).
     pub custom: Vec<CustomGameCfg>,
+    /// Game ids you hid from the Library (shown again under Hidden).
+    pub hidden: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
@@ -247,12 +251,6 @@ impl Default for ToolCfg {
     }
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
-#[serde(default)]
-pub struct PrivacyCfg {
-    pub telemetry: bool,
-}
-
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct AppConfig {
@@ -262,9 +260,39 @@ pub struct AppConfig {
     pub market: MarketCfg,
     pub discord: DiscordCfg,
     pub ui: UiCfg,
-    pub privacy: PrivacyCfg,
     pub library: LibraryCfg,
     pub tools: BTreeMap<String, ToolCfg>,
+    pub backups: BackupCfg,
+}
+
+/// Save backups: where they go, and extra folders (like a Nolvus install's saves) to copy.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct BackupCfg {
+    /// Folder on your backup drive. Picked with Browse.
+    pub target: String,
+    pub folders: Vec<BackupFolderCfg>,
+    /// How many copies of each extra folder to keep.
+    pub keep: u32,
+    /// Unix seconds of the last finished backup.
+    pub last_run: u64,
+}
+impl Default for BackupCfg {
+    fn default() -> Self {
+        Self {
+            target: String::new(),
+            folders: Vec::new(),
+            keep: 5,
+            last_run: 0,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(default)]
+pub struct BackupFolderCfg {
+    pub name: String,
+    pub path: String,
 }
 impl Default for AppConfig {
     fn default() -> Self {
@@ -275,14 +303,15 @@ impl Default for AppConfig {
             market: Default::default(),
             discord: Default::default(),
             ui: Default::default(),
-            privacy: Default::default(),
             library: Default::default(),
             tools: Default::default(),
+            backups: Default::default(),
         }
     }
 }
 
-const NAV_TABS: [&str; 8] = [
+const NAV_TABS: [&str; 9] = [
+    "stats",
     "library",
     "market",
     "mods",
@@ -329,6 +358,11 @@ impl AppConfig {
             .favorites
             .retain(|g| g.len() <= 200 && fav.insert(g.clone()));
         self.library.favorites.truncate(5000);
+        let mut hid = std::collections::HashSet::new();
+        self.library
+            .hidden
+            .retain(|g| g.len() <= 200 && hid.insert(g.clone()));
+        self.library.hidden.truncate(5000);
         let mut ids = std::collections::HashSet::new();
         self.library.custom.retain_mut(|g| {
             g.title = g.title.trim().chars().take(100).collect();
@@ -339,16 +373,21 @@ impl AppConfig {
         });
         self.library.custom.truncate(500);
         self.ui.discord_width = self.ui.discord_width.clamp(320, 1100);
-        // Side panel: known buttons once each, any missing ones added at the end.
+        // Side panel: known buttons once each. A button that's new since you last arranged
+        // them goes right after the one it follows by default.
         let mut order: Vec<String> = Vec::new();
-        for b in self
-            .ui
-            .nav_order
-            .iter()
-            .chain(NAV_BUTTONS.map(String::from).iter())
-        {
+        for b in &self.ui.nav_order {
             if NAV_BUTTONS.contains(&b.as_str()) && !order.contains(b) {
                 order.push(b.clone());
+            }
+        }
+        for (i, b) in NAV_BUTTONS.iter().enumerate() {
+            if !order.iter().any(|o| o == b) {
+                let at = i
+                    .checked_sub(1)
+                    .and_then(|p| order.iter().position(|o| o == NAV_BUTTONS[p]))
+                    .map_or(0, |p| p + 1);
+                order.insert(at.min(order.len()), b.to_string());
             }
         }
         self.ui.nav_order = order;
@@ -360,8 +399,19 @@ impl AppConfig {
             .filter(|b| *b != "settings" && hidden.contains(b))
             .cloned()
             .collect();
-        // No telemetry exists, so it can't be switched on.
-        self.privacy.telemetry = false;
+        self.backups.keep = self.backups.keep.clamp(1, 50);
+        let mut names = std::collections::HashSet::new();
+        self.backups.folders.retain_mut(|f| {
+            f.name = f
+                .name
+                .trim()
+                .chars()
+                .filter(|c| !r#"\/:*?"<>|"#.contains(*c))
+                .take(60)
+                .collect();
+            !f.name.is_empty() && !f.path.is_empty() && names.insert(f.name.to_lowercase())
+        });
+        self.backups.folders.truncate(50);
         self.schema_version = SCHEMA_VERSION;
         warn
     }
@@ -405,9 +455,9 @@ pub fn parse(text: &str) -> (AppConfig, Vec<String>) {
         market: section(&table, "market", &mut warn),
         discord: section(&table, "discord", &mut warn),
         ui: section(&table, "ui", &mut warn),
-        privacy: section(&table, "privacy", &mut warn),
         library: section(&table, "library", &mut warn),
         tools: section(&table, "tools", &mut warn),
+        backups: section(&table, "backups", &mut warn),
     };
     warn.extend(cfg.sanitize());
     (cfg, warn)
@@ -472,7 +522,8 @@ mod tests {
         c.ui.nav_hidden = vec!["settings".into(), "market".into(), "bogus".into()];
         c.sanitize();
         assert_eq!(c.ui.nav_order.len(), NAV_BUTTONS.len());
-        assert_eq!(&c.ui.nav_order[..2], ["full", "library"]);
+        // Missing buttons slot in after the one they follow by default.
+        assert_eq!(&c.ui.nav_order[..3], ["full", "couch", "library"]);
         assert_eq!(c.ui.nav_hidden, ["market"]);
     }
 
@@ -511,10 +562,9 @@ mod tests {
     }
 
     #[test]
-    fn bad_region_and_telemetry_are_fixed() {
-        let (cfg, warn) = parse("[market]\nregion = \"usa\"\n[privacy]\ntelemetry = true\n");
+    fn bad_region_is_fixed() {
+        let (cfg, warn) = parse("[market]\nregion = \"usa\"\n");
         assert_eq!(cfg.market.region, "US");
-        assert!(!cfg.privacy.telemetry);
         assert!(!warn.is_empty());
     }
 

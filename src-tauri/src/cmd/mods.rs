@@ -25,10 +25,19 @@ pub(crate) async fn mods_list(
     app: AppHandle,
     game_id: String,
 ) -> CmdResult<Vec<minecraft::ModInfo>> {
-    let g = find_game(&app.state::<Hub>(), &game_id)?;
+    let hub = app.state::<Hub>();
+    // RimWorld's list is read-only (RimSort changes it), so it's allowed here only.
+    let rimworld = format!("steam:{}", rimworld::STEAM_ID);
+    let g = if game_id == rimworld {
+        find_any_game(&hub, &game_id)?
+    } else {
+        find_game(&hub, &game_id)?
+    };
     tauri::async_runtime::spawn_blocking(move || {
         if g.source == SourceKind::R2modman {
             r2modman::list_mods(&g)
+        } else if g.id == format!("steam:{}", rimworld::STEAM_ID) {
+            rimworld::list_mods(g.install_dir.as_deref().map(std::path::Path::new))
         } else {
             minecraft::list_mods(&g)
         }

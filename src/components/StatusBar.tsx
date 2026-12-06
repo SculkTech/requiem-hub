@@ -7,7 +7,6 @@ export function StatusBar({ items, alert }: { items: string[]; alert?: boolean }
           <span className="truncate">{s}</span>
         </span>
       ))}
-      <span className="ml-auto shrink-0">No telemetry</span>
     </footer>
   );
 }

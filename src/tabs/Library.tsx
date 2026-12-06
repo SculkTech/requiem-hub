@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Folder, Game, LibraryResult, ToolInfo } from "../lib/types";
 import { errorText, gameLaunch, toolLaunch } from "../lib/backend";
 import { SmallButton } from "../components/Slab";
@@ -9,7 +9,7 @@ import { FavGear, GameDetails } from "../components/library/GameDetails";
 import { SoundtrackList, SoundtrackTile } from "../components/library/SoundtrackList";
 import { coverSrc, customGameAdd } from "../lib/backend";
 
-type Filter = "all" | "favorites" | "soundtracks" | "steam" | "gog" | "itch" | "minecraft" | "standalone";
+type Filter = "all" | "favorites" | "hidden" | "soundtracks" | "steam" | "gog" | "itch" | "minecraft" | "standalone";
 const SOURCES: { id: Filter; label: string }[] = [
   { id: "all", label: "All" },
   { id: "favorites", label: "Favorites" },
@@ -19,6 +19,7 @@ const SOURCES: { id: Filter; label: string }[] = [
   { id: "minecraft", label: "Minecraft" },
   { id: "standalone", label: "My games" },
   { id: "soundtracks", label: "Soundtracks" },
+  { id: "hidden", label: "Hidden" },
 ];
 type Sort = "recent" | "name" | "hours";
 
@@ -32,6 +33,8 @@ export function Library(props: {
   onFolders: (f: Folder[]) => void;
   favorites: string[];
   onFavorites: (ids: string[]) => void;
+  hidden: string[];
+  onHidden: (ids: string[]) => void;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [folder, setFolder] = useState<string | null>(null);
@@ -52,10 +55,13 @@ export function Library(props: {
   // on the main screen. Searching looks everywhere.
   const filedAway = useMemo(() => new Set(props.folders.flatMap((f) => f.games)), [props.folders]);
   const fav = useMemo(() => new Set(props.favorites), [props.favorites]);
-  const inFilter = (id: Filter, g: Game) => id === "all" || (id === "favorites" ? fav.has(g.id) : id === "minecraft" ? isMc(g) : g.source === id);
+  const hid = useMemo(() => new Set(props.hidden), [props.hidden]);
+  const inFilter = (id: Filter, g: Game) =>
+    id === "hidden" ? hid.has(g.id) : !hid.has(g.id) && (id === "all" || (id === "favorites" ? fav.has(g.id) : id === "minecraft" ? isMc(g) : g.source === id));
   const shows = (g: Game) => inFilter(filter, g) && (!installedOnly || g.installed);
-  // Favorites show wherever they're filed, like a search.
-  const everywhere = searching || filter === "favorites";
+  // Favorites and hidden games show wherever they're filed, like a search.
+  const everywhere = searching || filter === "favorites" || filter === "hidden";
+  const toggleHidden = (id: string) => props.onHidden(hid.has(id) ? props.hidden.filter((h) => h !== id) : [...props.hidden, id]);
   const toggleFav = (id: string) => props.onFavorites(fav.has(id) ? props.favorites.filter((f) => f !== id) : [...props.favorites, id]);
   const games = useMemo(() => {
     const q = query.toLowerCase();
@@ -67,7 +73,7 @@ export function Library(props: {
       hours: (a, b) => (b.playtimeMinutes ?? 0) - (a.playtimeMinutes ?? 0),
     };
     return [...list].sort(by[sort]);
-  }, [all, filter, query, sort, installedOnly, folder, props.folders, filedAway, everywhere, fav]);
+  }, [all, filter, query, sort, installedOnly, folder, props.folders, filedAway, everywhere, fav, hid]);
   const folderTiles =
     folder || everywhere
       ? []
@@ -129,10 +135,32 @@ export function Library(props: {
   const shownAlbums = listening ? albums.filter((a) => a.title.toLowerCase().includes(query.toLowerCase())) : [];
   const [albumId, setAlbumId] = useState<string | null>(null);
   const album = listening ? (shownAlbums.find((a) => a.appId === albumId) ?? shownAlbums[0]) : undefined;
+  // "Continue playing": the last few games you played, on the main screen only.
+  const recent =
+    filter === "all" && !folder && !searching
+      ? all
+          .filter((g) => g.lastPlayed && !hid.has(g.id))
+          .sort((a, b) => (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0))
+          .slice(0, 4)
+      : [];
   const selected = listening ? undefined : (all.find((g) => g.id === selectedId) ?? games[0]);
   const pinned = props.tools.filter((t) => t.pinned && t.detected);
 
   const run = (p: Promise<void>) => p.catch((e) => props.onError(errorText(e)));
+
+  // Enter plays the selected game (when nothing else, like a text box or button, has focus).
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const el = document.activeElement;
+      const free = !el || el === document.body || el.classList.contains("slot");
+      if (e.key === "Enter" && free && selected && (selected.installed || selected.launch.type === "uri")) {
+        e.preventDefault();
+        gameLaunch(selected.id).catch((err) => props.onError(errorText(err)));
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [selected, props]);
 
   return (
     <div className="flex h-full flex-col gap-3">
@@ -257,7 +285,14 @@ export function Library(props: {
               {folder ?? "Library"}
               {all.length ? ` · ${folder ? games.length : all.length}` : ""}
             </span>
-            <input className="field ml-auto w-64" placeholder="Search library…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search library" />
+            <input
+              data-search
+              className="field ml-auto w-64"
+              placeholder="Search library… ( / )"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="Search library"
+            />
           </div>
           <div
             key={`${filter}-${sort}-${installedOnly}-${folder}`}
@@ -266,6 +301,26 @@ export function Library(props: {
             {folderTiles.map(({ f, games: inside }) => (
               <FolderTile key={`folder:${f.name}`} folder={f} games={inside} onOpen={() => pickFolder(f.name)} onDropGame={(id) => dropInto(f.name, id)} />
             ))}
+            {recent.length > 0 && (
+              <div className="col-span-full mb-1">
+                <div className="side-label">Continue playing</div>
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-[8px]">
+                  {recent.map((g) => (
+                    <button
+                      key={`recent:${g.id}`}
+                      type="button"
+                      title={g.title}
+                      onClick={() => setSelectedId(g.id)}
+                      onDoubleClick={() => (g.installed || g.launch.type === "uri") && run(gameLaunch(g.id))}
+                      className={`slot text-left ${g.id === selected?.id ? "selected" : ""}`}
+                    >
+                      <Cover game={g} wide />
+                      <div className="truncate px-2 py-1 text-[12px] text-bone">{g.title}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {shownAlbums.map((a) => (
               <SoundtrackTile key={a.appId} album={a} selected={a.appId === album?.appId} onSelect={() => setAlbumId(a.appId)} />
             ))}
@@ -334,6 +389,8 @@ export function Library(props: {
             onMods={() => setModsFor(selected)}
             favorite={fav.has(selected.id)}
             onFavorite={() => toggleFav(selected.id)}
+            hidden={hid.has(selected.id)}
+            onHide={() => toggleHidden(selected.id)}
             soundtrack={albums.find((a) => a.gameId === selected.id)}
           />
         )}

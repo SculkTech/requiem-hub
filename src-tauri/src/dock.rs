@@ -16,6 +16,31 @@
 //! Undocking gives the window back exactly as a normal window.
 
 use serde::Serialize;
+use std::collections::VecDeque;
+use std::sync::Mutex;
+
+/// Last few docking events, so a dock that fails can be explained ("Copy docking log"
+/// in Settings). Holds program names, process ids and window classes only, never
+/// window titles (those can show page names).
+static LOG: Mutex<VecDeque<String>> = Mutex::new(VecDeque::new());
+static LOG_START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn log(line: impl Into<String>) {
+    let t = LOG_START.get_or_init(std::time::Instant::now).elapsed();
+    if let Ok(mut l) = LOG.lock() {
+        if l.len() >= 80 {
+            l.pop_front();
+        }
+        l.push_back(format!("[{:>7.1}s] {}", t.as_secs_f64(), line.into()));
+    }
+}
+
+pub fn log_lines() -> Vec<String> {
+    LOG.lock()
+        .map(|l| l.iter().cloned().collect())
+        .unwrap_or_default()
+}
 
 #[derive(Serialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
@@ -29,7 +54,7 @@ pub struct DockState {
 
 #[cfg(windows)]
 mod imp {
-    use super::DockState;
+    use super::{log, DockState};
     use std::collections::BTreeMap;
     use std::sync::Mutex;
     use windows::core::{BOOL, PWSTR};
@@ -39,11 +64,11 @@ mod imp {
         PROCESS_QUERY_LIMITED_INFORMATION,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GetWindow, GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId,
-        IsHungAppWindow, IsIconic, IsWindow, IsWindowVisible, IsZoomed, SetWindowLongPtrW,
-        SetWindowPos, ShowWindowAsync, GWL_STYLE, GW_OWNER, HWND_TOP, SWP_ASYNCWINDOWPOS,
-        SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW,
-        SW_HIDE, SW_RESTORE, SW_SHOWNA, WS_CAPTION, WS_THICKFRAME,
+        EnumWindows, GetClassNameW, GetWindow, GetWindowLongPtrW, GetWindowRect,
+        GetWindowThreadProcessId, IsHungAppWindow, IsIconic, IsWindow, IsWindowVisible, IsZoomed,
+        SetWindowLongPtrW, SetWindowPos, ShowWindowAsync, GWL_STYLE, GW_OWNER, HWND_TOP,
+        SWP_ASYNCWINDOWPOS, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+        SWP_SHOWWINDOW, SW_HIDE, SW_RESTORE, SW_SHOWNA, WS_CAPTION, WS_THICKFRAME,
     };
 
     #[derive(Default)]
@@ -66,6 +91,8 @@ mod imp {
         /// When we started waiting; after a few seconds an older window is accepted
         /// (single-window tools just bring their existing window forward).
         pub started: Option<std::time::Instant>,
+        /// Times its window vanished soon after docking and we looked again.
+        pub retries: u8,
     }
 
     /// How long to hold out for a brand-new window before taking an existing one.
@@ -83,6 +110,13 @@ mod imp {
 
     fn h(v: isize) -> HWND {
         HWND(v as *mut _)
+    }
+
+    /// A window's class name, for the docking log ("MozillaWindowClass").
+    pub fn class_of(hwnd: isize) -> String {
+        let mut buf = [0u16; 128];
+        let n = unsafe { GetClassNameW(h(hwnd), &mut buf) };
+        String::from_utf16_lossy(&buf[..n.max(0) as usize])
     }
 
     fn exe_of_window(hwnd: HWND) -> Option<String> {
@@ -201,6 +235,15 @@ mod imp {
     const FRAME: isize = (WS_CAPTION.0 | WS_THICKFRAME.0) as isize;
 
     pub fn attach(d: &mut Dock, hwnd: isize) {
+        let mut pid = 0u32;
+        unsafe { GetWindowThreadProcessId(h(hwnd), Some(&mut pid)) };
+        log(format!(
+            "docking {} window {hwnd:#x} (class {}, process {pid}, started process {}, {} windows were open before)",
+            d.exe_name,
+            class_of(hwnd),
+            d.pid,
+            d.before.len()
+        ));
         d.hwnd = hwnd;
         d.waiting = false;
         if !hung(hwnd) {
@@ -243,6 +286,22 @@ mod imp {
         unsafe {
             match d.rect {
                 Some((x, y, w, hh)) => {
+                    // Programs like Firefox restore their saved size (often maximized) a
+                    // moment after their window appears, and a maximized window ignores
+                    // moves; some also put their frame back. Undo both each time.
+                    if !hung(d.hwnd) {
+                        if IsZoomed(h(d.hwnd)).as_bool() || IsIconic(h(d.hwnd)).as_bool() {
+                            log(format!(
+                                "{} maximized/minimized itself; restoring it",
+                                d.exe_name
+                            ));
+                            let _ = ShowWindowAsync(h(d.hwnd), SW_RESTORE);
+                        }
+                        let now = GetWindowLongPtrW(h(d.hwnd), GWL_STYLE);
+                        if now & FRAME != 0 {
+                            SetWindowLongPtrW(h(d.hwnd), GWL_STYLE, now & !FRAME);
+                        }
+                    }
                     let _ = SetWindowPos(
                         h(d.hwnd),
                         None,
@@ -336,6 +395,10 @@ pub fn begin(slot: &str, tool_id: &str, exe_path: &str, pid: u32, before: Vec<is
             release(&old);
         }
     }
+    log(format!(
+        "start {exe} in slot {slot}: process {pid}, {} of its windows already open",
+        before.len()
+    ));
     let mut d = Dock {
         tool_id: Some(tool_id.to_string()),
         exe_name: exe,
@@ -362,6 +425,7 @@ pub fn poll(slot: &str) -> DockState {
     if g.get(slot).is_some_and(|d| hung(d.hwnd)) {
         // Frozen: hand it back as its own window so it can't get stuck over the hub.
         if let Some(d) = g.remove(slot) {
+            log(format!("{} stopped responding; undocked", d.exe_name));
             release(&d);
         }
         return DockState {
@@ -371,12 +435,25 @@ pub fn poll(slot: &str) -> DockState {
     }
     if let Some(d) = g.get_mut(slot) {
         if !alive(d.hwnd) {
+            // A window that vanishes right after docking was a stand-in (a splash or a
+            // browser's early start-up window): look for the real one again.
+            let early = d.started.is_some_and(|s| s.elapsed().as_secs() < 30);
+            if !d.waiting && early && d.retries < 3 {
+                log(format!(
+                    "{} window closed right after docking; looking again",
+                    d.exe_name
+                ));
+                d.retries += 1;
+                d.waiting = true;
+                d.before.push(d.hwnd);
+            }
             d.hwnd = 0;
             if d.waiting {
                 if let Some(w) = d.find() {
                     attach(d, w);
                 }
             } else {
+                log(format!("{} window closed; dock ended", d.exe_name));
                 g.remove(slot); // it was closed
             }
         }
@@ -414,6 +491,22 @@ pub fn undock(slot: Option<&str>) -> DockState {
             .collect();
         for k in keys {
             if let Some(d) = g.remove(&k) {
+                log(format!("undock {} from slot {k}", d.exe_name));
+                if d.waiting {
+                    // Never found its window: list what that program had open, to see why.
+                    let seen: Vec<String> = windows_of(&d.exe_name)
+                        .into_iter()
+                        .map(|w| {
+                            let new = if d.before.contains(&w) { "old" } else { "new" };
+                            format!("{w:#x} {} ({new})", class_of(w))
+                        })
+                        .collect();
+                    log(format!(
+                        "  no window docked; {} windows open now: {}",
+                        d.exe_name,
+                        seen.join(", ")
+                    ));
+                }
                 release(&d);
             }
         }

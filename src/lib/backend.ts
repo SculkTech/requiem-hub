@@ -10,10 +10,29 @@ export const DEFAULT_CONFIG: AppConfig = {
   browser: { mode: "builtin", firefox_path: "", custom_path: "", profile_dir: "", apply_user_chrome: true, close_with_hub: false },
   market: { enabled: true, source: "itad", region: "US", allow_direct_endpoints: false, default_subview: "unified" },
   discord: { drawer: true, rich_presence: true, show_game_name: true },
-  ui: { theme: "requiem", reduce_motion: false, animated_background: true, nav_default: "library", discord_width: 420, sidebar_collapsed: false, nav_order: ["library", "market", "mods", "tools", "music", "browser", "community", "settings", "discord", "pop", "full"], nav_hidden: [] },
-  privacy: { telemetry: false },
-  library: { steam: { enabled: true, root_override: "", userdata_id: "" }, gog: { enabled: true }, curseforge: { enabled: true, instances_dir: "" }, r2modman: { enabled: true, data_dir: "" }, itch: { enabled: true }, folders: [], favorites: [], custom: [] },
+  ui: {
+    theme: "requiem",
+    reduce_motion: false,
+    animated_background: true,
+    nav_default: "library",
+    discord_width: 420,
+    sidebar_collapsed: false,
+    nav_order: ["library", "market", "mods", "tools", "music", "stats", "browser", "community", "settings", "discord", "pop", "full", "couch"],
+    nav_hidden: [],
+  },
+  library: {
+    steam: { enabled: true, root_override: "", userdata_id: "" },
+    gog: { enabled: true },
+    curseforge: { enabled: true, instances_dir: "" },
+    r2modman: { enabled: true, data_dir: "" },
+    itch: { enabled: true },
+    folders: [],
+    favorites: [],
+    custom: [],
+    hidden: [],
+  },
   tools: {},
+  backups: { target: "", folders: [], keep: 5, last_run: 0 },
 };
 
 export const inTauri = () => {
@@ -96,7 +115,15 @@ export async function browserOpen(url?: string): Promise<void> {
 
 export async function wizardDetectAll(): Promise<Detection> {
   if (!inTauri()) {
-    return { steamFound: true, steamRoot: "~/.local/share/Steam", steamGames: MOCK_GAMES.length, firefox: { found: true, flavor: "native", path: "/usr/bin/firefox" }, tools: MOCK_TOOLS, sessionType: "wayland", regionGuess: "US" };
+    return {
+      steamFound: true,
+      steamRoot: "~/.local/share/Steam",
+      steamGames: MOCK_GAMES.length,
+      firefox: { found: true, flavor: "native", path: "/usr/bin/firefox" },
+      tools: MOCK_TOOLS,
+      sessionType: "wayland",
+      regionGuess: "US",
+    };
   }
   return invoke<Detection>("wizard_detect_all");
 }
@@ -178,7 +205,11 @@ export async function windowFullscreen(on?: boolean): Promise<boolean> {
 
 /** Mods inside a Minecraft modpack (CurseForge, Prism or Modrinth). */
 export async function modsList(gameId: string): Promise<ModInfo[]> {
-  if (!inTauri()) return [{ file: "jei.jar", name: "Just Enough Items", enabled: true, sizeBytes: 1_200_000 }, { file: "sodium.jar", name: "Sodium", enabled: false, sizeBytes: 900_000 }];
+  if (!inTauri())
+    return [
+      { file: "jei.jar", name: "Just Enough Items", enabled: true, sizeBytes: 1_200_000 },
+      { file: "sodium.jar", name: "Sodium", enabled: false, sizeBytes: 900_000 },
+    ];
   return invoke<ModInfo[]>("mods_list", { gameId });
 }
 export async function modSet(gameId: string, file: string, enabled: boolean): Promise<ModInfo[]> {
@@ -230,6 +261,11 @@ export async function dockPlace(slot: DockSlot, r: { x: number; y: number; w: nu
   if (!inTauri()) return;
   return invoke("dock_place", { slot, x: r?.x ?? 0, y: r?.y ?? 0, w: r?.w ?? 0, h: r?.h ?? 0, visible: r !== null });
 }
+/** Recent docking events (program, process, window class), to explain a failed dock. */
+export async function dockLog(): Promise<string[]> {
+  if (!inTauri()) return ["[    0.0s] (docking log is only kept in the desktop app)"];
+  return invoke<string[]>("dock_log");
+}
 export async function dockUndock(slot: DockSlot): Promise<DockState> {
   if (!inTauri()) return NO_DOCK;
   return invoke<DockState>("dock_undock", { slot });
@@ -265,11 +301,7 @@ export async function loadSteamFont(): Promise<boolean> {
   if (!inTauri()) return false;
   const files = await invoke<[number, string][]>("steam_fonts");
   const faces = await Promise.all(
-    files.map(([weight, path]) =>
-      new FontFace("Motiva Sans", `url("${convertFileSrc(path)}")`, { weight: String(weight) })
-        .load()
-        .catch(() => null),
-    ),
+    files.map(([weight, path]) => new FontFace("Motiva Sans", `url("${convertFileSrc(path)}")`, { weight: String(weight) }).load().catch(() => null)),
   );
   faces.forEach((f) => f && document.fonts.add(f));
   return faces.some(Boolean);
@@ -307,4 +339,47 @@ export async function customGameRemove(id: string): Promise<void> {
 export async function spotifyDock(): Promise<DockState> {
   if (!inTauri()) return NO_DOCK;
   return invoke<DockState>("spotify_dock");
+}
+
+export interface BackupReport {
+  games?: number | null;
+  gameBytes: number;
+  folders: number;
+  folderBytes: number;
+  warnings: string[];
+}
+/** Settings → Backups. Each returns the updated settings. */
+export async function backupTargetPick(): Promise<AppConfig | null> {
+  if (!inTauri()) return null;
+  return invoke<AppConfig>("backup_target_pick");
+}
+export async function backupFolderAdd(): Promise<AppConfig | null> {
+  if (!inTauri()) return null;
+  return invoke<AppConfig>("backup_folder_add");
+}
+export async function backupFolderRemove(name: string): Promise<AppConfig | null> {
+  if (!inTauri()) return null;
+  return invoke<AppConfig>("backup_folder_remove", { name });
+}
+/** Back up now (can take a few minutes with many games). */
+export async function backupRun(): Promise<BackupReport> {
+  if (!inTauri()) return { games: null, gameBytes: 0, folders: 0, folderBytes: 0, warnings: ["Backups run in the desktop app."] };
+  return invoke<BackupReport>("backup_run");
+}
+
+export interface ModUpdate {
+  file: string;
+  name: string;
+  installed: string;
+  latest: string;
+}
+/** Mods in an r2modman profile that have a newer version on Thunderstore. */
+export async function r2modmanUpdates(gameId: string): Promise<ModUpdate[]> {
+  if (!inTauri()) return [];
+  return invoke<ModUpdate[]>("r2modman_updates", { gameId });
+}
+/** A Modrinth App pack's update as [installed, newest], or null when it's up to date. */
+export async function packUpdate(gameId: string): Promise<[string, string] | null> {
+  if (!inTauri()) return null;
+  return invoke<[string, string] | null>("pack_update", { gameId }).catch(() => null);
 }

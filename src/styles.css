@@ -877,3 +877,38 @@ img.fade-img.loaded {
   backdrop-filter: blur(16px) saturate(1.2);
   background: color-mix(in srgb, var(--ae-shadow) 80%, transparent);
 }
+
+/* ---------- couch mode ---------- */
+.couch-hero {
+  filter: blur(2px) brightness(0.55);
+  transform: scale(1.04);
+  animation: couch-hero 700ms var(--ease);
+}
+@keyframes couch-hero {
+  from {
+    opacity: 0;
+    transform: scale(1.1);
+  }
+}
+.couch-row {
+  scrollbar-width: none;
+}
+.couch-row::-webkit-scrollbar {
+  display: none;
+}
+.couch-tile {
+  transition:
+    transform 260ms var(--ease),
+    box-shadow 260ms var(--ease),
+    opacity 260ms var(--ease);
+  opacity: 0.75;
+}
+.couch-tile.on {
+  opacity: 1;
+  transform: scale(1.12);
+  border-color: var(--color-brass-3);
+  box-shadow:
+    0 0 0 3px var(--color-brass-3),
+    0 18px 40px -10px rgba(0, 0, 0, 0.9);
+  z-index: 1;
+}

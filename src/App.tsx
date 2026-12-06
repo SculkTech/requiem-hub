@@ -1,6 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
 import type { AppConfig, LibraryResult, SystemInfo, TabId, ToolInfo } from "./lib/types";
-import { DEFAULT_CONFIG, configGet, configSet, errorText, libraryScan, systemInfo, toolsList, windowFullscreen, windowSplit, onHubOpen, openUrl, loadSteamFont } from "./lib/backend";
+import {
+  DEFAULT_CONFIG,
+  configGet,
+  configSet,
+  errorText,
+  libraryScan,
+  systemInfo,
+  toolsList,
+  windowFullscreen,
+  windowSplit,
+  onHubOpen,
+  openUrl,
+  loadSteamFont,
+} from "./lib/backend";
 import { PanelHost } from "./components/PanelHost";
 import { SmallButton } from "./components/Slab";
 import { EyeBackground } from "./components/EyeBackground";
@@ -14,13 +27,28 @@ import { Market } from "./tabs/Market";
 import { ModsTools } from "./tabs/ModsTools";
 import { Mods } from "./tabs/Mods";
 import { Music } from "./tabs/Music";
+import { Stats } from "./tabs/Stats";
+import { CouchMode } from "./components/CouchMode";
 import { Browser } from "./tabs/Browser";
 import { Community } from "./tabs/Community";
 import { Settings } from "./tabs/Settings";
 
 /** `?solo=market` etc.: this window was popped out and shows only that screen. */
 const SOLO = new URLSearchParams(location.search).get("solo") as TabId | "discord" | null;
-const TITLES: Record<string, string> = { library: "Library", market: "Market", mods: "Mods", tools: "Tools", music: "Music", browser: "Browser", community: "Community", settings: "Settings", discord: "Discord" };
+const TITLES: Record<string, string> = {
+  library: "Library",
+  market: "Market",
+  mods: "Mods",
+  tools: "Tools",
+  music: "Music",
+  stats: "Stats",
+  browser: "Browser",
+  community: "Community",
+  settings: "Settings",
+  discord: "Discord",
+};
+/** Every screen a shortcut can open (side panel actions like Pop out aren't screens). */
+const SCREENS: TabId[] = ["stats", "library", "market", "mods", "tools", "music", "browser", "community", "settings"];
 /** Screens that are full-bleed web pages (no padding around them). */
 const FULL_BLEED = new Set(["market", "browser", "community", "music"]);
 
@@ -37,6 +65,8 @@ export default function App() {
   const [tools, setTools] = useState<ToolInfo[]>([]);
   const [toolsLoading, setToolsLoading] = useState(false);
   const [wizard, setWizard] = useState(false);
+  // Couch mode: big-screen, controller-driven layout over everything.
+  const [couch, setCouch] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [browserUrl, setBrowserUrl] = useState<string | null>(null);
 
@@ -95,15 +125,60 @@ export default function App() {
   }, [showError]);
 
   useEffect(() => {
+    // Keyboard shortcuts (listed in Settings): F11 fullscreen, Ctrl+1-9 screens,
+    // Ctrl+F or / to search, Esc to leave a text box.
     const key = (e: KeyboardEvent) => {
-      if (e.key === "F11") {
+      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement;
+      if (e.ctrlKey && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        setCouch((c) => !c);
+      } else if (e.key === "F11") {
         e.preventDefault();
         toggleFullscreen();
+      } else if (e.ctrlKey && /^[1-9]$/.test(e.key)) {
+        const order = (config.ui.nav_order ?? []).filter((id) => !(config.ui.nav_hidden ?? []).includes(id) && SCREENS.includes(id as TabId));
+        const next = order[Number(e.key) - 1] as TabId | undefined;
+        if (next) {
+          e.preventDefault();
+          setTab(next);
+        }
+      } else if ((e.ctrlKey && e.key.toLowerCase() === "f") || (e.key === "/" && !typing)) {
+        const box = document.querySelector<HTMLInputElement>("input[data-search]");
+        if (box) {
+          e.preventDefault();
+          box.focus();
+          box.select();
+        }
+      } else if (e.key === "Escape" && typing) {
+        (e.target as HTMLElement).blur();
       }
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [toggleFullscreen]);
+  }, [toggleFullscreen, config.ui.nav_order, config.ui.nav_hidden]);
+
+  // A controller's Start button opens couch mode (only watched while a controller is plugged in).
+  useEffect(() => {
+    if (couch) return;
+    let raf = 0;
+    let down = true; // ignore a Start that's already held when this starts
+    const tick = () => {
+      const pad = [...(navigator.getGamepads?.() ?? [])].find((p) => p && p.connected);
+      const start = !!pad?.buttons[9]?.pressed;
+      if (start && !down) setCouch(true);
+      down = start;
+      raf = pad ? requestAnimationFrame(tick) : 0;
+    };
+    const begin = () => {
+      if (!raf) raf = requestAnimationFrame(tick);
+    };
+    window.addEventListener("gamepadconnected", begin);
+    if ([...(navigator.getGamepads?.() ?? [])].some((p) => p?.connected)) begin();
+    return () => {
+      window.removeEventListener("gamepadconnected", begin);
+      cancelAnimationFrame(raf);
+    };
+  }, [couch]);
 
   // Links clicked in Discord (or elsewhere) open in the Browser tab, inside the hub.
   const openInHub = useCallback(
@@ -139,7 +214,8 @@ export default function App() {
 
   const screen = (
     <div key={tab} className={`screen-in h-full ${FULL_BLEED.has(tab) ? "" : "p-5"}`}>
-      {tab === "library" && <Library
+      {tab === "library" && (
+        <Library
           result={library}
           loading={scanning}
           tools={tools}
@@ -149,11 +225,25 @@ export default function App() {
           onFolders={(folders) => patch({ ...config, library: { ...config.library, folders } })}
           favorites={config.library.favorites ?? []}
           onFavorites={(favorites) => patch({ ...config, library: { ...config.library, favorites } })}
-        />}
-      {tab === "market" && <Market suspended={wizard} onError={showError} />}
-      {tab === "mods" && <Mods games={library?.games ?? []} tools={tools} canDock={sys.os === "windows"} suspended={wizard} onError={showError} />}
-      {tab === "music" && <Music soundtracks={library?.soundtracks ?? []} tools={tools} canDock={sys.os === "windows"} suspended={wizard} onError={showError} />}
-      {tab === "tools" && <ModsTools tools={tools} loading={toolsLoading} canDock={sys.os === "windows"} suspended={wizard} onTools={setTools} onRefresh={refreshTools} onError={showError} />}
+          hidden={config.library.hidden ?? []}
+          onHidden={(hidden) => patch({ ...config, library: { ...config.library, hidden } })}
+        />
+      )}
+      {tab === "market" && <Market suspended={wizard || couch} onError={showError} />}
+      {tab === "mods" && <Mods games={library?.games ?? []} tools={tools} canDock={sys.os === "windows"} suspended={wizard || couch} onError={showError} />}
+      {tab === "stats" && <Stats games={(library?.games ?? []).filter((g) => g.source !== "r2modman")} />}
+      {tab === "music" && <Music soundtracks={library?.soundtracks ?? []} tools={tools} canDock={sys.os === "windows"} suspended={wizard || couch} onError={showError} />}
+      {tab === "tools" && (
+        <ModsTools
+          tools={tools}
+          loading={toolsLoading}
+          canDock={sys.os === "windows"}
+          suspended={wizard || couch}
+          onTools={setTools}
+          onRefresh={refreshTools}
+          onError={showError}
+        />
+      )}
       {tab === "browser" && (
         <Browser
           mode={config.browser.mode}
@@ -161,13 +251,13 @@ export default function App() {
           canDock={sys.os === "windows"}
           pendingUrl={browserUrl}
           onPendingDone={clearBrowserUrl}
-          suspended={wizard}
+          suspended={wizard || couch}
           onMode={(mode) => patch({ ...config, browser: { ...config.browser, mode } })}
           onConfig={setConfig}
           onError={showError}
         />
       )}
-      {tab === "community" && <Community suspended={wizard} onError={showError} onDiscord={() => patch({ ...config, discord: { ...config.discord, drawer: true } })} />}
+      {tab === "community" && <Community suspended={wizard || couch} onError={showError} onDiscord={() => patch({ ...config, discord: { ...config.discord, drawer: true } })} />}
       {tab === "settings" && (
         <Settings
           key={JSON.stringify(config)}
@@ -179,6 +269,7 @@ export default function App() {
             refreshTools();
           }}
           onRunWizard={() => setWizard(true)}
+          onConfig={setConfig}
         />
       )}
     </div>
@@ -187,8 +278,8 @@ export default function App() {
     <>
       <MusicBar />
       <StatusBar
-      items={[message ? message : scanning ? "Scanning library…" : `${gameCount} games`, `Browser: ${config.browser.mode}`, `Region: ${config.market.region}`]}
-      alert={!!message}
+        items={[message ? message : scanning ? "Scanning library…" : `${gameCount} games`, `Browser: ${config.browser.mode}`, `Region: ${config.market.region}`]}
+        alert={!!message}
       />
     </>
   );
@@ -198,7 +289,10 @@ export default function App() {
     return (
       <div className={`relative flex h-full flex-col ${motion ? "" : "reduce-motion"}`}>
         <EyeBackground animated={motion && config.ui.animated_background} shiftX={0} />
-        <header className="relative z-10 flex h-11 shrink-0 items-center gap-3 border-b-2 border-ink px-4" style={{ background: "color-mix(in srgb, var(--color-panel) 96%, transparent)" }}>
+        <header
+          className="relative z-10 flex h-11 shrink-0 items-center gap-3 border-b-2 border-ink px-4"
+          style={{ background: "color-mix(in srgb, var(--color-panel) 96%, transparent)" }}
+        >
           <span className="pixel text-[12px] text-brass-4">Requiem Hub</span>
           <span className="pixel text-[11px] text-bone">{TITLES[SOLO] ?? SOLO}</span>
           <SmallButton className="ml-auto w-28" selected={fullscreen} onClick={toggleFullscreen} title="Fullscreen (F11)">
@@ -227,6 +321,7 @@ export default function App() {
           onCollapse={() => patch({ ...config, ui: { ...config.ui, sidebar_collapsed: !config.ui.sidebar_collapsed } })}
           fullscreen={fullscreen}
           onFullscreen={toggleFullscreen}
+          onCouch={() => setCouch(true)}
           order={config.ui.nav_order ?? []}
           hidden={config.ui.nav_hidden ?? []}
           onLayout={(nav_order, nav_hidden) => patch({ ...config, ui: { ...config.ui, nav_order, nav_hidden } })}
@@ -246,12 +341,24 @@ export default function App() {
                 patch({ ...config, discord: { ...config.discord, drawer: false } });
                 popOut("discord");
               }}
-              suspended={wizard}
+              suspended={wizard || couch}
             />
           </div>
         )}
       </div>
       {status}
+      {couch && (
+        <CouchMode
+          games={(library?.games ?? []).filter((g) => g.source !== "r2modman" && !(config.library.hidden ?? []).includes(g.id))}
+          favorites={config.library.favorites ?? []}
+          onFavorite={(id) => {
+            const f = config.library.favorites ?? [];
+            patch({ ...config, library: { ...config.library, favorites: f.includes(id) ? f.filter((x) => x !== id) : [...f, id] } });
+          }}
+          onClose={() => setCouch(false)}
+          onError={showError}
+        />
+      )}
       {wizard && loaded && (
         <Wizard
           config={config}

@@ -127,7 +127,6 @@ export interface AppConfig {
   market: { enabled: boolean; source: "itad" | "direct"; region: string; allow_direct_endpoints: boolean; default_subview: "unified" | "steam" | "gog" };
   discord: { drawer: boolean; rich_presence: boolean; show_game_name: boolean };
   ui: { theme: string; reduce_motion: boolean; animated_background: boolean; nav_default: TabId; discord_width: number; sidebar_collapsed: boolean; nav_order: string[]; nav_hidden: string[] };
-  privacy: { telemetry: boolean };
   library: {
     steam: { enabled: boolean; root_override: string; userdata_id: string };
     gog: { enabled: boolean };
@@ -136,9 +135,11 @@ export interface AppConfig {
     itch: { enabled: boolean };
     folders: Folder[];
     favorites: string[];
+    hidden: string[];
     custom: { id: string; title: string; exe: string }[];
   };
   tools: Record<string, ToolCfg>;
+  backups: { target: string; folders: { name: string; path: string }[]; keep: number; last_run: number };
 }
 
 export interface SystemInfo {
@@ -149,7 +150,7 @@ export interface SystemInfo {
   regionGuess: string;
 }
 
-export type TabId = "library" | "market" | "mods" | "tools" | "music" | "browser" | "community" | "settings";
+export type TabId = "stats" | "library" | "market" | "mods" | "tools" | "music" | "browser" | "community" | "settings";
 
 export interface Folder {
   name: string;
@@ -161,6 +162,7 @@ export interface ModInfo {
   name: string;
   enabled: boolean;
   sizeBytes: number;
+  version?: string | null;
 }
 
 export interface WishDeal {

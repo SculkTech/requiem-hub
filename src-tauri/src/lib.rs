@@ -1,3 +1,4 @@
+mod backups;
 mod cmd;
 mod config;
 mod curseforge;
@@ -9,8 +10,10 @@ mod itch;
 mod market;
 mod minecraft;
 mod models;
+mod modupdates;
 mod panels;
 mod r2modman;
+mod rimworld;
 mod soundtracks;
 mod steam;
 mod tools;
@@ -160,6 +163,12 @@ pub fn run() {
             steam_app_info,
             custom_game_add,
             spotify_dock,
+            backup_target_pick,
+            backup_folder_add,
+            backup_folder_remove,
+            backup_run,
+            r2modman_updates,
+            pack_update,
             custom_game_rename,
             custom_game_remove,
             dock_launch,
@@ -169,6 +178,7 @@ pub fn run() {
             steam_fonts,
             art_clear,
             dock_poll,
+            dock_log,
             dock_place,
             dock_undock
         ])

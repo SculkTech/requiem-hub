@@ -44,6 +44,9 @@ pub(crate) fn launch_tool(hub: &Hub, tool_id: &str, extra: &[String]) -> CmdResu
 // ---------- snap-dock ----------
 // Slots: "tools" (Mods & Tools) and "browser" (your own browser in the Browser tab).
 
+/// Every dock slot (one per screen that can hold a docked window).
+pub(crate) const DOCK_SLOTS: [&str; 4] = ["tools", "browser", "mods", "music"];
+
 pub(crate) fn dock_slot(slot: &str) -> CmdResult<&'static str> {
     match slot {
         "tools" => Ok("tools"),
@@ -116,6 +119,12 @@ pub(crate) fn start_dock(
     Ok(dock::DockState::default())
 }
 
+/// Recent docking events, for "Copy docking log" in Settings.
+#[tauri::command]
+pub(crate) fn dock_log() -> Vec<String> {
+    dock::log_lines()
+}
+
 #[tauri::command]
 pub(crate) fn dock_poll(
     window: tauri::Window,
@@ -172,7 +181,7 @@ pub(crate) fn place_dock(window: &tauri::Window, hub: &Hub) {
         }
         Some((window.inner_position().ok()?, window.scale_factor().ok()?))
     })();
-    for slot in ["tools", "browser"] {
+    for slot in DOCK_SLOTS {
         let rect = origin.as_ref().and_then(|(pos, k)| {
             let (x, y, w, h) = *boxes.get(slot)?;
             Some((

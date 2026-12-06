@@ -120,3 +120,11 @@ kind = "utility"
 os = { windows = true, linux = true }
 windows = { registry_display_names = ["Spotify"], paths = ['%APPDATA%\Spotify\Spotify.exe'] }
 linux = { flatpak_ids = ["com.spotify.Client"], desktop_ids = ["spotify.desktop", "com.spotify.Client.desktop", "spotify-client.desktop"], exec = ["spotify"] }
+
+[[tool]]
+id = "ludusavi"
+name = "Ludusavi (save backups)"
+kind = "utility"
+os = { windows = true, linux = true }
+windows = { registry_display_names = ["Ludusavi"], paths = ['%LOCALAPPDATA%\Programs\ludusavi\ludusavi.exe', '%PROGRAMFILES%\Ludusavi\ludusavi.exe', '%USERPROFILE%\scoop\apps\ludusavi\current\ludusavi.exe'] }
+linux = { flatpak_ids = ["com.github.mtkennerly.ludusavi"], desktop_ids = ["com.github.mtkennerly.ludusavi.desktop", "ludusavi.desktop"], exec = ["ludusavi"] }

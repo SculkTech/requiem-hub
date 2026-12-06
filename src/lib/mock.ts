@@ -87,5 +87,4 @@ export const SPLASHES = [
   "Penguin approved.",
   "1000 hours of RimWorld and counting.",
   "Gears turn, mods load.",
-  "No telemetry. Just vibes.",
 ];

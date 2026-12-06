@@ -156,7 +156,7 @@ pub fn modrinth_dir() -> Option<PathBuf> {
 
 /// Profile details from the Modrinth App's database, keyed by profile folder.
 /// Columns are read by name so small schema changes don't break us.
-fn modrinth_db(root: &Path) -> HashMap<String, HashMap<String, String>> {
+pub fn modrinth_db(root: &Path) -> HashMap<String, HashMap<String, String>> {
     let mut out = HashMap::new();
     let db = root.join("app.db");
     if !db.is_file() {
@@ -270,6 +270,8 @@ pub struct ModInfo {
     pub name: String,
     pub enabled: bool,
     pub size_bytes: u64,
+    /// Installed version, when the mod manager records one (r2modman).
+    pub version: Option<String>,
 }
 
 pub fn is_minecraft(g: &Game) -> bool {
@@ -354,6 +356,7 @@ pub fn list_mods(g: &Game) -> Vec<ModInfo> {
                     file.ends_with(".jar").then(|| ModInfo {
                         name: names.get(&file).cloned().unwrap_or_else(|| tidy(&file)),
                         size_bytes: e.metadata().map(|m| m.len()).unwrap_or(0),
+                        version: None,
                         file,
                         enabled,
                     })

@@ -62,6 +62,8 @@ fn unquote(v: &str) -> String {
 pub fn parse_mods_yml(text: &str) -> Vec<ModInfo> {
     let mut out: Vec<ModInfo> = Vec::new();
     let mut cur: Option<HashMap<String, String>> = None;
+    // The 2-space key whose nested lines we're reading (versionNumber's major/minor/patch).
+    let mut parent = String::new();
     let finish = |m: Option<HashMap<String, String>>, out: &mut Vec<ModInfo>| {
         let Some(m) = m else { return };
         let Some(id) = m.get("name").filter(|n| !n.is_empty()) else {
@@ -74,6 +76,10 @@ pub fn parse_mods_yml(text: &str) -> Vec<ModInfo> {
             name: name.clone(),
             enabled: m.get("enabled").is_none_or(|e| e != "false"),
             size_bytes: 0,
+            version: match (m.get("v.major"), m.get("v.minor"), m.get("v.patch")) {
+                (Some(a), Some(b), Some(c)) => Some(format!("{a}.{b}.{c}")),
+                _ => None,
+            },
         });
     };
     for line in text.lines() {
@@ -81,16 +87,22 @@ pub fn parse_mods_yml(text: &str) -> Vec<ModInfo> {
             finish(cur.take(), &mut out);
             cur = Some(HashMap::new());
             rest
-        } else if let Some(rest) = line.strip_prefix("  ") {
-            if rest.starts_with(' ') {
-                continue; // nested value (versionNumber, dependencies…)
+        } else if let Some(rest) = line.strip_prefix("    ") {
+            // Nested value: keep versionNumber's parts, skip the rest (dependencies…).
+            if parent == "versionNumber" {
+                if let (Some(m), Some((k, v))) = (cur.as_mut(), rest.trim().split_once(':')) {
+                    m.insert(format!("v.{}", k.trim()), unquote(v));
+                }
             }
+            continue;
+        } else if let Some(rest) = line.strip_prefix("  ") {
             rest
         } else {
             continue;
         };
         if let (Some(m), Some((k, v))) = (cur.as_mut(), entry.split_once(':')) {
-            m.insert(k.trim().to_string(), unquote(v));
+            parent = k.trim().to_string();
+            m.insert(parent.clone(), unquote(v));
         }
     }
     finish(cur.take(), &mut out);
@@ -275,6 +287,8 @@ mod tests {
         let m = parse_mods_yml(YML);
         assert_eq!(m.len(), 2);
         assert_eq!(m[0].name, "BepInExPack");
+        assert_eq!(m[0].version.as_deref(), Some("5.4.2100"));
+        assert_eq!(m[1].version, None);
         assert!(m[0].enabled);
         assert_eq!(m[1].file, "notnotnotswipez-MoreCompany");
         assert_eq!(m[1].name, "More Company: 'Plus'");

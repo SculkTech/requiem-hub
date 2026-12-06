@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { useDock } from "../hooks/useDock";
 import type { Game, ModInfo, ToolInfo } from "../lib/types";
-import { dockLaunch, errorText, gameLaunch, modsList, toolLaunch } from "../lib/backend";
+import { dockLaunch, errorText, gameLaunch, modsList, r2modmanUpdates, toolLaunch, type ModUpdate } from "../lib/backend";
 import { PageHeader, PlayButton, SmallButton } from "../components/Slab";
 import { DockHost } from "../components/PanelHost";
 
-type Manager = "r2modman" | "vortex";
-const NAME: Record<Manager, string> = { r2modman: "r2modman", vortex: "Vortex" };
+type Manager = "r2modman" | "vortex" | "rimsort";
+const MANAGERS: Manager[] = ["r2modman", "vortex", "rimsort"];
+const NAME: Record<Manager, string> = { r2modman: "r2modman", vortex: "Vortex", rimsort: "RimSort" };
+const RIMWORLD = "steam:294100";
 
 /**
  * MODS: games modded with a mod manager (r2modman profiles, Vortex games), kept out of
@@ -25,6 +27,7 @@ export function Mods(props: { games: Game[]; tools: ToolInfo[]; canDock: boolean
     () => ({
       r2modman: props.games.filter((g) => g.source === "r2modman"),
       vortex: props.games.filter((g) => g.boundToolIds.includes("vortex")),
+      rimsort: props.games.filter((g) => g.id === RIMWORLD),
     }),
     [props.games],
   );
@@ -76,7 +79,7 @@ export function Mods(props: { games: Game[]; tools: ToolInfo[]; canDock: boolean
                 Back to {dockedManager ? NAME[dockedManager] : "manager"}
               </SmallButton>
             )}
-            {(["r2modman", "vortex"] as const).map((m) => (
+            {MANAGERS.map((m) => (
               <SmallButton key={m} className="w-28" selected={manager === m} onClick={() => setManager(m)}>
                 {NAME[m]}
               </SmallButton>
@@ -93,7 +96,7 @@ export function Mods(props: { games: Game[]; tools: ToolInfo[]; canDock: boolean
             <span className="pixel text-[12px]">
               {manager === "r2modman" ? "Profiles" : "Games"} · {lists[manager].length}
             </span>
-            <input className="field ml-auto w-36" placeholder="Search…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search mods list" />
+            <input data-search className="field ml-auto w-36" placeholder="Search…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search mods list" />
           </div>
           <ul className="stagger min-h-0 flex-1 overflow-y-auto p-1">
             {list.map((g) => (
@@ -108,9 +111,13 @@ export function Mods(props: { games: Game[]; tools: ToolInfo[]; canDock: boolean
             ))}
             {list.length === 0 && (
               <li className="p-3 text-[12px] text-steel-3">
-                {manager === "r2modman"
-                  ? "No r2modman profiles found. Make one in r2modman, then press Rescan in the Library."
-                  : "None of your Steam games are ones Vortex supports, or Steam wasn't found."}
+                {
+                  {
+                    r2modman: "No r2modman profiles found. Make one in r2modman, then press Rescan in the Library.",
+                    vortex: "None of your Steam games are ones Vortex supports, or Steam wasn't found.",
+                    rimsort: "RimWorld wasn't found in your Steam library.",
+                  }[manager]
+                }
               </li>
             )}
           </ul>
@@ -123,7 +130,13 @@ export function Mods(props: { games: Game[]; tools: ToolInfo[]; canDock: boolean
               {canDock ? `Open ${NAME[manager]} here` : `Open ${NAME[manager]}`}
             </SmallButton>
             <span className="text-[11px] text-steel-3">
-              {manager === "vortex" ? "Vortex opens straight on the game you picked." : "Add, update or switch mods off in r2modman."}
+              {
+                {
+                  vortex: "Vortex opens straight on the game you picked.",
+                  r2modman: "Add, update or switch mods off in r2modman.",
+                  rimsort: "Sort, add or switch RimWorld mods in RimSort; the list below updates when you come back.",
+                }[manager]
+              }
             </span>
           </div>
           {selected && (
@@ -136,11 +149,15 @@ export function Mods(props: { games: Game[]; tools: ToolInfo[]; canDock: boolean
                 {manager === "r2modman" ? "Start modded" : "Play"}
               </PlayButton>
               <p className="text-[11px] text-steel-3">
-                {manager === "r2modman"
-                  ? "Starts the game through Steam with this profile's mods, like r2modman's Start modded."
-                  : "Starts the game with whatever Vortex last deployed."}
+                {
+                  {
+                    r2modman: "Starts the game through Steam with this profile's mods, like r2modman's Start modded.",
+                    vortex: "Starts the game with whatever Vortex last deployed.",
+                    rimsort: "Starts RimWorld with the mods RimSort last saved.",
+                  }[manager]
+                }
               </p>
-              {manager === "r2modman" && <ProfileMods game={selected} onError={onError} />}
+              {manager !== "vortex" && <ProfileMods game={selected} onError={onError} />}
             </>
           )}
         </section>
@@ -152,22 +169,49 @@ export function Mods(props: { games: Game[]; tools: ToolInfo[]; canDock: boolean
 /** An r2modman profile's mods (read-only: r2modman keeps track of its own switches). */
 function ProfileMods({ game, onError }: { game: Game; onError: (m: string) => void }) {
   const [mods, setMods] = useState<ModInfo[] | null>(null);
+  const [updates, setUpdates] = useState<ModUpdate[] | null>(null);
   useEffect(() => {
+    let live = true;
     setMods(null);
+    setUpdates(null);
     modsList(game.id)
-      .then(setMods)
+      .then((m) => live && setMods(m))
       .catch((e) => onError(errorText(e)));
-  }, [game.id, onError]);
+    // Update alerts: ask Thunderstore for each mod's newest version (r2modman profiles).
+    if (game.source === "r2modman")
+      r2modmanUpdates(game.id)
+        .then((u) => live && setUpdates(u))
+        .catch(() => live && setUpdates([]));
+    return () => {
+      live = false;
+    };
+  }, [game.id, game.source, onError]);
+  const upd = new Map((updates ?? []).map((u) => [u.file, u]));
   if (!mods) return <div className="text-[12px] text-steel-3">Reading mods…</div>;
+  const rim = game.id === RIMWORLD;
   return (
     <div className="flex min-h-0 flex-col gap-1">
+      {game.source === "r2modman" && (
+        <div className={`text-[12px] ${updates?.length ? "text-brass-4" : "text-steel-3"}`}>
+          {updates === null
+            ? "Checking Thunderstore for mod updates…"
+            : updates.length
+              ? `${updates.length} mod update${updates.length === 1 ? "" : "s"} available. Update them in r2modman (Open r2modman here).`
+              : "All mods are up to date."}
+        </div>
+      )}
       <div className="text-[12px] text-steel-3">
-        {mods.filter((m) => m.enabled).length} of {mods.length} mods on
+        {mods.filter((m) => m.enabled).length} of {mods.length} mods on{rim ? " (active mods in load order first)" : ""}
       </div>
       <ul className="well divide-y divide-ink">
         {mods.map((m) => (
           <li key={m.file} className={`flex items-center gap-3 px-3 py-1.5 ${m.enabled ? "" : "opacity-55"}`}>
             <span className="min-w-0 flex-1 truncate text-[12px] text-bone">{m.name}</span>
+            {upd.get(m.file) && (
+              <span className="text-[11px] text-brass-4" title="Newer version on Thunderstore">
+                {upd.get(m.file)!.installed} → {upd.get(m.file)!.latest}
+              </span>
+            )}
             <span className={`pixel text-[10px] ${m.enabled ? "text-ok" : "text-steel-3"}`}>{m.enabled ? "On" : "Off"}</span>
           </li>
         ))}
