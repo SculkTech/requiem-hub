@@ -77,7 +77,19 @@ export function Gallery({ onError }: { onError: (m: string) => void }) {
           <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-[8px]">
             {shots.map((s, i) => (
               <button key={s.path} type="button" className="slot overflow-hidden text-left" onClick={() => setOpen(i)} title={`${name(s.group)} · ${when(s.taken)}`}>
-                <img src={coverSrc(s.thumb ?? s.path)} alt="" loading="lazy" className="fade-img block aspect-video w-full object-cover" />
+                <img
+                  src={coverSrc(s.thumb ?? s.path)}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  onLoad={(e) => e.currentTarget.classList.add("loaded")}
+                  onError={(e) => {
+                    // A missing thumbnail falls back to the full picture once.
+                    const full = coverSrc(s.path);
+                    if (s.thumb && full && e.currentTarget.src !== full) e.currentTarget.src = full;
+                  }}
+                  className="fade-img block aspect-video w-full bg-well object-cover"
+                />
                 {pick === "all" && <div className="truncate px-2 py-1 text-[11px] text-steel-3">{name(s.group)}</div>}
               </button>
             ))}
