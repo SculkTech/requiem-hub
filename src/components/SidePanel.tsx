@@ -29,19 +29,37 @@ import type { TabId } from "../lib/types";
 import { useMusic } from "../lib/music";
 import { useLookArt } from "../lib/lookArt";
 
-/** The hub's mark: a brass gear with the teal eye in the middle. */
+/** The hub's mark: a brass gear with the teal eye in the middle (the Donut Shop theme swaps in a frosted donut, by CSS). */
 function Mark({ size = 30 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="side-mark">
-      <g fill="var(--color-brass-3)">
-        {Array.from({ length: 8 }, (_, i) => (
-          <rect key={i} x="14" y="1.5" width="4" height="6" rx="1" transform={`rotate(${i * 45} 16 16)`} />
-        ))}
+      <g className="mark-gear">
+        <g fill="var(--color-brass-3)">
+          {Array.from({ length: 8 }, (_, i) => (
+            <rect key={i} x="14" y="1.5" width="4" height="6" rx="1" transform={`rotate(${i * 45} 16 16)`} />
+          ))}
+        </g>
+        <circle cx="16" cy="16" r="10.5" fill="var(--color-brass-2)" stroke="var(--color-brass-4)" strokeWidth="1.2" />
+        <circle cx="16" cy="16" r="6.6" fill="#0f2b2c" />
+        <circle cx="16" cy="16" r="5.2" fill="var(--color-eye-teal, #3fc7b8)" opacity="0.9" />
+        <rect x="15" y="11.5" width="2" height="9" rx="1" fill="#0b1416" />
       </g>
-      <circle cx="16" cy="16" r="10.5" fill="var(--color-brass-2)" stroke="var(--color-brass-4)" strokeWidth="1.2" />
-      <circle cx="16" cy="16" r="6.6" fill="#0f2b2c" />
-      <circle cx="16" cy="16" r="5.2" fill="var(--color-eye-teal, #3fc7b8)" opacity="0.9" />
-      <rect x="15" y="11.5" width="2" height="9" rx="1" fill="#0b1416" />
+      <g className="mark-donut">
+        <circle cx="16" cy="16" r="14" fill="#e9a35c" />
+        <path
+          d="M16 3.5c2.2 0 3 1.4 4.6 1.9s3.2-.2 4.5 1.3.6 3 1.3 4.6 2.1 2.2 2.1 4.7-1.6 3-2 4.6.3 3.3-1.2 4.6-3.1.6-4.7 1.3-2.4 2-4.6 2-3-1.5-4.6-2-3.3.3-4.6-1.2-.6-3.1-1.3-4.7S3.5 18.2 3.5 16s1.5-3 2-4.6-.3-3.3 1.2-4.6 3.1-.6 4.7-1.3S13.8 3.5 16 3.5z"
+          fill="#ff4f9a"
+        />
+        <circle cx="16" cy="16" r="4.6" fill="var(--color-ink, #2a0f1c)" stroke="#fff3e6" strokeWidth="1.4" />
+        <g strokeLinecap="round" strokeWidth="1.6">
+          <path d="M9 10.5l2 .8" stroke="#fff3e6" />
+          <path d="M20.5 8.5l1.2 1.6" stroke="#c9f0ff" />
+          <path d="M23.4 17.2l-.4 2" stroke="#fff3e6" />
+          <path d="M8.6 19.4l1.9-.6" stroke="#ffd166" />
+          <path d="M15.4 24.2l1.8.8" stroke="#c9f0ff" />
+          <path d="M14.2 7.6l1.8-.4" stroke="#ffd166" />
+        </g>
+      </g>
     </svg>
   );
 }

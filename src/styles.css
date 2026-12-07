@@ -1015,7 +1015,8 @@ html[data-theme="xboxsx"],
 html[data-theme="ps5"],
 html[data-theme="ps3"],
 html[data-theme="gamecube"],
-html[data-theme="steamos"] {
+html[data-theme="steamos"],
+html[data-theme="donut"] {
   --color-ink: var(--c-bg);
   --color-ink-2: color-mix(in srgb, var(--c-bg) 80%, var(--c-panel));
   --color-panel: color-mix(in srgb, var(--c-panel) 75%, var(--c-bg));
@@ -1129,6 +1130,45 @@ html[data-theme="steamos"] {
   --c-text: #dcdedf;
   --r: 4px;
   --r-sm: calc(4px * 0.75);
+}
+
+/* Donut Shop: orange, hot pink and lilac with cream stripes and sprinkles; the side menu gets a frosted donut. */
+html[data-theme="donut"] {
+  --c-bg: #2a0f1c;
+  --c-panel: #6b1d45;
+  --c-accent: #e6a6ea;
+  --c-action: #f26a1b;
+  --c-text: #fff3e6;
+  --r: 14px;
+  --r-sm: 10px;
+}
+.mark-donut,
+html[data-theme="donut"] .mark-gear {
+  display: none;
+}
+html[data-theme="donut"] .mark-donut {
+  display: inline;
+}
+html[data-theme="donut"] .side-nav {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cg stroke-width='3.5' stroke-linecap='round' stroke-opacity='0.4'%3E%3Cpath d='M12 18l10 4' stroke='%23ff4f9a'/%3E%3Cpath d='M70 12l4 10' stroke='%23e6a6ea'/%3E%3Cpath d='M100 48l-9 6' stroke='%23fff3e6'/%3E%3Cpath d='M40 60l10-3' stroke='%23f26a1b'/%3E%3Cpath d='M16 92l6 8' stroke='%23e6a6ea'/%3E%3Cpath d='M78 96l10 2' stroke='%23ff4f9a'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 180px 180px,
+    linear-gradient(180deg, color-mix(in srgb, #d81b72 88%, transparent), color-mix(in srgb, #6b1d45 94%, transparent));
+}
+html[data-theme="donut"] .side-brand {
+  border-bottom: 10px solid transparent;
+  border-image: repeating-linear-gradient(90deg, #fff3e6 0 14px, #e6a6ea 14px 28px) 10;
+  background: #f26a1b;
+}
+html[data-theme="donut"] .side-brand .pixel {
+  font-family: "Arial Rounded MT Bold", "Nunito", "Varela Round", "Segoe UI", system-ui, sans-serif;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: #fff3e6;
+  text-shadow: 2px 2px 0 #b3124f !important;
+}
+html[data-theme="donut"] .side-brand .pixel + .pixel {
+  color: #ffe0f0;
+  text-shadow: none !important;
 }
 
 /* News rows in the game panel. */

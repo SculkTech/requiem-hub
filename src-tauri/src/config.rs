@@ -209,9 +209,9 @@ impl Look {
 }
 
 /// Themes the hub ships with ("custom" uses `UiCfg::custom_colors`).
-pub const THEMES: [&str; 12] = [
+pub const THEMES: [&str; 13] = [
     "requiem", "ae2", "steam", "discord", "nitro", "xbox", "xboxsx", "ps5", "ps3", "gamecube",
-    "steamos", "custom",
+    "steamos", "donut", "custom",
 ];
 
 /// The custom theme's five picks, as "#rrggbb".

@@ -63,6 +63,7 @@ export const THEMES: { id: string; label: string; hint: string }[] = [
   { id: "ps3", label: "PlayStation 3", hint: "Deep blue waves with silver text." },
   { id: "gamecube", label: "GameCube", hint: "Indigo and purple with a green main button." },
   { id: "steamos", label: "SteamOS", hint: "Steam Deck dark grey with bright blue." },
+  { id: "donut", label: "Donut Shop", hint: "Orange, hot pink and lilac with cream stripes, sprinkles and a donut logo." },
   { id: "custom", label: "Custom", hint: "Pick your own five colours below." },
 ];
 

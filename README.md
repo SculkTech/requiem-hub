@@ -112,7 +112,7 @@ Grab the newest build from **[Releases](https://github.com/SculkTech/requiem-hub
 - **Couch mode** for the TV and a controller (<kbd>Ctrl</kbd>+<kbd>B</kbd> or <kbd>Start</kbd>): games, deals and screenshots
 - **Search everything**: <kbd>Ctrl</kbd>+<kbd>K</kbd> finds games, mod profiles, your songs, wishlist deals and screens; Enter plays or opens
 - **Notification center** (the bell): price alerts, mod and pack updates, hub updates and friends who start a game
-- **Themes** inspired by Discord, Discord Nitro, the original Xbox, Xbox Series X, PlayStation 5 and 3, GameCube and SteamOS, besides Requiem, AE2, Steam and your own colours
+- **Themes** inspired by Discord, Discord Nitro, the original Xbox, Xbox Series X, PlayStation 5 and 3, GameCube and SteamOS, a Donut Shop theme with its own donut logo, besides Requiem, AE2, Steam and your own colours
 - **Games in common** with any Steam friend
 - **Themes and looks**: Requiem, AE2 terminal, Steam dark, or your own colours; your own background picture or video, Wallpaper Engine wallpapers, a see-through window, fonts, size, corners, glass, compact mode, cover size and shareable theme files
 - **Portable version** (runs from a USB stick), **start with the computer**, and a first-run setup that picks your look, screens and tools

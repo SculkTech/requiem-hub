@@ -2,6 +2,10 @@
 
 Each GitHub release shows its own section from this file.
 
+## v0.0.37
+
+- **Donut Shop theme**: orange, hot pink and lilac with cream stripes and sprinkles, and the side menu logo turns into a frosted donut with a rounded title font. Inspired by a holiday donut box (no real logos or artwork).
+
 ## v0.0.36
 
 - **API keys save on every PC**: when Windows Credential Manager refuses a key (seen as "Platform failure: Windows error code 8"), the hub keeps it in an encrypted file only your Windows account can read, instead of failing. On Linux without a password store, it goes in a file only you can read.
