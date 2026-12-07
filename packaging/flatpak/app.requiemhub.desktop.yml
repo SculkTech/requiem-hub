@@ -10,7 +10,7 @@ finish-args:
   - --socket=fallback-x11
   - --socket=pulseaudio # music player
   - --device=dri
-  - --device=input # controllers
+  - --device=all # controllers (older Flatpak has no "input" device)
   - --share=ipc
   - --share=network
   # Reads game launchers' libraries in your home folder and other drives; backups write where you pick.
