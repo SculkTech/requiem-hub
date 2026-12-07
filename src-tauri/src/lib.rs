@@ -25,6 +25,7 @@ mod rimworld;
 mod screenshots;
 mod secrets;
 mod soundtracks;
+mod spotifyctl;
 mod steam;
 mod steamweb;
 mod tools;
@@ -181,6 +182,9 @@ pub fn run() {
             steam_app_info,
             custom_game_add,
             spotify_dock,
+            spotify_now,
+            spotify_control,
+            spotify_open,
             backup_target_pick,
             backup_folder_add,
             backup_folder_remove,

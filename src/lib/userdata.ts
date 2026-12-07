@@ -82,14 +82,14 @@ export function useUserData<T>(key: string, fallback: T): [T, (v: T) => void, bo
 // ---------- shapes ----------
 export type Collection = { id: string; name: string; games: string[] };
 /** A Library shelf: a built-in list or one of your collections/folders. */
-export type ShelfSource = "recent" | "playnext" | "favorites" | "all" | "installed" | "uncategorized" | `c:${string}` | `f:${string}`;
+export type ShelfSource = "recent" | "playnext" | "favorites" | "minecraft" | "all" | "installed" | "uncategorized" | `c:${string}` | `f:${string}`;
 export type Shelf = { id: string; src: ShelfSource; sort?: "recent" | "name" | "hours" };
 export type Goal = { hours: number; by?: string; startMinutes: number; set: number };
 export const PLAY_NEXT = "play-next";
 export const DEFAULT_SHELVES: Shelf[] = [
-  { id: "s1", src: "recent" },
   { id: "s2", src: "playnext" },
   { id: "s3", src: "favorites" },
+  { id: "s5", src: "minecraft" },
   { id: "s4", src: "all", sort: "name" },
 ];
 export const newId = () => Math.random().toString(36).slice(2, 10);

@@ -54,8 +54,10 @@ Grab the newest build from **[Releases](https://github.com/SculkTech/requiem-hub
 - **Minecraft packs** from CurseForge, Prism Launcher and the Modrinth App
 - Real playtime, covers and banners, with your own art if you prefer
 - Steam **achievements**, **news** and **friends now playing**
-- **Grid, Shelves and Collections** views: Steam-style collection tiles with your own pictures, and shelves you add, remove and reorder
-- Favourites, folders (drag one game onto another), **Play next**, hidden games and a **Continue playing** row
+- A **Steam-style Home**: What's New from your games, Recent Games, and shelves you add, remove and sort
+- A **left list** with folding collections, a launcher picker (All, Steam, GOG, Heroic, Minecraft packs…) and drag-to-file
+- **Collections** page with your own pictures; Minecraft packs get their own collection automatically
+- Favourites, folders, **Play next** and hidden games
 - **Notes** and **play-time goals** per game, a **Linux ready** badge from ProtonDB, and **Surprise me** when you can't decide
 - **Launch options** per game, stored in the hub only, so Steam's files are never touched
 
@@ -84,6 +86,7 @@ Grab the newest build from **[Releases](https://github.com/SculkTech/requiem-hub
 
 - **Snap-dock**: your mod tools, Firefox or Spotify sit inside the hub's screen and pop back out when you undock them
 - Built-in browser and a Discord panel that loads Discord's own web app
+- **Music**: Spotify (now playing, play/pause/skip, search, Liked songs) and your Steam soundtracks with shuffle and repeat
 
 ### 📊 Stats and 🖼 Screenshots
 

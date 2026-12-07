@@ -2,7 +2,7 @@
 // Tauri), it falls back to sample data so the look can be previewed anywhere.
 import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
 import type { AppConfig, BrowserStatus, Detection, LibraryResult, ModInfo, SystemInfo, ToolInfo, WishDeal } from "./types";
-import { MOCK_GAMES, MOCK_TOOLS } from "./mock";
+import { MOCK_GAMES, MOCK_SOUNDTRACKS, MOCK_TOOLS } from "./mock";
 
 export const DEFAULT_CONFIG: AppConfig = {
   schema_version: 1,
@@ -72,7 +72,7 @@ export async function systemInfo(): Promise<SystemInfo> {
 }
 
 export async function libraryScan(): Promise<LibraryResult> {
-  if (!inTauri()) return { games: MOCK_GAMES, steamRoot: null, accountId: null, warnings: ["Browser preview: sample games"] };
+  if (!inTauri()) return { games: MOCK_GAMES, soundtracks: MOCK_SOUNDTRACKS, steamRoot: null, accountId: null, warnings: ["Browser preview: sample games"] };
   return invoke<LibraryResult>("library_scan");
 }
 
@@ -621,4 +621,19 @@ export async function tileArtClear(kind: TileKind, id: string): Promise<void> {
 export async function tileArtGet(keys: string[]): Promise<Record<string, string>> {
   if (!inTauri() || keys.length === 0) return {};
   return invoke<Record<string, string>>("tile_art_get", { keys });
+}
+
+// ---------- Spotify controls (Windows) ----------
+export type NowPlaying = { supported: boolean; running: boolean; playing: boolean; artist: string | null; song: string | null };
+export async function spotifyNow(): Promise<NowPlaying> {
+  if (!inTauri()) return { supported: true, running: true, playing: true, artist: "Sabaton", song: "The Red Baron" };
+  return invoke<NowPlaying>("spotify_now");
+}
+export async function spotifyControl(action: "playpause" | "next" | "previous"): Promise<boolean> {
+  if (!inTauri()) return true;
+  return invoke<boolean>("spotify_control", { action });
+}
+export async function spotifyOpen(what: "search" | "liked" | "library" | "home", query?: string): Promise<void> {
+  if (!inTauri()) return;
+  return invoke("spotify_open", { what, query });
 }

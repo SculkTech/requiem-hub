@@ -4,6 +4,12 @@ Each GitHub release shows its own section from this file.
 
 ## v0.0.31
 
+- **New Library, like Steam's**: Grid and Shelves are now one **Home** page with What's New (news from games you played lately), Recent Games (the last one big, with a Play button), and your shelves. Add a shelf at the top; each shelf has its own Sort by.
+- **Left list**: Home and Collections buttons, a dropdown to pick the launcher (All games, Steam, GOG, Heroic, Lutris, itch.io, Minecraft packs, your own games), an installed-only switch, search, and collections and folders you fold open. Drag a game onto a collection to file it.
+- **Minecraft is a collection** now (your CurseForge, Prism and Modrinth packs), not its own tab.
+- The game panel only opens when you pick a game, and has a close button.
+- **Soundtracks moved to Music**, with search, sort, shuffle (one album or everything) and repeat (all or one song).
+- **Spotify in Music**: see what's playing, play/pause, skip, search, and open Liked songs or your Library (Windows; uses the Spotify app's own media keys).
 - Market → Deals: if other stores' prices (IsThereAnyDeal) can't load, the page now says why, for example a key that isn't accepted, instead of quietly showing only Steam prices.
 - Release notes on GitHub now always include the list of changes.
 

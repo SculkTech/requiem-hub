@@ -1,4 +1,4 @@
-import { Pause, Play, SkipBack, SkipForward, Volume2, X } from "lucide-react";
+import { Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume2, X } from "lucide-react";
 import { coverSrc } from "../lib/backend";
 import { music, useMusic } from "../lib/music";
 
@@ -16,14 +16,27 @@ export function MusicBar() {
         <div className="truncate text-[12px] text-bone">{track?.title}</div>
         <div className="truncate text-[11px] text-steel-3">{m.album.title}</div>
       </div>
+      <button
+        type="button"
+        className={`nav-icon ${m.shuffle || m.pool ? "on" : ""}`}
+        onClick={() => music.setShuffle(!m.shuffle)}
+        aria-pressed={m.shuffle}
+        aria-label="Shuffle"
+        title={m.pool ? "Shuffling all soundtracks" : "Shuffle this soundtrack"}
+      >
+        <Shuffle size={15} />
+      </button>
       <button type="button" className="nav-icon" onClick={() => music.skip(-1)} disabled={m.index === 0} aria-label="Previous track">
         <SkipBack size={16} />
       </button>
       <button type="button" className="nav-icon on" onClick={music.toggle} aria-label={m.playing ? "Pause" : "Play"}>
         {m.playing ? <Pause size={18} /> : <Play size={18} />}
       </button>
-      <button type="button" className="nav-icon" onClick={() => music.skip(1)} disabled={m.index >= m.album.tracks.length - 1} aria-label="Next track">
+      <button type="button" className="nav-icon" onClick={() => music.skip(1)} aria-label="Next track">
         <SkipForward size={16} />
+      </button>
+      <button type="button" className={`nav-icon ${m.repeat !== "off" ? "on" : ""}`} onClick={music.cycleRepeat} aria-label={`Repeat: ${m.repeat}`} title={`Repeat: ${m.repeat}`}>
+        {m.repeat === "one" ? <Repeat1 size={15} /> : <Repeat size={15} />}
       </button>
       <span className="w-10 text-right text-[11px] text-steel-3">{clock(m.time)}</span>
       <input
