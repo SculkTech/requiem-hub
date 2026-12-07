@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { keysStatus, steamAchievementTotals, type AchievementTotals } from "../lib/backend";
 import type { Game } from "../lib/types";
 import { MINECRAFT } from "../lib/types";
 import { PageHeader } from "../components/Slab";
@@ -76,6 +77,27 @@ export function Stats({ games }: { games: Game[] }) {
   }, [games]);
 
   const top = s.top[0];
+  // Steam achievements for the games you've played (counted in the background).
+  const steamIds = useMemo(
+    () =>
+      s.played
+        .filter((g) => g.source === "steam")
+        .map((g) => g.nativeId)
+        .sort()
+        .join(","),
+    [s.played],
+  );
+  const [ach, setAch] = useState<AchievementTotals | "none" | null>(null);
+  useEffect(() => {
+    let live = true;
+    keysStatus()
+      .then((k): Promise<AchievementTotals | "none"> | "none" => (k.steam === "none" || !steamIds ? "none" : steamAchievementTotals(steamIds.split(","))))
+      .then((a) => live && setAch(a))
+      .catch(() => live && setAch("none"));
+    return () => {
+      live = false;
+    };
+  }, [steamIds]);
   return (
     <div className="flex h-full flex-col gap-4 overflow-y-auto pr-1">
       <PageHeader>Stats</PageHeader>
@@ -85,6 +107,17 @@ export function Stats({ games }: { games: Game[] }) {
         <Tile label="Played in the last 2 weeks" value={s.recent.length.toString()} />
         <Tile label="Most played" value={top ? hrs(top.playtimeMinutes ?? 0) : "None yet"} hint={top?.title} />
         <Tile label="Never played" value={s.never.toLocaleString()} hint="Your backlog" />
+        {ach !== "none" && (
+          <Tile
+            label="Achievements"
+            value={ach ? ach.unlocked.toLocaleString() : "…"}
+            hint={
+              ach
+                ? `of ${ach.total.toLocaleString()} (${ach.total ? Math.round((ach.unlocked / ach.total) * 100) : 0}%) · ${ach.perfect} perfect game${ach.perfect === 1 ? "" : "s"}`
+                : "Counting your Steam achievements…"
+            }
+          />
+        )}
       </div>
 
       <div className="grid gap-3 xl:grid-cols-[1fr_1.4fr]">
@@ -135,7 +168,8 @@ export function Stats({ games }: { games: Game[] }) {
         </table>
       </details>
       <p className="text-[11px] text-steel-3">
-        Playtime comes from each launcher's own records (Steam, GOG Galaxy, CurseForge, Prism, Modrinth). Launchers that don't record it, like itch.io, count as zero.
+        Playtime comes from each launcher's own records (Steam, GOG Galaxy, CurseForge, Prism, Modrinth). Steam counts every game you own, installed or not, with time from all your
+        PCs. Launchers that don't record it, like itch.io, count as zero.
       </p>
     </div>
   );

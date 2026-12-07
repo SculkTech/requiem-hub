@@ -54,6 +54,70 @@ pub(crate) async fn steam_achievements(
     blocking(move || steamweb::achievements(&key, me, id)).await
 }
 
+#[derive(serde::Serialize, serde::Deserialize, Clone, Default)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct AchievementTotals {
+    pub unlocked: u32,
+    pub total: u32,
+    /// Games that have achievements.
+    pub games: u32,
+    /// Games with every achievement unlocked.
+    pub perfect: u32,
+}
+
+/// Achievements across the Steam games you've played. Each game's count is kept for
+/// 12 hours in app data, so the Stats page only asks Steam about what changed.
+#[tauri::command]
+pub(crate) async fn steam_achievement_totals(
+    app: AppHandle,
+    app_ids: Vec<String>,
+) -> CmdResult<AchievementTotals> {
+    let me = my_steamid(&app.state::<Hub>())?;
+    let key = api_key()?;
+    let ids: Vec<u64> = app_ids
+        .iter()
+        .filter_map(|a| self::app_id(a).ok())
+        .take(2000)
+        .collect();
+    let cache_path = app.state::<Hub>().app_data.join("achievement_counts.json");
+    blocking(move || {
+        type Cache = std::collections::HashMap<u64, (u32, u32, u64)>;
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let mut cache: Cache = std::fs::read_to_string(&cache_path)
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or_default();
+        let mut t = AchievementTotals::default();
+        for id in ids {
+            let fresh = cache
+                .get(&id)
+                .filter(|(_, _, at)| now.saturating_sub(*at) < 12 * 3600)
+                .copied();
+            let (got, all, _) = fresh.unwrap_or_else(|| {
+                let (g, a) = steamweb::achievement_count(&key, me, id).unwrap_or((0, 0));
+                cache.insert(id, (g, a, now));
+                (g, a, now)
+            });
+            if all > 0 {
+                t.unlocked += got;
+                t.total += all;
+                t.games += 1;
+                if got == all {
+                    t.perfect += 1;
+                }
+            }
+        }
+        if let Ok(text) = serde_json::to_string(&cache) {
+            let _ = std::fs::write(&cache_path, text);
+        }
+        Ok(t)
+    })
+    .await
+}
+
 /// Steam friends who are online, players first (needs your API key).
 #[tauri::command]
 pub(crate) async fn steam_friends(app: AppHandle) -> CmdResult<Vec<steamweb::Friend>> {

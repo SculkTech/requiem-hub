@@ -67,7 +67,7 @@ export async function configSet(cfg: AppConfig): Promise<AppConfig> {
 }
 
 export async function systemInfo(): Promise<SystemInfo> {
-  if (!inTauri()) return { os: "preview", sessionType: "unknown", appVersion: "0.0.26", configPath: "(browser preview: nothing saved)", regionGuess: "US" };
+  if (!inTauri()) return { os: "preview", sessionType: "unknown", appVersion: "0.0.27", configPath: "(browser preview: nothing saved)", regionGuess: "US" };
   return invoke<SystemInfo>("system_info");
 }
 
@@ -471,6 +471,13 @@ export async function steamFriends(): Promise<Friend[]> {
 }
 /** Your own API keys, kept in the system password store. The page only learns whether each is saved. */
 export type KeyKind = "steam" | "itad" | "curseforge";
+/** Achievements across the Steam games you've played (needs a Steam key). */
+export type AchievementTotals = { unlocked: number; total: number; games: number; perfect: number };
+export async function steamAchievementTotals(appIds: string[]): Promise<AchievementTotals> {
+  if (!inTauri()) return { unlocked: 412, total: 1386, games: 38, perfect: 3 };
+  return invoke<AchievementTotals>("steam_achievement_totals", { appIds });
+}
+
 /** Ad and tracker blockers for the built-in browser (Windows). */
 export type BrowserExt = { id: string; name: string; about: string; installed: boolean; version: string | null };
 const MOCK_EXTS: BrowserExt[] = [

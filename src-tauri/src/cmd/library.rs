@@ -46,6 +46,52 @@ impl Found {
     }
 }
 
+/// Add the Steam games you own but haven't installed, and use Steam's all-PC play
+/// time where it's higher than this PC's. Uses your Steam key; the last answer is
+/// kept in app data so it still works offline.
+async fn merge_owned(
+    app: &AppHandle,
+    games: &mut Vec<Game>,
+    root: Option<&str>,
+    account: Option<&str>,
+) {
+    let (Some(key), Some(sid)) = (steamweb::key(), account.and_then(market::steamid64)) else {
+        return;
+    };
+    let cache = app.state::<Hub>().app_data.join("steam_owned.json");
+    let owned =
+        tauri::async_runtime::spawn_blocking(move || match steamweb::owned_games(&key, sid) {
+            Ok(list) if !list.is_empty() => {
+                if let Ok(text) = serde_json::to_string(&list) {
+                    let _ = std::fs::write(&cache, text);
+                }
+                list
+            }
+            _ => std::fs::read_to_string(&cache)
+                .ok()
+                .and_then(|t| serde_json::from_str::<Vec<steamweb::Owned>>(&t).ok())
+                .unwrap_or_default(),
+        })
+        .await
+        .unwrap_or_default();
+    let root = root.map(std::path::PathBuf::from);
+    for o in owned {
+        let id = format!("steam:{}", o.appid);
+        if let Some(g) = games.iter_mut().find(|g| g.id == id) {
+            if o.minutes > g.playtime_minutes.unwrap_or(0) {
+                g.playtime_minutes = Some(o.minutes);
+            }
+            if o.last_played > g.last_played.unwrap_or(0) {
+                g.last_played = Some(o.last_played);
+            }
+        } else if let Some(g) =
+            steam::owned_game(root.as_deref(), o.appid, &o.name, o.minutes, o.last_played)
+        {
+            games.push(g);
+        }
+    }
+}
+
 #[tauri::command]
 pub(crate) async fn library_scan(app: AppHandle) -> CmdResult<LibraryResult> {
     let hub = app.state::<Hub>();
@@ -117,6 +163,13 @@ pub(crate) async fn library_scan(app: AppHandle) -> CmdResult<LibraryResult> {
             }
         }
         music = scan.soundtracks;
+        merge_owned(
+            &app,
+            &mut games,
+            steam_root.as_deref(),
+            account_id.as_deref(),
+        )
+        .await;
     }
     // Pack logos and GOG Galaxy's cached art: allow just those files.
     for p in found

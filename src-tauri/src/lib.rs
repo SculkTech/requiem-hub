@@ -203,6 +203,7 @@ pub fn run() {
             update_install,
             steam_news,
             steam_achievements,
+            steam_achievement_totals,
             steam_friends,
             keys_status,
             key_set,

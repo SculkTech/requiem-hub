@@ -433,6 +433,48 @@ pub fn scan(root_override: &str, userdata_id: &str) -> SteamScan {
     }
 }
 
+/// A game you own but haven't installed on this PC (from the Steam Web API).
+/// Returns None for tools, soundtracks and other non-games.
+pub fn owned_game(
+    root: Option<&Path>,
+    appid: u64,
+    title: &str,
+    minutes: u64,
+    last: u64,
+) -> Option<Game> {
+    let lower = title.to_lowercase();
+    if is_tool(appid, title) || lower.contains("soundtrack") || lower.ends_with(" ost") {
+        return None;
+    }
+    let cache = root.map(|r| r.join("appcache/librarycache"));
+    Some(Game {
+        id: format!("steam:{appid}"),
+        title: title.to_string(),
+        source: SourceKind::Steam,
+        native_id: appid.to_string(),
+        installed: false,
+        install_dir: None,
+        playtime_minutes: (minutes > 0).then_some(minutes),
+        last_played: (last > 0).then_some(last),
+        cover_path: cache
+            .as_ref()
+            .and_then(|c| find_cover(c, appid))
+            .map(|p| p.display().to_string()),
+        header_path: cache
+            .as_ref()
+            .and_then(|c| find_header(c, appid))
+            .map(|p| p.display().to_string()),
+        cover_url: None,
+        header_url: None,
+        subtitle: None,
+        // Steam offers to install it.
+        launch: LaunchSpec::Uri {
+            uri: format!("steam://rungameid/{appid}"),
+        },
+        bound_tool_ids: vec![],
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

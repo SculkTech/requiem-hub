@@ -13,7 +13,11 @@ pub fn key() -> Option<String> {
 }
 
 fn get(url: &str, query: &[(&str, String)]) -> Result<Value, String> {
-    let mut req = ureq::get(url).header("User-Agent", UA);
+    let mut req = ureq::get(url)
+        .header("User-Agent", UA)
+        .config()
+        .timeout_global(Some(std::time::Duration::from_secs(15)))
+        .build();
     for (k, v) in query {
         req = req.query(*k, v);
     }
@@ -162,6 +166,30 @@ pub fn achievements(key: &str, steamid: u64, appid: u64) -> Result<Achievements,
     Ok(parse_achievements(&schema, &mine))
 }
 
+/// (unlocked, total) achievements in one game from your profile alone (no names).
+/// None when the game has no achievements.
+pub fn achievement_count(key: &str, steamid: u64, appid: u64) -> Option<(u32, u32)> {
+    let mine = get(
+        "https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/",
+        &[
+            ("key", key.into()),
+            ("appid", appid.to_string()),
+            ("steamid", steamid.to_string()),
+        ],
+    )
+    .ok()?;
+    count_achieved(&mine)
+}
+
+fn count_achieved(mine: &Value) -> Option<(u32, u32)> {
+    let a = mine.pointer("/playerstats/achievements")?.as_array()?;
+    let got = a
+        .iter()
+        .filter(|x| x.get("achieved").and_then(Value::as_i64) == Some(1))
+        .count();
+    (!a.is_empty()).then_some((got as u32, a.len() as u32))
+}
+
 fn parse_achievements(schema: &Value, mine: &Value) -> Achievements {
     let got: HashMap<&str, i64> = mine
         .pointer("/playerstats/achievements")
@@ -229,6 +257,54 @@ pub struct Friend {
     /// online, away, busy, snooze, offline...
     pub status: String,
     pub profile: Option<String>,
+}
+
+/// One game you own on Steam, with its play time across all your PCs.
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq)]
+pub struct Owned {
+    pub appid: u64,
+    pub name: String,
+    pub minutes: u64,
+    pub last_played: u64,
+}
+
+pub fn parse_owned(v: &Value) -> Vec<Owned> {
+    v.pointer("/response/games")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|g| {
+                    Some(Owned {
+                        appid: g.get("appid")?.as_u64()?,
+                        name: g.get("name")?.as_str()?.to_string(),
+                        minutes: g
+                            .get("playtime_forever")
+                            .and_then(Value::as_u64)
+                            .unwrap_or(0),
+                        last_played: g
+                            .get("rtime_last_played")
+                            .and_then(Value::as_u64)
+                            .unwrap_or(0),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Every game on your Steam account (installed or not). Needs your game details to be public
+/// or your own key.
+pub fn owned_games(key: &str, steamid: u64) -> Result<Vec<Owned>, String> {
+    let v = get(
+        "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/",
+        &[
+            ("key", key.into()),
+            ("steamid", steamid.to_string()),
+            ("include_appinfo", "1".into()),
+            ("include_played_free_games", "1".into()),
+        ],
+    )?;
+    Ok(parse_owned(&v))
 }
 
 /// Your Steam friends who are online, players first.
@@ -300,6 +376,32 @@ fn parse_summaries(v: &Value) -> Vec<Friend> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn counts_achievements() {
+        let v = serde_json::json!({"playerstats":{"achievements":[
+            {"apiname":"a","achieved":1},{"apiname":"b","achieved":0},{"apiname":"c","achieved":1}]}});
+        assert_eq!(count_achieved(&v), Some((2, 3)));
+        assert_eq!(
+            count_achieved(&serde_json::json!({"playerstats":{"error":"no stats"}})),
+            None
+        );
+    }
+
+    #[test]
+    fn reads_owned_games() {
+        let v: Value = serde_json::from_str(
+            r#"{"response":{"game_count":2,"games":[
+                {"appid":294100,"name":"RimWorld","playtime_forever":61200,"rtime_last_played":1796428800},
+                {"appid":10,"name":"Counter-Strike","playtime_forever":0}]}}"#,
+        )
+        .unwrap();
+        let o = parse_owned(&v);
+        assert_eq!(o.len(), 2);
+        assert_eq!(o[0].minutes, 61200);
+        assert_eq!(o[1].last_played, 0);
+        assert!(parse_owned(&serde_json::json!({"response":{}})).is_empty());
+    }
     use serde_json::json;
 
     #[test]
