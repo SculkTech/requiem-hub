@@ -4,6 +4,7 @@ Each GitHub release shows its own section from this file.
 
 ## v0.0.34
 
+- **Music Back and Next fixed**: with shuffle on, Next no longer repeats songs until the whole list has played, and Back goes to the song that really played before (it used to jump to whatever sat above it in the list, which looked random). The shuffle button now also turns off "Shuffle all".
 - **See-through window fixed on Windows**: Mica, Acrylic and Clear now show behind the whole hub, not only the title bar, and switch on and off right away without restarting. The side menu follows "How solid panels are" too.
 - **Tags**: give games your own tags in the game details (like "co-op" or "short"). Each tag shows up as a group in the Library list.
 - **Surprise me filters**: the arrow next to Surprise me lets you pick installed only, never played, barely played or not played in 6 months, and a tag.

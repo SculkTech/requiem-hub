@@ -34,6 +34,9 @@ let state: State = {
   pool: null,
 };
 const rnd = (n: number) => Math.floor(Math.random() * n);
+/** Shuffle: songs that played before (for Back) and songs already played in this list. */
+const history: { album: Soundtrack; index: number; path: string }[] = [];
+const played = new Set<string>();
 const listeners = new Set<() => void>();
 const set = (s: Partial<State>) => {
   state = { ...state, ...s };
@@ -55,6 +58,10 @@ if (audio) {
 export const music = {
   play(album: Soundtrack, index = 0, keepPool = false) {
     if (!audio || !album.tracks[index]) return;
+    if (!keepPool) {
+      history.length = 0;
+      played.clear();
+    }
     set({ album, index, time: 0, length: 0, pool: keepPool ? state.pool : null });
     audio.src = coverSrc(album.tracks[index].path) ?? "";
     counted = false;
@@ -104,14 +111,30 @@ export const music = {
     if (!a) return;
     // Back restarts the song when it's past the first few seconds, like most players.
     if (by < 0 && audio && audio.currentTime > 3) return music.seek(0);
-    if (state.pool?.length && by > 0) {
-      const al = state.pool[rnd(state.pool.length)];
-      return music.play(al, rnd(al.tracks.length), true);
+    const random = !!state.pool?.length || (state.shuffle && a.tracks.length > 1);
+    // Shuffled: Back goes to the song that really played before, not the one above it in the list.
+    if (by < 0 && random) {
+      const h = history.pop();
+      if (!h) return music.seek(0);
+      const i = a.tracks.findIndex((t) => t.path === h.path);
+      return i >= 0 ? music.play(a, i, true) : music.play(h.album, h.index, true);
     }
-    if (state.shuffle && by > 0 && a.tracks.length > 1) {
-      let n = rnd(a.tracks.length);
-      if (n === state.index) n = (n + 1) % a.tracks.length;
-      return music.play(a, n, true);
+    if (by > 0 && random) {
+      history.push({ album: a, index: state.index, path: a.tracks[state.index].path });
+      if (history.length > 100) history.shift();
+      if (state.pool?.length) {
+        const al = state.pool[rnd(state.pool.length)];
+        return music.play(al, rnd(al.tracks.length), true);
+      }
+      // Every song once before any repeats.
+      played.add(a.tracks[state.index].path);
+      let left = a.tracks.map((_, i) => i).filter((i) => !played.has(a.tracks[i].path));
+      if (!left.length) {
+        if (state.repeat === "off") return audio?.pause();
+        played.clear();
+        left = a.tracks.map((_, i) => i).filter((i) => i !== state.index);
+      }
+      return music.play(a, left[rnd(left.length)], true);
     }
     const next = state.index + by;
     if (next >= 0 && next < a.tracks.length) music.play(a, next, true);
@@ -128,7 +151,7 @@ export const music = {
   },
   setShuffle(on: boolean) {
     localStorage.setItem("hub.shuffle", on ? "1" : "0");
-    set({ shuffle: on });
+    set({ shuffle: on, pool: on ? state.pool : null });
   },
   cycleRepeat() {
     const next: Repeat = state.repeat === "off" ? "all" : state.repeat === "all" ? "one" : "off";
