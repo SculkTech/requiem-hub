@@ -17,8 +17,6 @@ type State = {
   volume: number;
   shuffle: boolean;
   repeat: Repeat;
-  /** "Shuffle everything": after each track, pick any track from any of these albums. */
-  pool: Soundtrack[] | null;
 };
 
 const audio = typeof Audio === "undefined" ? null : new Audio();
@@ -31,12 +29,24 @@ let state: State = {
   volume: Number(localStorage.getItem("hub.volume") ?? 0.6),
   shuffle: localStorage.getItem("hub.shuffle") === "1",
   repeat: (localStorage.getItem("hub.repeat") as Repeat) || "off",
-  pool: null,
 };
 const rnd = (n: number) => Math.floor(Math.random() * n);
-/** Shuffle: songs that played before (for Back) and songs already played in this list. */
-const history: { album: Soundtrack; index: number; path: string }[] = [];
-const played = new Set<string>();
+/**
+ * Works like Spotify: shuffle mixes the songs in the queue (the one playing stays put),
+ * Next and Back walk that order, and turning shuffle off puts the list back in order.
+ * "Play next" and "Add to queue" songs play before the rest of the list.
+ */
+let unshuffled: Track[] | null = null;
+let queued = 0;
+const mix = <T>(a: T[]) => {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = rnd(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+/** Songs carry their album's cover and name, so a queue can mix albums. */
+const own = (a: Soundtrack) => a.tracks.map((t) => (t.cover === undefined ? { ...t, cover: a.coverPath ?? null, album: t.album ?? a.title } : t));
 const listeners = new Set<() => void>();
 const set = (s: Partial<State>) => {
   state = { ...state, ...s };
@@ -56,13 +66,20 @@ if (audio) {
 }
 
 export const music = {
-  play(album: Soundtrack, index = 0, keepPool = false) {
+  /** Play a list from `index`. `same` = moving within the current queue (Next, Back, double-click). */
+  play(album: Soundtrack, index = 0, same = false) {
     if (!audio || !album.tracks[index]) return;
-    if (!keepPool) {
-      history.length = 0;
-      played.clear();
+    if (!same) {
+      queued = 0;
+      unshuffled = null;
+      if (state.shuffle && album.tracks.length > 1) {
+        unshuffled = album.tracks;
+        const rest = album.tracks.filter((_, i) => i !== index);
+        album = { ...album, tracks: [album.tracks[index], ...mix(rest)] };
+        index = 0;
+      }
     }
-    set({ album, index, time: 0, length: 0, pool: keepPool ? state.pool : null });
+    set({ album, index, time: 0, length: 0 });
     audio.src = coverSrc(album.tracks[index].path) ?? "";
     counted = false;
     applySound();
@@ -83,14 +100,18 @@ export const music = {
   enqueue(tracks: Track[], next = false) {
     const a = state.album;
     if (!a) return music.playList(tracks, 0);
-    const list = a.tracks.map((t) => (t.cover === undefined ? { ...t, cover: a.coverPath ?? null, album: t.album ?? a.title } : t));
-    list.splice(next ? state.index + 1 : list.length, 0, ...tracks);
-    set({ album: { ...a, appId: "queue", title: "Queue", coverPath: null, tracks: list }, pool: null });
+    const list = own(a);
+    list.splice(state.index + 1 + (next ? 0 : queued), 0, ...tracks);
+    queued += tracks.length;
+    unshuffled = unshuffled && [...unshuffled, ...tracks];
+    set({ album: { ...a, appId: "queue", title: "Queue", coverPath: null, tracks: list } });
   },
   /** Queue editing: take a song out, move it up/down, or drop everything after the current song. */
   removeAt(i: number) {
     const a = state.album;
     if (!a || i === state.index) return;
+    const gone = a.tracks[i].path;
+    unshuffled = unshuffled && unshuffled.filter((t) => t.path !== gone);
     set({ album: { ...a, appId: "queue", tracks: a.tracks.filter((_, j) => j !== i) }, index: i < state.index ? state.index - 1 : state.index });
   },
   move(i: number, by: number) {
@@ -104,54 +125,55 @@ export const music = {
   },
   clearUpcoming() {
     const a = state.album;
-    if (a) set({ album: { ...a, appId: "queue", tracks: a.tracks.slice(0, state.index + 1) }, pool: null });
+    if (a) {
+      set({ album: { ...a, appId: "queue", tracks: a.tracks.slice(0, state.index + 1) } });
+      queued = 0;
+      unshuffled = null;
+    }
   },
   skip(by: number) {
     const a = state.album;
     if (!a) return;
-    // Back restarts the song when it's past the first few seconds, like most players.
-    if (by < 0 && audio && audio.currentTime > 3) return music.seek(0);
-    const random = !!state.pool?.length || (state.shuffle && a.tracks.length > 1);
-    // Shuffled: Back goes to the song that really played before, not the one above it in the list.
-    if (by < 0 && random) {
-      const h = history.pop();
-      if (!h) return music.seek(0);
-      const i = a.tracks.findIndex((t) => t.path === h.path);
-      return i >= 0 ? music.play(a, i, true) : music.play(h.album, h.index, true);
-    }
-    if (by > 0 && random) {
-      history.push({ album: a, index: state.index, path: a.tracks[state.index].path });
-      if (history.length > 100) history.shift();
-      if (state.pool?.length) {
-        const al = state.pool[rnd(state.pool.length)];
-        return music.play(al, rnd(al.tracks.length), true);
-      }
-      // Every song once before any repeats.
-      played.add(a.tracks[state.index].path);
-      let left = a.tracks.map((_, i) => i).filter((i) => !played.has(a.tracks[i].path));
-      if (!left.length) {
-        if (state.repeat === "off") return audio?.pause();
-        played.clear();
-        left = a.tracks.map((_, i) => i).filter((i) => i !== state.index);
-      }
-      return music.play(a, left[rnd(left.length)], true);
-    }
+    // Back restarts the song when it's past the first few seconds (or it's the first song).
+    if (by < 0 && ((audio && audio.currentTime > 3) || state.index === 0)) return music.seek(0);
+    if (by > 0 && queued > 0) queued--;
     const next = state.index + by;
     if (next >= 0 && next < a.tracks.length) music.play(a, next, true);
     else if (by > 0 && state.repeat === "all") music.play(a, 0, true);
     else if (by > 0) audio?.pause();
   },
-  /** Play random tracks from all these soundtracks, forever. */
+  /** Put every song from these albums in the queue, shuffled. */
   shuffleAll(albums: Soundtrack[]) {
-    const withTracks = albums.filter((a) => a.tracks.length);
-    if (!withTracks.length) return;
-    const al = withTracks[rnd(withTracks.length)];
-    music.play(al, rnd(al.tracks.length));
-    set({ pool: withTracks });
+    const tracks = albums.flatMap(own);
+    if (!tracks.length) return;
+    localStorage.setItem("hub.shuffle", "1");
+    set({ shuffle: true });
+    music.playList(tracks, rnd(tracks.length), "Shuffle all");
   },
   setShuffle(on: boolean) {
     localStorage.setItem("hub.shuffle", on ? "1" : "0");
-    set({ shuffle: on, pool: on ? state.pool : null });
+    const a = state.album;
+    if (a && on !== state.shuffle && a.tracks.length > 1) {
+      const cur = a.tracks[state.index];
+      let tracks: Track[];
+      if (on) {
+        // The current song and the ones you queued come first; every other song is mixed after them.
+        unshuffled = a.tracks;
+        const keep = state.index + 1 + queued;
+        tracks = [...a.tracks.slice(state.index, keep), ...mix([...a.tracks.slice(0, state.index), ...a.tracks.slice(keep)])];
+      } else {
+        // Back to the list's own order, carrying on after the current song.
+        tracks = unshuffled ?? a.tracks;
+        unshuffled = null;
+        queued = 0;
+      }
+      const index = Math.max(
+        0,
+        tracks.findIndex((t) => t.path === cur.path),
+      );
+      set({ album: { ...a, tracks }, index });
+    }
+    set({ shuffle: on });
   },
   cycleRepeat() {
     const next: Repeat = state.repeat === "off" ? "all" : state.repeat === "all" ? "one" : "off";

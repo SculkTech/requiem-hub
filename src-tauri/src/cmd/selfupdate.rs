@@ -14,6 +14,15 @@ pub(crate) struct UpdateInfo {
     notes: Option<String>,
 }
 
+/// The newest release has no update file yet (built without the update key): say so plainly.
+fn check_failed(e: tauri_plugin_updater::Error) -> CmdError {
+    let msg = e.to_string();
+    if msg.contains("valid release JSON") {
+        return err("NOT_FOUND", "No update is published yet. Install the next version by hand once; after that, updates come in here.");
+    }
+    err("NETWORK", format!("Couldn't check for updates ({msg})"))
+}
+
 #[tauri::command]
 pub(crate) async fn update_check(app: AppHandle) -> CmdResult<UpdateInfo> {
     let current = app.package_info().version.to_string();
@@ -22,7 +31,7 @@ pub(crate) async fn update_check(app: AppHandle) -> CmdResult<UpdateInfo> {
         .map_err(|e| err("IO", e.to_string()))?
         .check()
         .await
-        .map_err(|e| err("NETWORK", format!("Couldn't check for updates ({e})")))?;
+        .map_err(check_failed)?;
     Ok(UpdateInfo {
         current,
         available: found.as_ref().map(|u| u.version.clone()),
@@ -38,7 +47,7 @@ pub(crate) async fn update_install(app: AppHandle) -> CmdResult<()> {
         .map_err(|e| err("IO", e.to_string()))?
         .check()
         .await
-        .map_err(|e| err("NETWORK", format!("Couldn't check for updates ({e})")))?
+        .map_err(check_failed)?
         .ok_or_else(|| err("NOT_FOUND", "You're already on the newest version."))?;
     // Give docked windows their frames back before the hub closes.
     dock::undock(None);

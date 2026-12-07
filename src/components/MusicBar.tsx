@@ -78,11 +78,11 @@ export function MusicBar() {
       </div>
       <button
         type="button"
-        className={`nav-icon ${m.shuffle || m.pool ? "on" : ""}`}
-        onClick={() => music.setShuffle(!(m.shuffle || m.pool))}
-        aria-pressed={m.shuffle || !!m.pool}
+        className={`nav-icon ${m.shuffle ? "on" : ""}`}
+        onClick={() => music.setShuffle(!m.shuffle)}
+        aria-pressed={m.shuffle}
         aria-label="Shuffle"
-        title={m.pool ? "Shuffling all soundtracks" : "Shuffle this soundtrack"}
+        title="Shuffle the queue"
       >
         <Shuffle size={15} />
       </button>
