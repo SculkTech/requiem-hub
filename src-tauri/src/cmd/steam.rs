@@ -35,11 +35,29 @@ fn app_id(id: &str) -> CmdResult<u64> {
     id.parse().map_err(|_| err("NOT_FOUND", "Not a Steam game"))
 }
 
-/// Latest news and patch notes for a Steam game.
+/// News for any game: Steam games directly, others through the Steam game with the same name.
 #[tauri::command]
-pub(crate) async fn steam_news(app_id: String) -> CmdResult<Vec<steamweb::NewsItem>> {
-    let id = self::app_id(&app_id)?;
-    blocking(move || steamweb::news(id)).await
+pub(crate) async fn game_news(
+    app: AppHandle,
+    game_id: String,
+) -> CmdResult<Vec<steamweb::NewsItem>> {
+    let g = app
+        .state::<Hub>()
+        .games
+        .lock()
+        .map_err(|e| err("IO", e.to_string()))?
+        .iter()
+        .find(|g| g.id == game_id)
+        .map(|g| (g.source, g.native_id.clone(), g.title.clone()))
+        .ok_or_else(|| err("NOT_FOUND", "Game not found"))?;
+    blocking(move || {
+        let id = match g {
+            (crate::models::SourceKind::Steam, n, _) => n.parse().ok(),
+            (_, _, title) => steamweb::appid_for_title(&title),
+        };
+        id.map_or(Ok(Vec::new()), steamweb::news)
+    })
+    .await
 }
 
 /// Your achievements in a Steam game (needs your API key).

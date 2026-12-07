@@ -1,6 +1,6 @@
 // Shared shapes, mirroring spec §10.1. Rust has the same structs (serde camelCase).
 
-export type SourceKind = "steam" | "gog" | "curseforge" | "prism" | "modrinth" | "r2modman" | "itch" | "heroic" | "lutris" | "standalone" | "modtool";
+export type SourceKind = "steam" | "gog" | "curseforge" | "prism" | "modrinth" | "r2modman" | "itch" | "heroic" | "lutris" | "epic" | "ea" | "ubisoft" | "battlenet" | "standalone" | "modtool";
 
 /** Modpack sources (they get the Mods list). */
 export const MINECRAFT: SourceKind[] = ["curseforge", "prism", "modrinth"];
@@ -169,6 +169,7 @@ export interface AppConfig {
     r2modman: { enabled: boolean; data_dir: string };
     itch: { enabled: boolean };
     heroic: { enabled: boolean };
+    launchers?: { enabled: boolean };
     lutris: { enabled: boolean };
     folders: Folder[];
     favorites: string[];

@@ -509,7 +509,8 @@ export type Achievement = { name: string; description: string; icon: string | nu
 export type Achievements = { total: number; unlocked: number; items: Achievement[] };
 export type Friend = { name: string; avatar: string | null; game: string | null; gameId: string | null; status: string; profile: string | null; steamid?: string | null };
 
-export async function steamNews(appId: string): Promise<NewsItem[]> {
+/** News for any game (non-Steam games use the Steam game with the same name). */
+export async function gameNews(gameId: string): Promise<NewsItem[]> {
   if (!inTauri())
     return [
       {
@@ -527,7 +528,7 @@ export async function steamNews(appId: string): Promise<NewsItem[]> {
         summary: "Here's what we're working on: new biomes, better modding tools and more.",
       },
     ];
-  return invoke<NewsItem[]>("steam_news", { appId });
+  return invoke<NewsItem[]>("game_news", { gameId });
 }
 export async function steamAchievements(appId: string): Promise<Achievements> {
   if (!inTauri())
@@ -1023,4 +1024,14 @@ export async function priceHistory(appId: string): Promise<PriceHistory> {
     return { currency: "USD", points: steps.map(([d, amount, shop, cut]) => ({ t: start + d * day, amount, shop, cut })) };
   }
   return invoke("price_history", { appId });
+}
+
+/** Linux facts for Steam games: native build, Steam Deck rating (0-3), AreWeAntiCheatYet status. */
+export type LinuxFacts = { native: boolean; deck: number; anticheat: string };
+export async function linuxReady(appIds: string[]): Promise<Record<string, LinuxFacts>> {
+  if (!inTauri()) {
+    const ac = ["", "", "Denied", "Running", ""];
+    return Object.fromEntries(appIds.map((id) => [id, { native: Number(id) % 7 === 0, deck: Number(id) % 4, anticheat: ac[Number(id) % ac.length] }]));
+  }
+  return invoke<Record<string, LinuxFacts>>("linux_ready", { appIds });
 }

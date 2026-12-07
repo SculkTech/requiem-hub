@@ -23,6 +23,8 @@ export const MOCK_GAMES: Game[] = [
   steam("553850", "HELLDIVERS 2", 4_100, true, 20),
   steam("548430", "Deep Rock Galactic", 5_600, true, 12),
   steam("334920", "Zero-K", 900, false),
+  { id: "epic:Fortnite", title: "Fortnite", source: "epic", nativeId: "Fortnite", installed: true, launch: { type: "uri", uri: "" }, boundToolIds: [] },
+  { id: "battlenet:Diablo IV", title: "Diablo IV", source: "battlenet", nativeId: "Diablo IV", installed: true, launch: { type: "exec", exe: "", args: [] }, boundToolIds: [] },
   {
     id: "curseforge:requiem",
     title: "Requiem of Gears (Minecraft)",

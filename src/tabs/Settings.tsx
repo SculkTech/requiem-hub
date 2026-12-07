@@ -237,6 +237,14 @@ export function Settings({
                 onChange={(v) => setDraft((d) => ({ ...d, library: { ...d.library, heroic: { enabled: v } } }))}
                 hint="Epic, GOG and Amazon games installed with Heroic Games Launcher (normal or Flatpak). PLAY starts them through Heroic."
               />
+              {sys.os === "windows" && (
+                <Toggle
+                  label="Read my Epic, EA, Ubisoft and Battle.net games"
+                  checked={draft.library.launchers?.enabled ?? true}
+                  onChange={(v) => setDraft((d) => ({ ...d, library: { ...d.library, launchers: { enabled: v } } }))}
+                  hint="Installed games from those launchers. Epic and Ubisoft games start straight away; EA and Battle.net games open their launcher. Read-only."
+                />
+              )}
               {sys.os !== "windows" && (
                 <Toggle
                   label="Read my Lutris and minigalaxy games"

@@ -351,6 +351,8 @@ pub struct LibraryCfg {
     pub itch: GogCfg,
     pub heroic: GogCfg,
     pub lutris: GogCfg,
+    /// Epic, EA, Ubisoft and Battle.net games (Windows).
+    pub launchers: GogCfg,
     pub folders: Vec<FolderCfg>,
     /// Game ids you marked as favorites (shown with a gear).
     pub favorites: Vec<String>,

@@ -269,6 +269,21 @@ pub(crate) async fn steam_owned_of(steamid: String) -> CmdResult<Vec<String>> {
     Ok(games.into_iter().map(|g| g.appid.to_string()).collect())
 }
 
+/// Linux facts for Steam games: native build, Deck rating, anti-cheat status.
+#[tauri::command]
+pub(crate) async fn linux_ready(
+    app: AppHandle,
+    app_ids: Vec<String>,
+) -> CmdResult<std::collections::HashMap<String, crate::linuxready::Ready>> {
+    let ids: Vec<u64> = app_ids
+        .iter()
+        .filter_map(|a| a.parse().ok())
+        .take(3000)
+        .collect();
+    let cache = app.state::<Hub>().app_data.join("linux_ready.json");
+    blocking(move || Ok(crate::linuxready::check(&cache, &ids, now()))).await
+}
+
 /// ProtonDB tiers for Steam games ("" = not rated yet).
 #[tauri::command]
 pub(crate) async fn protondb_tiers(

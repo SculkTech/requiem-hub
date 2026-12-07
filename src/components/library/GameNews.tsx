@@ -1,23 +1,23 @@
 import { useEffect, useState } from "react";
-import { openInHubLink, steamNews, type NewsItem } from "../../lib/backend";
+import { openInHubLink, gameNews, type NewsItem } from "../../lib/backend";
 
 const day = (s: number) => new Date(s * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
-/** Latest patch notes and announcements for a Steam game. */
-export function GameNews({ appId }: { appId: string }) {
+/** Latest patch notes and announcements (games from other stores use the same game's Steam news). */
+export function GameNews({ gameId }: { gameId: string }) {
   const [items, setItems] = useState<NewsItem[] | null>(null);
   const [all, setAll] = useState(false);
   useEffect(() => {
     let live = true;
     setItems(null);
     setAll(false);
-    steamNews(appId)
+    gameNews(gameId)
       .then((n) => live && setItems(n))
       .catch(() => live && setItems([]));
     return () => {
       live = false;
     };
-  }, [appId]);
+  }, [gameId]);
   if (!items || items.length === 0) return null;
   const shown = all ? items : items.slice(0, 3);
   return (

@@ -39,7 +39,7 @@ pub struct Deal {
 
 const UA: &str = "RequiemHub/0.1 (personal game library)";
 
-fn get_json(url: &str, query: &[(&str, String)]) -> Result<Value, String> {
+pub(crate) fn get_json(url: &str, query: &[(&str, String)]) -> Result<Value, String> {
     let mut req = ureq::get(url).header("User-Agent", UA);
     for (k, v) in query {
         req = req.query(*k, v);

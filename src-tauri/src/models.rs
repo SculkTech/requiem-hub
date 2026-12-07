@@ -14,6 +14,10 @@ pub enum SourceKind {
     Itch,
     Heroic,
     Lutris,
+    Epic,
+    Ea,
+    Ubisoft,
+    Battlenet,
     Standalone,
     Modtool,
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Play, PlusCircle, X } from "lucide-react";
 import type { Game } from "../../lib/types";
-import { openInHubLink, steamNews, type NewsItem } from "../../lib/backend";
+import { openInHubLink, gameNews, type NewsItem } from "../../lib/backend";
 import { newId, type Shelf, type ShelfSource } from "../../lib/userdata";
 import { Cover } from "./art";
 import { GameTile } from "./GameTile";
@@ -48,14 +48,15 @@ function Row({ children, gap = 12 }: { children: ReactNode; gap?: number }) {
 
 // News for the games you played lately, kept for the session.
 const newsCache = new Map<string, NewsItem | null>();
+const MC_LIKE = ["curseforge", "prism", "modrinth", "r2modman"];
 
-/** WHAT'S NEW: the latest news or patch notes for the Steam games you played most recently. */
+/** WHAT'S NEW: the latest news or patch notes for the games you played most recently (any store). */
 function WhatsNew({ games, onSelect }: { games: Game[]; onSelect: (id: string) => void }) {
-  const steam = games
-    .filter((g) => g.source === "steam" && g.lastPlayed)
+  const recent = games
+    .filter((g) => g.lastPlayed && !MC_LIKE.includes(g.source))
     .sort((a, b) => (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0))
     .slice(0, 8);
-  const key = steam.map((g) => g.nativeId).join(",");
+  const key = recent.map((g) => g.id).join(",");
   const [, bump] = useState(0);
   useEffect(() => {
     let live = true;
@@ -63,7 +64,7 @@ function WhatsNew({ games, onSelect }: { games: Game[]; onSelect: (id: string) =
       for (const id of key.split(",").filter(Boolean)) {
         if (newsCache.has(id)) continue;
         newsCache.set(id, null);
-        const items = await steamNews(id).catch(() => []);
+        const items = await gameNews(id).catch(() => []);
         newsCache.set(id, items[0] ?? null);
         if (live) bump((n) => n + 1);
       }
@@ -72,8 +73,8 @@ function WhatsNew({ games, onSelect }: { games: Game[]; onSelect: (id: string) =
       live = false;
     };
   }, [key]);
-  const cards = steam
-    .map((g) => ({ g, n: newsCache.get(g.nativeId) }))
+  const cards = recent
+    .map((g) => ({ g, n: newsCache.get(g.id) }))
     .filter((x): x is { g: Game; n: NewsItem } => !!x.n)
     .sort((a, b) => b.n.date - a.n.date);
   if (cards.length === 0) return null;

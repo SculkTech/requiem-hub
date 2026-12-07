@@ -265,7 +265,7 @@ export function GameDetails({
       <LaunchOptions game={game} opts={launch} onSave={onLaunch} os={os} />
       {steamId && <AboutGame appId={steamId} />}
       {steamId && <AchievementsBox appId={steamId} />}
-      {steamId && <GameNews appId={steamId} />}
+      {!["curseforge", "prism", "modrinth", "r2modman"].includes(game.source) && <GameNews gameId={game.id} />}
       {soundtrack && <SoundtrackList album={soundtrack} compact />}
       {folders.length > 0 && (
         <fieldset className="text-[12px]">

@@ -4,6 +4,9 @@ Each GitHub release shows its own section from this file.
 
 ## v0.0.34
 
+- **Epic, EA, Ubisoft and Battle.net games** (Windows) show in the Library, each with its own entry in the launcher list. Epic and Ubisoft games start straight away; EA and Battle.net games open their launcher. Settings → Library can turn this off.
+- **Linux ready?** on Stats checks your Steam games and Minecraft packs against Steam's Linux and Deck info, ProtonDB and AreWeAntiCheatYet, and sorts them into Native, Works, Needs tweaks, Won't run and Unknown. Click a group to see the games and why.
+- **News for games from other stores**: GOG, Epic, Heroic and other games show the patch notes of the same game on Steam, in the game details and in What's New.
 - **Shuffle, Next and Back work like Spotify**: shuffle mixes the songs in your queue (the song playing stays put), Next and Back walk that mixed order, and turning shuffle off puts the queue back in order from the current song. Back restarts a song once it is past 3 seconds. "Play next" and "Add to queue" songs play before the rest. "Shuffle all" now puts every song in the queue, shuffled, so Back and Next work there too. The old shuffle picked a random song each time, which made Back and Next look random. Opening the update check before any update is published now says so plainly.
 - **See-through window fixed on Windows**: Mica, Acrylic and Clear now show behind the whole hub, not only the title bar, and switch on and off right away without restarting. The side menu follows "How solid panels are" too.
 - **Tags**: give games your own tags in the game details (like "co-op" or "short"). Each tag shows up as a group in the Library list.

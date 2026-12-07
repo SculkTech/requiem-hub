@@ -12,7 +12,9 @@ mod heroic;
 mod hubdata;
 mod itad;
 mod itch;
+mod launchers;
 mod launchopts;
+mod linuxready;
 mod lutris;
 mod market;
 mod minecraft;
@@ -245,7 +247,7 @@ pub fn run() {
             proton_list,
             update_check,
             update_install,
-            steam_news,
+            game_news,
             steam_achievements,
             steam_achievement_totals,
             save_csv,
@@ -287,6 +289,7 @@ pub fn run() {
             screenshot_delete,
             steam_owned_of,
             protondb_tiers,
+            linux_ready,
             tile_art_pick,
             tile_art_clear,
             tile_art_get

@@ -78,6 +78,56 @@ pub fn news(appid: u64) -> Result<Vec<NewsItem>, String> {
     Ok(items)
 }
 
+static TITLES: Mutex<Option<HashMap<String, Option<u64>>>> = Mutex::new(None);
+
+/// Letters and digits only, lower case: "S.T.A.L.K.E.R. 2" and "stalker 2" match.
+fn plain(t: &str) -> String {
+    t.chars()
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+/// The Steam app with exactly this name, if Steam sells it (so games from other
+/// stores can show the same news). Asked once per title per session.
+pub fn appid_for_title(title: &str) -> Option<u64> {
+    let key = plain(title);
+    if let Some(hit) = TITLES
+        .lock()
+        .ok()
+        .and_then(|c| c.as_ref()?.get(&key).copied())
+    {
+        return hit;
+    }
+    let hit = get(
+        "https://store.steampowered.com/api/storesearch/",
+        &[
+            ("term", title.to_string()),
+            ("l", "english".into()),
+            ("cc", "US".into()),
+        ],
+    )
+    .ok()
+    .and_then(|v| match_title(&v, &key));
+    if let Ok(mut c) = TITLES.lock() {
+        c.get_or_insert_with(Default::default).insert(key, hit);
+    }
+    hit
+}
+
+fn match_title(v: &Value, key: &str) -> Option<u64> {
+    v.get("items")?
+        .as_array()?
+        .iter()
+        .find(|i| {
+            i.get("name")
+                .and_then(Value::as_str)
+                .is_some_and(|n| plain(n) == key)
+        })?
+        .get("id")?
+        .as_u64()
+}
+
 fn parse_news(v: &Value) -> Vec<NewsItem> {
     v.pointer("/appnews/newsitems")
         .and_then(Value::as_array)
@@ -407,6 +457,16 @@ fn parse_summaries(v: &Value) -> Vec<Friend> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_steam_twin_by_title() {
+        let v = serde_json::json!({"items":[{"id":1,"name":"S.T.A.L.K.E.R. 2: Heart of Chornobyl Soundtrack"},{"id":1643320,"name":"S.T.A.L.K.E.R. 2: Heart of Chornobyl"}]});
+        assert_eq!(
+            match_title(&v, &plain("STALKER 2 Heart of Chornobyl")),
+            Some(1643320)
+        );
+        assert_eq!(match_title(&v, &plain("Stalker")), None);
+    }
 
     #[test]
     fn counts_achievements() {

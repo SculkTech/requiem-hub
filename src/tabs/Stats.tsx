@@ -8,6 +8,7 @@ import { PlayedTable } from "../components/stats/PlayedTable";
 import { YearReview } from "../components/stats/YearReview";
 import { GoalsBox } from "../components/stats/GoalsBox";
 import { PlayTimeCharts } from "../components/stats/PlayTimeCharts";
+import { LinuxReady } from "../components/stats/LinuxReady";
 
 const STORE: Record<string, string> = {
   steam: "Steam",
@@ -18,6 +19,10 @@ const STORE: Record<string, string> = {
   itch: "itch.io",
   heroic: "Heroic",
   lutris: "Lutris",
+  epic: "Epic",
+  ea: "EA",
+  ubisoft: "Ubisoft",
+  battlenet: "Battle.net",
   standalone: "Added by you",
 };
 const hrs = (m: number) => (m < 60 ? `${m} min` : `${Math.round(m / 60).toLocaleString()} h`);
@@ -131,6 +136,7 @@ export function Stats({ games, onOpen }: { games: Game[]; onOpen: (gameId: strin
       <YearReview games={games} achievementsThisYear={ach && ach !== "none" ? ach.sinceCount : null} />
       <PlayTimeCharts />
       <GoalsBox games={games} onOpen={onOpen} />
+      <LinuxReady games={games} onOpen={onOpen} />
 
       <div className="grid gap-3 xl:grid-cols-[1fr_1.4fr]">
         <section className="terminal solid flex flex-col gap-3 p-4" aria-label="Playtime by store">

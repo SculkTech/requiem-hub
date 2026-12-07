@@ -130,6 +130,9 @@ pub(crate) async fn library_scan(app: AppHandle) -> CmdResult<LibraryResult> {
             let (g, w) = lutris::scan();
             found.add(g, w);
         }
+        if lib.launchers.enabled {
+            found.add(launchers::scan(), None);
+        }
         let r2 = if lib.r2modman.enabled {
             r2modman::scan(&lib.r2modman.data_dir)
         } else {
