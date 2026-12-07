@@ -2,6 +2,16 @@
 
 Each GitHub release shows its own section from this file.
 
+## v0.0.32
+
+- **My music is now a full music app**: Albums, Artists, Songs, Playlists and Queue views.
+- **Songs**: one table of every song with cover, title, artist, album, year, date added and length. Click a column to sort, search, and pick My music, Steam soundtracks or both. Play all, shuffle, queue them or add them to a playlist.
+- **Playlists**: make, rename, reorder and delete playlists. Add songs from the ⋯ menu on any song, or a whole album or search result at once. Playlists can mix your own songs and Steam soundtracks.
+- **Queue**: Play next and Add to queue on any song; see what's up next, move songs up or down, take them out, or clear the rest.
+- **Artists**: every artist in a list, with their albums beside it. Albums can also be sorted by Recently added.
+- Back (⏮) now restarts the song if it's past the first few seconds, like other players. The player bar shows each song's own cover and artist.
+- **Settings → Music**: hide the Spotify, Apple Music or YouTube Music tab if you don't use it.
+
 ## v0.0.31
 
 - **New Library, like Steam's**: Grid and Shelves are now one **Home** page with What's New (news from games you played lately), Recent Games (the last one big, with a Play button), and your shelves. Add a shelf at the top; each shelf has its own Sort by.

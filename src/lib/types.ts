@@ -56,6 +56,10 @@ export interface Track {
   year?: number;
   number?: number;
   seconds?: number;
+  /** When the file landed in your folder (unix seconds). */
+  added?: number;
+  /** Set by the Music screen: the album cover, for lists that mix albums (queue, playlists). */
+  cover?: string | null;
 }
 
 /** A Steam soundtrack installed in steamapps/music, linked to its game when possible. */

@@ -131,6 +131,7 @@ const song = (n: number, title: string, artist: string, album: string, year: num
   number: n,
   seconds,
   comment,
+  added: Math.floor(Date.now() / 1000) - (n * 5 + year - 2000) * 86400,
 });
 
 export const MOCK_MY_MUSIC = {

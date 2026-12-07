@@ -11,10 +11,14 @@ export function MusicBar() {
   const track = m.album.tracks[m.index];
   return (
     <div className="music-bar relative z-20 flex h-12 shrink-0 items-center gap-3 border-t-2 border-ink px-3" role="region" aria-label="Music player">
-      {m.album.coverPath ? <img src={coverSrc(m.album.coverPath)} alt="" className="h-9 w-9 object-cover" /> : <div className="h-9 w-9 bg-well" />}
+      {(track?.cover ?? m.album.coverPath) ? (
+        <img src={coverSrc(track?.cover ?? m.album.coverPath)} alt="" className="h-9 w-9 rounded-[4px] object-cover" />
+      ) : (
+        <div className="h-9 w-9 bg-well" />
+      )}
       <div className="min-w-0 w-56">
         <div className="truncate text-[12px] text-bone">{track?.title}</div>
-        <div className="truncate text-[11px] text-steel-3">{m.album.title}</div>
+        <div className="truncate text-[11px] text-steel-3">{track?.artist ? `${track.artist} · ${track.album ?? m.album.title}` : m.album.title}</div>
       </div>
       <button
         type="button"
@@ -26,7 +30,7 @@ export function MusicBar() {
       >
         <Shuffle size={15} />
       </button>
-      <button type="button" className="nav-icon" onClick={() => music.skip(-1)} disabled={m.index === 0} aria-label="Previous track">
+      <button type="button" className="nav-icon" onClick={() => music.skip(-1)} aria-label="Previous track">
         <SkipBack size={16} />
       </button>
       <button type="button" className="nav-icon on" onClick={music.toggle} aria-label={m.playing ? "Pause" : "Play"}>

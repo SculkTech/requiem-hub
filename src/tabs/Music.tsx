@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
-import { FolderOpen, FolderPlus, Heart, Library as LibraryIcon, Music2, Pause, Play, RefreshCw, Search, Shuffle, SkipBack, SkipForward, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { FolderOpen, FolderPlus, Heart, Library as LibraryIcon, Music2, Pause, Play, RefreshCw, Search, SkipBack, SkipForward, X } from "lucide-react";
 import { useDock } from "../hooks/useDock";
 import type { Soundtrack, ToolInfo } from "../lib/types";
 import {
-  coverSrc,
   errorText,
   myMusicAddFolder,
   myMusicOpenFolder,
@@ -18,14 +17,15 @@ import {
   type NowPlaying,
   type PanelName,
 } from "../lib/backend";
-import { music, useMusic } from "../lib/music";
+import { useUserData } from "../lib/userdata";
 import { PageHeader, SmallButton } from "../components/Slab";
 import { DockHost } from "../components/PanelHost";
 import { WebPanelView } from "../components/WebPanelView";
-import { SoundtrackList } from "../components/library/SoundtrackList";
+import { AlbumBrowser } from "../components/music/AlbumBrowser";
+import { MusicLibrary } from "../components/music/MusicLibrary";
 
 type View = "spotify" | "applemusic" | "ytmusic" | "mine" | "soundtracks";
-type Sort = "name" | "tracks" | "artist" | "year";
+const STREAMS = ["spotify", "applemusic", "ytmusic"];
 
 /** Spotify's "now playing", read every few seconds while this card is on screen. */
 function useSpotifyNow(on: boolean) {
@@ -53,7 +53,10 @@ function useSpotifyNow(on: boolean) {
  */
 export function Music(props: { soundtracks: Soundtrack[]; tools: ToolInfo[]; canDock: boolean; suspended: boolean; onError: (m: string) => void }) {
   const { canDock, onError } = props;
-  const [view, setView] = useState<View>("spotify");
+  const [hidden] = useUserData<string[]>("musicHidden", []);
+  const [saved, setView] = useUserData<View>("musicView", "spotify");
+  // A tab you hid in Settings → Music falls back to My music.
+  const view: View = STREAMS.includes(saved) && hidden.includes(saved) ? "mine" : saved;
   const [web, setWeb] = useState(!canDock);
   const { dock, start, undock } = useDock("music", canDock, "Spotify", onError);
   const spotify = props.tools.find((t) => t.id === "spotify");
@@ -89,11 +92,13 @@ export function Music(props: { soundtracks: Soundtrack[]; tools: ToolInfo[]; can
                   ["mine", `My music${mine ? ` · ${mine.albums.reduce((n, a) => n + a.tracks.length, 0)}` : ""}`],
                   ["soundtracks", `Soundtracks · ${props.soundtracks.length}`],
                 ] as [View, string][]
-              ).map(([v, label]) => (
-                <SmallButton key={v} className="px-4" selected={view === v} onClick={() => setView(v)}>
-                  {label}
-                </SmallButton>
-              ))}
+              )
+                .filter(([v]) => !hidden.includes(v))
+                .map(([v, label]) => (
+                  <SmallButton key={v} className="px-4" selected={view === v} onClick={() => setView(v)}>
+                    {label}
+                  </SmallButton>
+                ))}
             </div>
           }
         >
@@ -219,6 +224,7 @@ export function Music(props: { soundtracks: Soundtrack[]; tools: ToolInfo[]; can
         )}
         {view === "mine" && (
           <MyMusicView
+            soundtracks={props.soundtracks}
             data={mine}
             scanning={scanning}
             onRescan={rescan}
@@ -263,178 +269,74 @@ function StreamView(props: { name: PanelName; home: string; title: string; color
 const KIND: Record<string, string> = { mine: "Your hub folder", added: "Added by you", itunes: "iTunes", apple: "Apple Music app" };
 
 /** Songs from folders on this PC: your own hub folder, iTunes / Apple Music, and folders you add. */
-function MyMusicView(props: { data: MyMusic | null; scanning: boolean; onRescan: () => void; onAdd: () => void; onRemove: (p: string) => void; onOpen: (p?: string) => void }) {
+function MyMusicView(props: {
+  soundtracks: Soundtrack[];
+  data: MyMusic | null;
+  scanning: boolean;
+  onRescan: () => void;
+  onAdd: () => void;
+  onRemove: (p: string) => void;
+  onOpen: (p?: string) => void;
+}) {
   const d = props.data;
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <section className="terminal solid flex flex-col gap-2 p-3" aria-label="Music folders">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[13px] text-bone">Your music folders</span>
-          <span className="text-[12px] text-steel-3">
-            Put songs (MP3, FLAC, M4A, OGG, WAV, Opus) in your hub folder and they show up here, with album, artist, cover and description read from the files.
-          </span>
-          <div className="ml-auto flex gap-2">
-            <SmallButton className="px-3" onClick={() => props.onOpen()} title="Open your Requiem Hub music folder (made if it's missing)">
-              <span className="inline-flex items-center gap-1.5">
-                <FolderOpen size={14} /> Open my music folder
-              </span>
-            </SmallButton>
-            <SmallButton className="px-3" onClick={props.onAdd} title="Add another folder of songs">
-              <span className="inline-flex items-center gap-1.5">
-                <FolderPlus size={14} /> Add folder
-              </span>
-            </SmallButton>
-            <SmallButton className="px-3" onClick={props.onRescan} disabled={props.scanning} title="Read the folders again">
-              <span className="inline-flex items-center gap-1.5">
-                <RefreshCw size={14} className={props.scanning ? "animate-spin" : ""} /> Rescan
-              </span>
-            </SmallButton>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {d?.folders.map((f) => (
-            <div key={f.path} className={`music-folder ${f.exists ? "" : "dim"}`} title={f.path}>
-              <button type="button" className="min-w-0 truncate text-left" onClick={() => f.exists && props.onOpen(f.path)} disabled={!f.exists}>
-                <span className="text-bone">{KIND[f.kind]}</span> <span className="text-steel-3">· {f.exists ? `${f.songs} songs` : "not made yet"}</span>
+      <section className="music-tools" aria-label="Music folders">
+        <span className="text-[11px] uppercase tracking-wider text-steel-3">Folders</span>
+        {d?.folders.map((f) => (
+          <div key={f.path} className={`music-folder ${f.exists ? "" : "dim"}`} title={f.path}>
+            <button type="button" className="min-w-0 truncate text-left" onClick={() => f.exists && props.onOpen(f.path)} disabled={!f.exists}>
+              <span className="text-bone">{KIND[f.kind]}</span> <span className="text-steel-3">· {f.exists ? `${f.songs} songs` : "not made yet"}</span>
+            </button>
+            {f.kind === "added" && (
+              <button
+                type="button"
+                className="p-0.5 text-steel-3 hover:text-bone"
+                onClick={() => props.onRemove(f.path)}
+                aria-label={`Stop reading ${f.path}`}
+                title="Stop reading this folder (the songs stay)"
+              >
+                <X size={12} />
               </button>
-              {f.kind === "added" && (
-                <button
-                  type="button"
-                  className="p-0.5 text-steel-3 hover:text-bone"
-                  onClick={() => props.onRemove(f.path)}
-                  aria-label={`Stop reading ${f.path}`}
-                  title="Stop reading this folder (the songs stay)"
-                >
-                  <X size={12} />
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
+            )}
+          </div>
+        ))}
         {d && d.protected > 0 && (
-          <p className="text-[11px] text-steel-3">
-            {d.protected} song{d.protected === 1 ? " is" : "s are"} copy-protected (.m4p, older iTunes Store purchases) and only play in Apple's own app. Use the Apple Music tab
-            for those.
-          </p>
+          <span className="text-[11px] text-steel-3" title="Older iTunes Store purchases (.m4p) are copy-protected and only play in Apple's own app or the Apple Music tab.">
+            · {d.protected} protected
+          </span>
         )}
+        <div className="ml-auto flex gap-2">
+          <SmallButton className="px-3" onClick={() => props.onOpen()} title="Open your Requiem Hub music folder (made if it's missing). Songs you put there show up here.">
+            <span className="inline-flex items-center gap-1.5">
+              <FolderOpen size={14} /> My music folder
+            </span>
+          </SmallButton>
+          <SmallButton className="px-3" onClick={props.onAdd} title="Add another folder of songs">
+            <span className="inline-flex items-center gap-1.5">
+              <FolderPlus size={14} /> Add folder
+            </span>
+          </SmallButton>
+          <SmallButton className="px-3" onClick={props.onRescan} disabled={props.scanning} title="Read the folders again">
+            <span className="inline-flex items-center gap-1.5">
+              <RefreshCw size={14} className={props.scanning ? "animate-spin" : ""} /> Rescan
+            </span>
+          </SmallButton>
+        </div>
       </section>
       {!d ? (
         <p className="pixel p-3 text-[11px] text-steel-3">Reading your songs…</p>
       ) : (
-        <AlbumBrowser albums={d.albums} label="Album" empty="No songs yet. Press Open my music folder, drop some songs in, then Rescan." />
+        <MusicLibrary
+          albums={d.albums}
+          soundtracks={props.soundtracks}
+          empty={
+            <p className="terminal solid p-4 text-[12px] text-steel-3">
+              No songs yet. Press My music folder, drop in songs (MP3, FLAC, M4A, OGG, WAV, Opus), then Rescan. Album, artist, cover and description are read from the files.
+            </p>
+          }
+        />
       )}
-    </div>
-  );
-}
-
-/** Albums: search, sort, play, shuffle one or all. Used for Steam soundtracks and My music. */
-function AlbumBrowser({ albums, label, empty }: { albums: Soundtrack[]; label: string; empty: string }) {
-  const m = useMusic();
-  const [q, setQ] = useState("");
-  const [sort, setSort] = useState<Sort>("name");
-  const [pick, setPick] = useState<string | null>(null);
-  const list = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    const hit = (x?: string) => !!x && x.toLowerCase().includes(s);
-    const l = albums.filter((a) => !s || hit(a.title) || hit(a.artist) || hit(a.genre) || a.tracks.some((t) => hit(t.title) || hit(t.artist)));
-    const by: Record<Sort, (a: Soundtrack, b: Soundtrack) => number> = {
-      name: (a, b) => a.title.localeCompare(b.title),
-      tracks: (a, b) => b.tracks.length - a.tracks.length,
-      artist: (a, b) => (a.artist ?? "~").localeCompare(b.artist ?? "~") || a.title.localeCompare(b.title),
-      year: (a, b) => (b.year ?? 0) - (a.year ?? 0) || a.title.localeCompare(b.title),
-    };
-    return [...l].sort(by[sort]);
-  }, [albums, q, sort]);
-  const album = list.find((a) => a.appId === pick) ?? list[0];
-  const tracks = albums.reduce((n, a) => n + a.tracks.length, 0);
-  const tagged = albums.some((a) => a.artist || a.year);
-  if (albums.length === 0) return <p className="terminal solid p-4 text-[12px] text-steel-3">{empty}</p>;
-  return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <input data-search className="field w-64" placeholder="Search albums and songs…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search albums and songs" />
-        <select className="field w-40" value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort">
-          <option value="name">A to Z</option>
-          <option value="tracks">Most tracks</option>
-          {tagged && <option value="artist">Artist</option>}
-          {tagged && <option value="year">Newest</option>}
-        </select>
-        <span className="text-[12px] text-steel-3">
-          {albums.length} albums · {tracks} songs
-        </span>
-        <SmallButton className="ml-auto px-4" onClick={() => music.shuffleAll(albums)} title="Random songs from every album here">
-          <span className="inline-flex items-center gap-1.5">
-            <Shuffle size={14} /> Shuffle everything
-          </span>
-        </SmallButton>
-      </div>
-      <div className="flex min-h-0 flex-1 gap-3">
-        <div className="terminal grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-[10px] overflow-y-auto p-2">
-          {list.map((a) => {
-            const playing = m.album?.appId === a.appId && m.playing;
-            return (
-              <button
-                key={a.appId}
-                type="button"
-                title={a.title}
-                onClick={() => setPick(a.appId)}
-                onDoubleClick={() => music.play(a)}
-                className={`slot album-tile text-left ${a.appId === album?.appId ? "selected" : ""}`}
-              >
-                <div className="relative flex aspect-square w-full items-center justify-center bg-well">
-                  {a.coverPath ? <img src={coverSrc(a.coverPath)} alt="" className="h-full w-full object-cover" /> : <Music2 size={36} className="text-steel-3" />}
-                  <span
-                    role="button"
-                    tabIndex={-1}
-                    className={`album-play ${playing ? "on" : ""}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (m.album?.appId === a.appId) music.toggle();
-                      else music.play(a);
-                    }}
-                    aria-label={playing ? "Pause" : `Play ${a.title}`}
-                  >
-                    {playing ? <Pause size={18} /> : <Play size={18} />}
-                  </span>
-                </div>
-                <div className="truncate px-2 pt-1.5 text-[12px] text-bone">{a.title}</div>
-                <div className="truncate px-2 pb-1.5 text-[11px] text-steel-3">{a.artist ? `${a.artist} · ${a.tracks.length} songs` : `${a.tracks.length} songs`}</div>
-              </button>
-            );
-          })}
-          {list.length === 0 && <p className="col-span-full p-3 text-[12px] text-steel-3">Nothing matches "{q}".</p>}
-        </div>
-        {album && (
-          <section className="terminal solid flex w-[360px] shrink-0 flex-col gap-3 overflow-y-auto p-3 [&>*]:shrink-0" aria-label={album.title}>
-            {album.coverPath && <img src={coverSrc(album.coverPath)} alt="" className="aspect-square w-full rounded-[8px] object-cover" />}
-            <div>
-              <div className="pixel text-[14px] leading-snug text-brass-4">{album.title}</div>
-              {(album.artist || album.year || album.genre) && (
-                <div className="mt-1 text-[12px] text-steel-3">{[album.artist, album.year, album.genre].filter(Boolean).join(" · ")}</div>
-              )}
-            </div>
-            <div className="flex gap-2">
-              <SmallButton className="flex-1" onClick={() => music.play(album)}>
-                <span className="inline-flex items-center gap-1.5">
-                  <Play size={14} /> Play
-                </span>
-              </SmallButton>
-              <SmallButton
-                className="flex-1"
-                onClick={() => {
-                  music.setShuffle(true);
-                  music.play(album, Math.floor(Math.random() * album.tracks.length));
-                }}
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  <Shuffle size={14} /> Shuffle
-                </span>
-              </SmallButton>
-            </div>
-            <SoundtrackList album={album} label={label} />
-          </section>
-        )}
-      </div>
     </div>
   );
 }

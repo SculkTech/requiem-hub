@@ -86,7 +86,7 @@ Grab the newest build from **[Releases](https://github.com/SculkTech/requiem-hub
 
 - **Snap-dock**: your mod tools, Firefox or Spotify sit inside the hub's screen and pop back out when you undock them
 - Built-in browser and a Discord panel that loads Discord's own web app
-- **Music**: Spotify (now playing, play/pause/skip, search, Liked songs), Apple Music and YouTube Music players, **My music** (your own song folder plus iTunes / Apple Music files, with tags and covers read from the files) and your Steam soundtracks, with shuffle and repeat
+- **Music**: Spotify (now playing, play/pause/skip, search, Liked songs), Apple Music and YouTube Music players, **My music** (your own song folder plus iTunes / Apple Music files, with tags and covers read from the files; Albums, Artists, sortable Songs, Playlists and a Queue) and your Steam soundtracks, with shuffle and repeat
 
 ### 📊 Stats and 🖼 Screenshots
 

@@ -3,12 +3,15 @@ import { Music, Pause, Play } from "lucide-react";
 import type { Soundtrack } from "../../lib/types";
 import { music, useMusic } from "../../lib/music";
 import { coverSrc } from "../../lib/backend";
+import { withCover } from "../../lib/playlists";
+import { SongMenu } from "../music/SongMenu";
 
 /** A soundtrack's tracks: click one to play it, or play them all. Music keeps going across screens. */
 const mmss = (s?: number) => (s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "");
 
-export function SoundtrackList({ album, compact, label = "Soundtrack" }: { album: Soundtrack; compact?: boolean; label?: string }) {
+export function SoundtrackList({ album, compact, label = "Soundtrack", menu }: { album: Soundtrack; compact?: boolean; label?: string; menu?: boolean }) {
   const m = useMusic();
+  const full = menu ? withCover(album) : album.tracks;
   const [all, setAll] = useState(!compact);
   const mine = m.album?.appId === album.appId;
   const tracks = all ? album.tracks : album.tracks.slice(0, 6);
@@ -26,14 +29,22 @@ export function SoundtrackList({ album, compact, label = "Soundtrack" }: { album
       <ol className="flex flex-col">
         {tracks.map((t, i) => (
           <li key={t.path}>
-            <button type="button" title={t.comment} className={`track-row ${mine && m.index === i ? "on" : ""}`} onClick={() => music.play(album, i)}>
+            <div
+              role="button"
+              tabIndex={0}
+              title={t.comment}
+              className={`track-row cursor-pointer ${mine && m.index === i ? "on" : ""}`}
+              onClick={() => music.play(album, i)}
+              onKeyDown={(e) => e.key === "Enter" && music.play(album, i)}
+            >
               <span className="w-5 shrink-0 text-right text-[11px] text-steel-3">{t.number ?? i + 1}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate">{t.title}</span>
                 {t.artist && t.artist !== album.artist && <span className="block truncate text-[11px] text-steel-3">{t.artist}</span>}
               </span>
               {t.seconds ? <span className="shrink-0 text-[11px] tabular-nums text-steel-3">{mmss(t.seconds)}</span> : null}
-            </button>
+              {menu && <SongMenu track={full[i]} />}
+            </div>
             {mine && m.index === i && t.comment && !compact && <p className="track-note">{t.comment}</p>}
           </li>
         ))}

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { coverSrc } from "./backend";
-import type { Soundtrack } from "./types";
+import type { Soundtrack, Track } from "./types";
 
 /**
  * The hub's music player: one audio element for the whole app, so a soundtrack
@@ -60,9 +60,43 @@ export const music = {
     if (audio.paused) audio.play().catch(() => {});
     else audio.pause();
   },
+  /** Play a list of songs (from a playlist, the Songs view or the queue) starting at `index`. */
+  playList(tracks: Track[], index = 0, title = "Queue") {
+    if (!tracks.length) return;
+    music.play({ appId: `list:${Date.now()}`, title, dir: "", tracks }, index);
+  },
+  /** Put songs right after the current one (Play next) or at the end (Add to queue). */
+  enqueue(tracks: Track[], next = false) {
+    const a = state.album;
+    if (!a) return music.playList(tracks, 0);
+    const list = a.tracks.map((t) => (t.cover === undefined ? { ...t, cover: a.coverPath ?? null, album: t.album ?? a.title } : t));
+    list.splice(next ? state.index + 1 : list.length, 0, ...tracks);
+    set({ album: { ...a, appId: "queue", title: "Queue", coverPath: null, tracks: list }, pool: null });
+  },
+  /** Queue editing: take a song out, move it up/down, or drop everything after the current song. */
+  removeAt(i: number) {
+    const a = state.album;
+    if (!a || i === state.index) return;
+    set({ album: { ...a, appId: "queue", tracks: a.tracks.filter((_, j) => j !== i) }, index: i < state.index ? state.index - 1 : state.index });
+  },
+  move(i: number, by: number) {
+    const a = state.album;
+    const j = i + by;
+    if (!a || j < 0 || j >= a.tracks.length) return;
+    const t = [...a.tracks];
+    [t[i], t[j]] = [t[j], t[i]];
+    const index = state.index === i ? j : state.index === j ? i : state.index;
+    set({ album: { ...a, appId: "queue", tracks: t }, index });
+  },
+  clearUpcoming() {
+    const a = state.album;
+    if (a) set({ album: { ...a, appId: "queue", tracks: a.tracks.slice(0, state.index + 1) }, pool: null });
+  },
   skip(by: number) {
     const a = state.album;
     if (!a) return;
+    // Back restarts the song when it's past the first few seconds, like most players.
+    if (by < 0 && audio && audio.currentTime > 3) return music.seek(0);
     if (state.pool?.length && by > 0) {
       const al = state.pool[rnd(state.pool.length)];
       return music.play(al, rnd(al.tracks.length), true);

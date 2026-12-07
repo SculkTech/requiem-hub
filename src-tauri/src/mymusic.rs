@@ -266,6 +266,7 @@ pub fn scan(added: &[String], app_data: &Path) -> MyMusic {
     let mut fresh = Cache::default();
     let mut out = MyMusic::default();
     let mut songs: Vec<(PathBuf, Meta)> = Vec::new();
+    let mut added_at: HashMap<String, u64> = HashMap::new();
     for (dir, kind) in folders(added) {
         let mut files = Vec::new();
         let exists = dir.is_dir();
@@ -293,6 +294,7 @@ pub fn scan(added: &[String], app_data: &Path) -> MyMusic {
                 Some((s, t, m)) if *s == size && *t == modified => m.clone(),
                 _ => read_tags(&p),
             };
+            added_at.insert(key.clone(), modified);
             fresh.songs.insert(key, (size, modified, meta.clone()));
             songs.push((p, meta));
         }
@@ -336,6 +338,10 @@ pub fn scan(added: &[String], app_data: &Path) -> MyMusic {
                 .into_iter()
                 .map(|(p, m)| Track {
                     title: m.title.clone().unwrap_or_else(|| stem_title(&p)),
+                    added: added_at
+                        .get(&p.display().to_string())
+                        .copied()
+                        .filter(|t| *t > 0),
                     path: p.display().to_string(),
                     artist: m.artist,
                     album: m.album,

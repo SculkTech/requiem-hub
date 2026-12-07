@@ -23,12 +23,14 @@ import {
   type BackupReport,
 } from "../lib/backend";
 import { PageHeader, PlayButton, RowButton, SmallButton, Toggle } from "../components/Slab";
+import { useUserData } from "../lib/userdata";
 
-type Cat = "general" | "appearance" | "library" | "backups" | "browser" | "market" | "discord" | "about";
+type Cat = "general" | "appearance" | "library" | "music" | "backups" | "browser" | "market" | "discord" | "about";
 const CATS: { id: Cat; label: string }[] = [
   { id: "general", label: "General" },
   { id: "appearance", label: "Appearance" },
   { id: "library", label: "Library" },
+  { id: "music", label: "Music" },
   { id: "backups", label: "Backups" },
   { id: "browser", label: "Browser" },
   { id: "market", label: "Market" },
@@ -96,6 +98,7 @@ export function Settings({
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         <PageHeader>{CATS.find((c) => c.id === cat)?.label}</PageHeader>
         <div className="terminal solid flex-1 overflow-y-auto p-4">
+          {cat === "music" && <MusicTabs />}
           {cat === "general" && (
             <>
               <Toggle
@@ -626,5 +629,30 @@ function Updates() {
       {info?.notes && info.available && <p className="mt-2 whitespace-pre-line text-[12px] text-steel-3">{info.notes}</p>}
       {note && <p className="mt-2 text-[12px] text-steel-3">{note}</p>}
     </div>
+  );
+}
+
+/** Settings → Music: hide the streaming tabs you don't use. Saved right away. */
+function MusicTabs() {
+  const [hidden, setHidden] = useUserData<string[]>("musicHidden", []);
+  const tabs: [string, string][] = [
+    ["spotify", "Spotify"],
+    ["applemusic", "Apple Music"],
+    ["ytmusic", "YouTube Music"],
+  ];
+  return (
+    <>
+      <div className="side-label">Tabs in the Music screen</div>
+      {tabs.map(([id, label]) => (
+        <Toggle
+          key={id}
+          label={`Show ${label}`}
+          checked={!hidden.includes(id)}
+          onChange={(v) => setHidden(v ? hidden.filter((h) => h !== id) : [...hidden, id])}
+          hint={`Untick to hide the ${label} tab. Nothing is signed out or deleted.`}
+        />
+      ))}
+      <p className="mt-2 text-[12px] text-steel-3">My music and Steam soundtracks always stay. This takes effect right away.</p>
+    </>
   );
 }

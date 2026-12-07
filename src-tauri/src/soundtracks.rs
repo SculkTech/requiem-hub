@@ -30,6 +30,9 @@ pub struct Track {
     pub number: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub seconds: Option<u32>,
+    /// When the file landed in your folder (modified time, unix seconds).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub added: Option<u64>,
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
