@@ -88,6 +88,9 @@ export function Stats({ games }: { games: Game[] }) {
     [s.played],
   );
   const [ach, setAch] = useState<AchievementTotals | "none" | null>(null);
+  const [tableQuery, setTableQuery] = useState("");
+  const tq = tableQuery.trim().toLowerCase();
+  const tableRows = tq ? s.top.filter((g) => `${g.title} ${STORE[g.source] ?? g.source}`.toLowerCase().includes(tq)) : s.top;
   useEffect(() => {
     let live = true;
     keysStatus()
@@ -146,6 +149,18 @@ export function Stats({ games }: { games: Game[] }) {
 
       <details className="terminal solid p-4 text-[12px]">
         <summary className="cursor-pointer text-steel-3">All played games as a table</summary>
+        <input
+          className="field mt-3 w-72"
+          placeholder="Search games or stores…"
+          value={tableQuery}
+          onChange={(e) => setTableQuery(e.target.value)}
+          aria-label="Search played games"
+        />
+        {tq && (
+          <span className="ml-3 text-steel-3">
+            {tableRows.length} of {s.top.length} games · {hrs(tableRows.reduce((a, g) => a + (g.playtimeMinutes ?? 0), 0))}
+          </span>
+        )}
         <table className="mt-3 w-full text-left">
           <thead className="text-steel-3">
             <tr>
@@ -156,7 +171,14 @@ export function Stats({ games }: { games: Game[] }) {
             </tr>
           </thead>
           <tbody>
-            {s.top.map((g) => (
+            {tableRows.length === 0 && (
+              <tr>
+                <td colSpan={4} className="py-2 text-steel-3">
+                  No games match.
+                </td>
+              </tr>
+            )}
+            {tableRows.map((g) => (
               <tr key={g.id} className="border-t border-[var(--ae-rim)]">
                 <td className="py-1 text-bone">{g.title}</td>
                 <td className="text-steel-3">{STORE[g.source] ?? g.source}</td>
