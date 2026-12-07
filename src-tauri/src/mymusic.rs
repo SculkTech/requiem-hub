@@ -230,21 +230,87 @@ fn stem_title(p: &Path) -> String {
     }
 }
 
-/// Group songs into albums by album name + album artist (or the folder when untagged).
+/// "Metro 2033 (Official Soundtrack)" and "metro 2033 official soundtrack" are the same album.
+fn norm(s: &str) -> String {
+    s.to_lowercase()
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .collect()
+}
+
+/// Group songs into albums. Songs with the same album name are one album, even when some
+/// songs lack an album artist or spell it differently; it only splits when the songs name
+/// two or more different album artists (two bands' "Greatest Hits"). Untagged songs are
+/// grouped by folder.
 fn group(songs: Vec<(PathBuf, Meta)>) -> Vec<(String, Vec<(PathBuf, Meta)>)> {
-    let mut by: BTreeMap<String, Vec<(PathBuf, Meta)>> = BTreeMap::new();
+    let mut by_title: BTreeMap<String, Vec<(PathBuf, Meta)>> = BTreeMap::new();
     for (p, m) in songs {
-        let key = match &m.album {
-            Some(a) => format!(
-                "{}\u{1}{}",
-                a.to_lowercase(),
-                m.album_artist.as_deref().unwrap_or_default().to_lowercase()
-            ),
+        let key = match m.album.as_deref().map(norm).filter(|t| !t.is_empty()) {
+            Some(t) => t,
             None => format!("\u{2}{}", p.parent().unwrap_or(Path::new("")).display()),
         };
-        by.entry(key).or_default().push((p, m));
+        by_title.entry(key).or_default().push((p, m));
     }
-    by.into_iter().collect()
+    let mut out = Vec::new();
+    for (title, list) in by_title {
+        let mut artists: Vec<String> = list
+            .iter()
+            .filter_map(|(_, m)| m.album_artist.as_deref().map(norm))
+            .filter(|a| !a.is_empty())
+            .collect();
+        artists.sort();
+        artists.dedup();
+        if artists.len() < 2 || title.starts_with('\u{2}') {
+            out.push((title, list));
+            continue;
+        }
+        let mut parts: BTreeMap<String, Vec<(PathBuf, Meta)>> = BTreeMap::new();
+        let mut loose = Vec::new();
+        for (p, m) in list {
+            match m
+                .album_artist
+                .as_deref()
+                .map(norm)
+                .filter(|a| !a.is_empty())
+            {
+                Some(a) => parts.entry(a).or_default().push((p, m)),
+                None => loose.push((p, m)),
+            }
+        }
+        // A song with no album artist joins the part named after its own artist, else the biggest.
+        for (p, m) in loose {
+            let own = m
+                .artist
+                .as_deref()
+                .map(norm)
+                .filter(|a| parts.contains_key(a));
+            let k = own.unwrap_or_else(|| {
+                parts
+                    .iter()
+                    .max_by_key(|(_, v)| v.len())
+                    .map(|(k, _)| k.clone())
+                    .unwrap_or_default()
+            });
+            parts.entry(k).or_default().push((p, m));
+        }
+        // Parts that share a folder are the same album after all (one folder = one album).
+        let mut merged: Vec<(String, Vec<(PathBuf, Meta)>)> = Vec::new();
+        for (a, l) in parts {
+            let dirs: Vec<PathBuf> = l
+                .iter()
+                .filter_map(|(p, _)| p.parent().map(Path::to_path_buf))
+                .collect();
+            match merged.iter_mut().find(|(_, m)| {
+                m.iter()
+                    .any(|(p, _)| p.parent().is_some_and(|d| dirs.iter().any(|x| x == d)))
+            }) {
+                Some((_, m)) => m.extend(l),
+                None => merged.push((format!("{title}\u{1}{a}"), l)),
+            }
+        }
+        out.extend(merged);
+    }
+    out
 }
 
 fn most<T: Clone + Eq + Hash>(it: impl Iterator<Item = T>) -> Option<T> {
@@ -309,7 +375,7 @@ pub fn scan(added: &[String], app_data: &Path) -> MyMusic {
         });
         let first = &list[0];
         let dir = first.0.parent().unwrap_or(Path::new("")).to_path_buf();
-        let title = first.1.album.clone().unwrap_or_else(|| {
+        let title = most(list.iter().filter_map(|(_, m)| m.album.clone())).unwrap_or_else(|| {
             dir.file_name()
                 .map(|n| n.to_string_lossy().to_string())
                 .unwrap_or_else(|| "Songs".into())
@@ -384,5 +450,67 @@ mod tests {
         assert!(r.protected >= 1);
         assert!(data.join("mymusic.json").is_file());
         let _ = std::fs::remove_dir_all(&t);
+    }
+}
+
+#[cfg(test)]
+mod group_tests {
+    use super::*;
+
+    fn song(album: &str, album_artist: Option<&str>, artist: &str) -> (PathBuf, Meta) {
+        (
+            PathBuf::from(format!("/m/{}/{album}/{artist}.mp3", album_artist.unwrap_or(artist))),
+            Meta {
+                album: Some(album.into()),
+                album_artist: album_artist.map(Into::into),
+                artist: Some(artist.into()),
+                ..Default::default()
+            },
+        )
+    }
+
+    #[test]
+    fn same_album_stays_together_and_different_bands_split() {
+        let g = group(vec![
+            song(
+                "Metro 2033 (Official Soundtrack)",
+                Some("Alexey Omelchuk"),
+                "Alexey Omelchuk",
+            ),
+            song("Metro 2033 (Official Soundtrack)", None, "Alexey Omelchuk"),
+            song(
+                "metro 2033 official soundtrack",
+                Some("alexey omelchuk"),
+                "Other",
+            ),
+            song("Greatest Hits", Some("Band A"), "Band A"),
+            song("Greatest Hits", Some("Band B"), "Band B"),
+            song("Greatest Hits", None, "Band B"),
+        ]);
+        assert_eq!(g.len(), 3);
+        // Different album artists in one folder stay one album.
+        let one = group(vec![
+            (
+                PathBuf::from("/x/a.mp3"),
+                Meta {
+                    album: Some("Same".into()),
+                    album_artist: Some("A".into()),
+                    ..Default::default()
+                },
+            ),
+            (
+                PathBuf::from("/x/b.mp3"),
+                Meta {
+                    album: Some("Same".into()),
+                    album_artist: Some("B".into()),
+                    ..Default::default()
+                },
+            ),
+        ]);
+        assert_eq!(one.len(), 1);
+        let metro = g.iter().find(|(k, _)| k.starts_with("metro")).unwrap();
+        assert_eq!(metro.1.len(), 3);
+        let b = g.iter().find(|(k, _)| k.ends_with("bandb")).unwrap();
+        assert_eq!(b.1.len(), 2);
     }
 }

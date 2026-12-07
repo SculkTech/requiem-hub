@@ -54,6 +54,7 @@ export const music = {
     set({ album, index, time: 0, length: 0, pool: keepPool ? state.pool : null });
     audio.src = coverSrc(album.tracks[index].path) ?? "";
     audio.play().catch(() => set({ playing: false }));
+    showInOs(album, index);
   },
   toggle() {
     if (!audio || !state.album) return;
@@ -141,6 +142,30 @@ export const music = {
     set({ album: null, playing: false });
   },
 };
+
+/** Keyboard media keys and the Windows / Linux media overlay show the song and control the player. */
+function showInOs(album: Soundtrack, index: number) {
+  const ms = typeof navigator === "undefined" ? undefined : navigator.mediaSession;
+  if (!ms || typeof MediaMetadata === "undefined") return;
+  const t = album.tracks[index];
+  const art = coverSrc(t.cover ?? album.coverPath);
+  ms.metadata = new MediaMetadata({ title: t.title, artist: t.artist ?? album.artist ?? "", album: t.album ?? album.title, artwork: art ? [{ src: art }] : [] });
+}
+if (typeof navigator !== "undefined" && navigator.mediaSession) {
+  const ms = navigator.mediaSession;
+  const on = (a: MediaSessionAction, f: () => void) => {
+    try {
+      ms.setActionHandler(a, f);
+    } catch {
+      /* not supported here */
+    }
+  };
+  on("play", () => music.toggle());
+  on("pause", () => music.toggle());
+  on("nexttrack", () => music.skip(1));
+  on("previoustrack", () => music.skip(-1));
+  on("stop", () => music.stop());
+}
 
 export function useMusic(): State {
   return useSyncExternalStore(

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ListPlus, Music2, Pause, Play, Shuffle } from "lucide-react";
+import { ListPlus, Music2, Pause, Pencil, Play, Shuffle } from "lucide-react";
 import type { Soundtrack } from "../../lib/types";
 import { coverSrc } from "../../lib/backend";
 import { music, useMusic } from "../../lib/music";
@@ -11,7 +11,7 @@ import { withCover } from "../../lib/playlists";
 type Sort = "name" | "tracks" | "artist" | "year" | "added";
 
 /** Albums: search, sort, play, shuffle one or all. Used for Steam soundtracks and My music. */
-export function AlbumBrowser({ albums, label, empty }: { albums: Soundtrack[]; label: string; empty: string }) {
+export function AlbumBrowser({ albums, label, empty, onEdit }: { albums: Soundtrack[]; label: string; empty: string; onEdit?: (a: Soundtrack) => void }) {
   const m = useMusic();
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<Sort>("name");
@@ -123,6 +123,13 @@ export function AlbumBrowser({ albums, label, empty }: { albums: Soundtrack[]; l
                 </span>
               </SmallButton>
               <AddToPlaylist tracks={withCover(album)} className="flex-1" />
+              {onEdit && (
+                <SmallButton className="px-3" onClick={() => onEdit(album)} title="Edit the name, artist, year, genre or cover, or merge it with another album">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Pencil size={14} /> Edit
+                  </span>
+                </SmallButton>
+              )}
             </div>
             <SoundtrackList album={album} label={label} menu />
           </section>

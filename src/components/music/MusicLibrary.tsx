@@ -1,7 +1,9 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, ListEnd, ListMusic, Pause, Play, Plus, Shuffle, Trash2, X } from "lucide-react";
 import type { Soundtrack, Track } from "../../lib/types";
-import { coverSrc } from "../../lib/backend";
+import { coverSrc, tileArtGet } from "../../lib/backend";
+import { applyEdits, type AlbumEdits } from "../../lib/albumEdits";
+import { EditAlbum } from "./EditAlbum";
 import { music, useMusic } from "../../lib/music";
 import { usePlaylists, withCover } from "../../lib/playlists";
 import { useUserData } from "../../lib/userdata";
@@ -21,8 +23,26 @@ const total = (l: Track[]) => {
 };
 
 /** My music: Albums, Artists, Songs, Playlists and the Queue, like a regular music app. */
-export function MusicLibrary({ albums, soundtracks, empty }: { albums: Soundtrack[]; soundtracks: Soundtrack[]; empty: ReactNode }) {
+export function MusicLibrary({ albums: raw, soundtracks, empty }: { albums: Soundtrack[]; soundtracks: Soundtrack[]; empty: ReactNode }) {
   const [view, setView] = useUserData<View>("musicLibraryView", "albums");
+  const [edits, setEdits] = useUserData<AlbumEdits>("albumEdits", {});
+  const [art, setArt] = useState<Record<string, string>>({});
+  const [artTick, setArtTick] = useState(0);
+  const [editing, setEditing] = useState<Soundtrack | null>(null);
+  const coverKeys = Object.keys(edits)
+    .filter((id) => edits[id].cover)
+    .map((id) => `album:${id}`)
+    .join("|");
+  useEffect(() => {
+    let live = true;
+    tileArtGet(coverKeys ? coverKeys.split("|") : [])
+      .then((a) => live && setArt(a))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [coverKeys, artTick]);
+  const albums = useMemo(() => applyEdits(raw, edits, art), [raw, edits, art]);
   const m = useMusic();
   const pool = useMemo<Song[]>(
     () => [
@@ -48,17 +68,27 @@ export function MusicLibrary({ albums, soundtracks, empty }: { albums: Soundtrac
           </button>
         ))}
       </div>
-      {view === "albums" && (albums.length ? <AlbumBrowser albums={albums} label="Album" empty="" /> : empty)}
-      {view === "artists" && (albums.length ? <Artists albums={albums} /> : empty)}
+      {view === "albums" && (albums.length ? <AlbumBrowser albums={albums} label="Album" empty="" onEdit={setEditing} /> : empty)}
+      {view === "artists" && (albums.length ? <Artists albums={albums} onEdit={setEditing} /> : empty)}
       {view === "songs" && <Songs pool={pool} />}
       {view === "playlists" && <Playlists pool={pool} />}
       {view === "queue" && <Queue />}
+      {editing && (
+        <EditAlbum
+          album={albums.find((a) => a.appId === editing.appId) ?? editing}
+          others={albums.filter((a) => a.appId !== editing.appId).sort((a, b) => a.title.localeCompare(b.title))}
+          edits={edits}
+          onEdits={setEdits}
+          onArt={() => setArtTick((n) => n + 1)}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </div>
   );
 }
 
 /** Artists down the left, their albums on the right. */
-function Artists({ albums }: { albums: Soundtrack[] }) {
+function Artists({ albums, onEdit }: { albums: Soundtrack[]; onEdit: (a: Soundtrack) => void }) {
   const artists = useMemo(() => {
     const by = new Map<string, Soundtrack[]>();
     for (const a of albums) {
@@ -84,7 +114,7 @@ function Artists({ albums }: { albums: Soundtrack[] }) {
           ))}
         </div>
       </div>
-      {cur && <AlbumBrowser key={cur[0]} albums={cur[1]} label="Album" empty="" />}
+      {cur && <AlbumBrowser key={cur[0]} albums={cur[1]} label="Album" empty="" onEdit={onEdit} />}
     </div>
   );
 }

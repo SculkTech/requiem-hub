@@ -11,6 +11,9 @@ Each GitHub release shows its own section from this file.
 - **Artists**: every artist in a list, with their albums beside it. Albums can also be sorted by Recently added.
 - Back (⏮) now restarts the song if it's past the first few seconds, like other players. The player bar shows each song's own cover and artist.
 - **Settings → Music**: hide the Spotify, Apple Music or YouTube Music tab if you don't use it.
+- **Albums no longer split in two** when some songs have an album artist tag and others don't (or spell the album name a little differently). Songs in the same folder always stay one album.
+- **Edit album**: change an album's name, album artist, year, genre or cover picture, or merge one album into another (and split it back). Changes stay in the hub; your song files aren't touched.
+- Keyboard media keys (play/pause, next, previous) control the hub's player, and the Windows media pop-up shows the song and cover.
 
 ## v0.0.31
 

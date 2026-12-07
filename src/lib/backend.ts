@@ -608,7 +608,7 @@ export async function protondbTiers(appIds: string[]): Promise<Record<string, Pr
   }
   return invoke<Record<string, ProtonTier>>("protondb_tiers", { appIds });
 }
-export type TileKind = "collection" | "folder";
+export type TileKind = "collection" | "folder" | "album";
 export async function tileArtPick(kind: TileKind, id: string): Promise<boolean> {
   if (!inTauri()) return false;
   return invoke<boolean>("tile_art_pick", { kind, id });

@@ -125,10 +125,10 @@ pub(crate) fn art_clear(
 
 /// Slot for a collection's or folder's picture ("tile__collection__<id>").
 fn tile_slot(kind: &str, id: &str) -> CmdResult<String> {
-    if !matches!(kind, "collection" | "folder") || id.is_empty() || id.len() > 100 {
+    if !matches!(kind, "collection" | "folder" | "album") || id.is_empty() || id.len() > 100 {
         return Err(err(
             "NOT_FOUND",
-            "Pictures can be set for collections and folders.",
+            "Pictures can be set for collections, folders and albums.",
         ));
     }
     Ok(format!("tile__{kind}__{}", art_key(id)))
@@ -139,7 +139,12 @@ fn tile_slot(kind: &str, id: &str) -> CmdResult<String> {
 pub(crate) async fn tile_art_pick(app: AppHandle, kind: String, id: String) -> CmdResult<bool> {
     let slot = tile_slot(&kind, &id)?;
     let hub = app.state::<Hub>();
-    let ok = pick_into_slot(&app, &hub, &slot, "Pick a picture for this collection")?;
+    let ok = pick_into_slot(
+        &app,
+        &hub,
+        &slot,
+        &format!("Pick a picture for this {kind}"),
+    )?;
     let _ = app
         .asset_protocol_scope()
         .allow_directory(art_dir(&hub), false);

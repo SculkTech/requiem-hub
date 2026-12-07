@@ -74,6 +74,8 @@ export interface Soundtrack {
   artist?: string;
   year?: number;
   genre?: string;
+  /** Albums you merged into this one (Music → Edit album). */
+  mergedFrom?: { id: string; title: string; songs: number }[];
 }
 
 export interface LibraryResult {
