@@ -1,72 +1,166 @@
-# Requiem Hub
+<p align="center">
+  <img src="docs/banner.svg" alt="Requiem Hub" width="100%">
+</p>
 
-One desktop app for your games, mod tools and game deals, dressed in the **Requiem of Gears** look: graphite slabs, purple tabs, one brass button per screen, and a gear core with a watching teal eye.
+<p align="center">
+  <a href="https://github.com/SculkTech/requiem-hub/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/SculkTech/requiem-hub?style=for-the-badge&labelColor=1b1726&color=c8933f&label=release"></a>
+  <a href="https://github.com/SculkTech/requiem-hub/actions/workflows/check.yml"><img alt="Checks" src="https://img.shields.io/github/actions/workflow/status/SculkTech/requiem-hub/check.yml?branch=main&style=for-the-badge&labelColor=1b1726&color=3fd6c8&label=checks"></a>
+  <img alt="Windows and Linux" src="https://img.shields.io/badge/windows%20%7C%20linux-7b5cc4?style=for-the-badge&labelColor=1b1726&label=runs%20on">
+  <img alt="Tauri 2" src="https://img.shields.io/badge/tauri%202-rust%20%2B%20react-7b5cc4?style=for-the-badge&labelColor=1b1726&label=built%20with">
+</p>
 
-Runs on **Linux** (Wayland and X11) and **Windows 10/11**. Built with Tauri 2 (Rust) and React.
+<p align="center">
+  <b>One desktop app for every game you own, the mods you run, the tools you use and the deals you're waiting for.</b><br>
+  Dressed in the <i>Requiem of Gears</i> look: graphite slabs, purple edge tabs, one brass button per screen, and a gear core with a watching teal eye.
+</p>
 
-> Status: **step 2 of 5 (library)**. Real Steam library, mod tools, setup wizard, Firefox button and a Discord window work. Market deals still show sample prices.
+<p align="center">
+  <a href="#-download"><b>Download</b></a> ·
+  <a href="#-features"><b>Features</b></a> ·
+  <a href="#-screenshots"><b>Screenshots</b></a> ·
+  <a href="#-privacy-and-api-keys"><b>Privacy</b></a> ·
+  <a href="#-build-it-yourself"><b>Build</b></a>
+</p>
 
-## What's planned
+<p align="center">
+  <img src="docs/screenshots/library.png" alt="Requiem Hub library with game details, achievements and news" width="92%">
+</p>
 
-| Step | What you get |
+---
+
+## ⬇ Download
+
+Grab the newest build from **[Releases](https://github.com/SculkTech/requiem-hub/releases/latest)**.
+
+| System | File |
 |---|---|
-| 1. Skeleton ✅ | Window, tabs, side panel, Requiem buttons, settings saved to `config.toml` |
-| 2. Library ✅ | Real Steam games with playtime and covers, PLAY, mod-tool detection, first-run setup, Firefox button |
-| 3. Market | Steam vs GOG prices via IsThereAnyDeal (your own free key) |
-| 4. Extras | GOG (Galaxy on Windows, Heroic/Lutris/minigalaxy on Linux), CurseForge (your own key), Discord "Playing …" |
-| 5. Polish | First real release (`v0.1.0`) |
+| Windows 10 / 11 | `Requiem Hub_<version>_x64-setup.exe` (or the `.msi`) |
+| Linux, any distro | `.AppImage`: make it executable and run it |
+| Debian / Ubuntu | `.deb` |
+| Fedora / Bazzite | `.rpm` (on Bazzite, the AppImage is the easiest) |
 
-Things it will **not** do, on purpose: show Discord friends or chat (Discord doesn't allow it for unapproved apps), put Firefox *inside* the window (impossible on Wayland), buy things inside the app, ship anyone's API keys, or write to Steam/GOG's own files.
+> [!NOTE]
+> The installers aren't code-signed yet, so Windows SmartScreen will warn you the first time. Choose **More info → Run anyway**.
 
-## Discord
+## ✦ Features
 
-"Open Discord here" opens Discord's own web app (discord.com/app) in a window beside the hub. You sign in there yourself, the same as in any browser. That window can only load Discord's site and has no access to the hub's commands or your files. Links posted in chat open in your normal browser.
+<table>
+<tr>
+<td width="50%" valign="top">
 
-## Where your settings live
+### 🎮 Library
+- Every launcher in one grid: **Steam, GOG Galaxy, Heroic (Epic/GOG/Amazon), Lutris, minigalaxy, itch.io**, plus games you add yourself
+- **Minecraft packs** from CurseForge, Prism Launcher and the Modrinth App
+- Real playtime, covers and banners, with your own art if you prefer
+- Steam **achievements**, **news** and **friends now playing**
+- Favourites, folders (drag one game onto another), hidden games and a **Continue playing** row
+- **Launch options** per game, stored in the hub only, so Steam's files are never touched
 
-- Linux: `~/.config/app.requiemhub.desktop/config.toml`
-- Windows: `%AppData%\app.requiemhub.desktop\config.toml`
+</td>
+<td width="50%" valign="top">
 
-You can edit it by hand. Bad values fall back to safe defaults, and keys the app doesn't know are kept. API keys are never written there.
+### 🏷 Market
+- **Steam, GOG and itch.io stores** built right in
+- **Wishlist deals**: each game shows its Steam price, its GOG price and the cheapest legit store, with the all-time low (prices from [IsThereAnyDeal](https://isthereanydeal.com/))
+- A **Cheaper at …** badge when another store beats Steam
 
-## Build it yourself
+### 🧩 Mods
+- **r2modman** profiles with *Start modded*, **Vortex** games and **RimSort**
+- Update alerts for Thunderstore, Modrinth and CurseForge
 
-You need Node.js 22+ and Rust 1.92+. On Linux also install the WebKitGTK packages:
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 🛠 Tools and Browser
+- **Snap-dock**: your mod tools, Firefox or Spotify sit inside the hub's screen and pop back out when you undock them
+- Built-in browser and a Discord panel that loads Discord's own web app
+
+### 📊 Stats and 🖼 Screenshots
+- Total playtime, most played games, playtime by store and your backlog
+- Every Steam screenshot in one gallery
+
+</td>
+<td valign="top">
+
+### ✨ Comfort
+- **Couch mode** for the TV and a controller (<kbd>Ctrl</kbd>+<kbd>B</kbd> or <kbd>Start</kbd>)
+- **Themes**: Requiem, AE2 terminal, Steam dark, or your own colours
+- **Backups** of saves (through Ludusavi) and any folders to a drive you pick
+- **Discord status** shows "Playing …" while a game runs
+- Pop any screen out to a second monitor, foldable side panel, keyboard shortcuts
+
+</td>
+</tr>
+</table>
+
+## 🖼 Screenshots
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/market.png" alt="Wishlist deals comparing Steam, GOG and the cheapest store"><p align="center"><sub><b>Market:</b> wishlist price comparison</sub></p></td>
+<td width="50%"><img src="docs/screenshots/stats.png" alt="Stats screen with total playtime and most played games"><p align="center"><sub><b>Stats:</b> where your hours went</sub></p></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/screenshots/mods.png" alt="Mods screen with r2modman profiles"><p align="center"><sub><b>Mods:</b> r2modman, Vortex and RimSort in one place</sub></p></td>
+</tr>
+</table>
+
+<sub>The screenshots come from the browser preview, so the covers are placeholders and the data is sample data.</sub>
+
+## 🔒 Privacy and API keys
+
+- The hub only **reads** other launchers' data. The two exceptions are turning a Minecraft mod on or off and r2modman's *Start modded*.
+- It collects nothing about you and sends nothing anywhere except the stores and services you use through it.
+- **API keys never live in this repository.** Release builds can carry built-in Steam, IsThereAnyDeal and CurseForge keys. These come from GitHub Actions secrets and are scrambled into the program at build time. If you'd rather use your own key, add it under **Settings**. It's stored in your system's keyring and takes priority over the built-in one.
+- Discord runs Discord's own website in a sandboxed panel that has no access to your files. The "Playing …" status goes through the Discord app on your PC. The hub never uses tokens or self-bots.
+
+Settings live in `config.toml`:
+
+- **Linux:** `~/.config/app.requiemhub.desktop/config.toml`
+- **Windows:** `%AppData%\app.requiemhub.desktop\config.toml`
+
+You can edit that file by hand. A bad value falls back to a safe default.
+
+## 🔧 Build it yourself
+
+You need **Node.js 22+** and **Rust 1.92+**. On Linux, also install the WebKitGTK packages:
 
 ```sh
-# Ubuntu/Debian
+# Ubuntu / Debian
 sudo apt install libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
-# Fedora / Bazzite (in a toolbox or distrobox container)
+# Fedora / Bazzite (inside a toolbox or distrobox)
 sudo dnf install webkit2gtk4.1-devel libappindicator-gtk3-devel librsvg2-devel patchelf
 ```
 
-Then:
-
 ```sh
 npm install
-npm run tauri dev     # run it with live reload
-npm run tauri build   # make installers in src-tauri/target/release/bundle/
+npm run tauri dev     # run with live reload
+npm run tauri build   # installers land in src-tauri/target/release/bundle/
 ```
 
-`npm run dev` on its own opens the screens in a normal browser for quick looks (nothing is saved there).
+`npm run dev` on its own opens the screens in a normal browser with sample data, which is handy for quick looks.
 
-## Releases
+Every release is built by GitHub Actions (**Actions → build → Run workflow**). Bump the version first, because each run publishes release `v<version>`.
 
-GitHub Actions builds everything. Push a tag like `v0.1.0` and a draft release appears with `.msi` and `-setup.exe` (Windows) plus `.deb`, `.rpm` and `.AppImage` (Linux). The installers are unsigned, so Windows SmartScreen will warn the first time.
+<details>
+<summary><b>Linux: blank window?</b></summary>
 
-## Linux graphics trouble
-
-If the window is blank (mostly NVIDIA), start it with one of these, trying them in order:
+This mostly happens on NVIDIA cards. Start the app with one of these, trying them in order:
 
 ```sh
 __NV_DISABLE_EXPLICIT_SYNC=1 requiem-hub
 WEBKIT_DISABLE_DMABUF_RENDERER=1 requiem-hub
 WEBKIT_DISABLE_COMPOSITING_MODE=1 requiem-hub
 ```
+</details>
 
-## Credits and notices
+## 🙏 Credits
 
-- Look: Requiem of Gears UI design system.
-- Fonts: [Monocraft](https://github.com/IdreesInc/Monocraft) and [Inter](https://rsms.me/inter/), both SIL Open Font License 1.1.
-- Price data (step 3): [IsThereAnyDeal](https://isthereanydeal.com/).
-- Not affiliated with Valve, GOG, Overwolf/CurseForge, Discord, Mozilla or IsThereAnyDeal. Store names appear as plain text only.
+- **Look:** the Requiem of Gears UI design system, from the Requiem of Gears modpack.
+- **Fonts:** [Monocraft](https://github.com/IdreesInc/Monocraft) and [Inter](https://rsms.me/inter/) (SIL OFL 1.1). Steam's Motiva Sans is used when it's installed and is never bundled.
+- **Icons:** [Lucide](https://lucide.dev/) (ISC).
+- **Prices:** [IsThereAnyDeal](https://isthereanydeal.com/).
+
+<sub>Requiem Hub is a personal project and isn't affiliated with Valve, GOG, Epic, Amazon, Overwolf/CurseForge, Modrinth, Thunderstore, Nexus Mods, Discord, Spotify, Mozilla or IsThereAnyDeal. Store names appear as plain text only.</sub>

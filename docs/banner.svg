@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-label="Requiem Hub: one home for your games, mods and deals">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b1726"/>
+      <stop offset="1" stop-color="#0d0b13"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#3fd6c8" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#3fd6c8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e2b45a"/>
+      <stop offset="1" stop-color="#a8762c"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.035"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="320" fill="url(#bg)"/>
+  <rect width="1280" height="320" fill="url(#grid)"/>
+  <!-- faint background gears -->
+  <g fill="none" stroke="#7b5cc4" stroke-opacity="0.12" stroke-width="10">
+    <circle cx="1150" cy="300" r="120" stroke-dasharray="22 14"/>
+    <circle cx="1150" cy="300" r="70"/>
+    <circle cx="1010" cy="40" r="60" stroke-dasharray="16 10"/>
+  </g>
+  <!-- emblem: brass gear around a teal eye -->
+  <g transform="translate(190 160)">
+    <circle r="120" fill="url(#glow)"/>
+    <g fill="url(#brass)">
+      <g id="tooth"><rect x="-13" y="-104" width="26" height="28" rx="3"/></g>
+      <use href="#tooth" transform="rotate(30)"/><use href="#tooth" transform="rotate(60)"/>
+      <use href="#tooth" transform="rotate(90)"/><use href="#tooth" transform="rotate(120)"/>
+      <use href="#tooth" transform="rotate(150)"/><use href="#tooth" transform="rotate(180)"/>
+      <use href="#tooth" transform="rotate(210)"/><use href="#tooth" transform="rotate(240)"/>
+      <use href="#tooth" transform="rotate(270)"/><use href="#tooth" transform="rotate(300)"/>
+      <use href="#tooth" transform="rotate(330)"/>
+    </g>
+    <circle r="82" fill="none" stroke="url(#brass)" stroke-width="18"/>
+    <circle r="66" fill="#211a33"/>
+    <path d="M-50 0Q0 -40 50 0Q0 40 -50 0Z" fill="#0f0c18" stroke="#3fd6c8" stroke-width="3"/>
+    <circle r="17" fill="#3fd6c8"/>
+    <circle r="7" fill="#0f0c18"/>
+    <circle cx="5" cy="-6" r="3" fill="#e9fffd"/>
+  </g>
+  <!-- title -->
+  <g font-family="'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif">
+    <text x="360" y="150" font-size="84" font-weight="800" letter-spacing="6" fill="#e2b45a">REQUIEM<tspan dx="14" font-size="34" font-weight="700" fill="#b9a6e8">HUB</tspan></text>
+    <text x="362" y="200" font-size="26" fill="#d6d1e2">One home for your games, mods, tools and deals.</text>
+    <text x="362" y="240" font-size="18" letter-spacing="3" fill="#8a84a0">STEAM · GOG · HEROIC · LUTRIS · ITCH.IO · MINECRAFT · MOD MANAGERS</text>
+  </g>
+  <!-- purple edge tab, Requiem style -->
+  <rect x="1264" y="96" width="6" height="128" fill="#7b5cc4"/>
+  <rect x="0" y="316" width="1280" height="4" fill="#7b5cc4" fill-opacity="0.6"/>
+</svg>
