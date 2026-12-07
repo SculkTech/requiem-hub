@@ -24,6 +24,7 @@ import {
 } from "../lib/backend";
 import { PageHeader, PlayButton, RowButton, SmallButton, Toggle } from "../components/Slab";
 import { useUserData } from "../lib/userdata";
+import { AppearanceExtras } from "../components/settings/Appearance";
 
 type Cat = "general" | "appearance" | "library" | "music" | "backups" | "browser" | "market" | "discord" | "about";
 const CATS: { id: Cat; label: string }[] = [
@@ -101,13 +102,7 @@ export function Settings({
           {cat === "music" && <MusicTabs />}
           {cat === "general" && (
             <>
-              <Toggle
-                label="Animated background"
-                checked={draft.ui.animated_background}
-                onChange={(v) => set("ui", { animated_background: v })}
-                hint="The turning gear core behind the screens."
-              />
-              <Toggle label="Reduce motion" checked={draft.ui.reduce_motion} onChange={(v) => set("ui", { reduce_motion: v })} hint="Turns off slides, pulses and arrow fills." />
+              <p className="mb-2 text-[12px] text-steel-3">Background, animations, fonts and the rest of the look are in Appearance.</p>
               <div className="mt-4 w-48">
                 <SmallButton className="w-full" onClick={onRunWizard}>
                   Run setup again
@@ -187,7 +182,8 @@ export function Settings({
                   </div>
                 </>
               )}
-              <p className="mt-6 max-w-xl text-[12px] text-steel-3">Changes show right away. Press Done to keep them.</p>
+              <AppearanceExtras ui={draft.ui} startUi={config.ui} os={sys.os} onUi={(u) => set("ui", u)} />
+              <p className="mt-6 max-w-xl text-[12px] text-steel-3">Changes show right away (the background after Done). Press Done to keep them.</p>
             </>
           )}
           {cat === "library" && (

@@ -4,6 +4,15 @@ Each GitHub release shows its own section from this file.
 
 ## v0.0.33
 
+- **Make the hub yours** (Settings → Appearance):
+  - **Background**: the animated gear core, a plain colour, your own picture or video, a Wallpaper Engine video wallpaper, or a see-through window that shows your desktop (with Mica, Acrylic or clear glass on Windows). Wallpaper Engine scenes show live through the see-through window. Pictures and videos can be darkened.
+  - **Text**: pick a font and the size of everything.
+  - **Panels**: rounded or square corners, how solid panels are, and how much they blur.
+  - **Layout**: compact mode and a Library cover size slider.
+  - **Accent from the cover**: tabs and highlights take the colour of the game you select.
+  - **Animations**: full, quick or off.
+  - **Side menu**: your own title, subtitle and logo. In Edit buttons you can now drag buttons to move them.
+  - **Theme files**: save your look to a file, share it, and load it back.
 - **What's New is in your language**: Steam's news feed includes posts in every language a developer writes in, so a Russian Ready or Not post showed up. Posts written mostly in other alphabets (Cyrillic, Chinese and so on) are now skipped.
 
 ## v0.0.32

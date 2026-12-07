@@ -139,7 +139,7 @@ function Recent({ games, selectedId, onSelect, onPlay }: { games: Game[]; select
           </div>
         </div>
         {rest.map((g, i) => (
-          <div key={g.id} className="flex w-[150px] shrink-0 flex-col gap-1">
+          <div key={g.id} className="flex w-[calc(var(--cover,140px)_+_10px)] shrink-0 flex-col gap-1">
             <span className="h-[15px] text-[11px] text-steel-3">{when(g.lastPlayed) !== when(rest[i - 1]?.lastPlayed ?? first.lastPlayed) ? when(g.lastPlayed) : ""}</span>
             <GameTile game={g} selected={g.id === selectedId} onSelect={() => onSelect(g.id)} onPlay={() => onPlay(g)} label={false} />
           </div>
@@ -247,7 +247,7 @@ export function HomeView(props: {
             ) : (
               <Row>
                 {list.slice(0, 200).map((g) => (
-                  <div key={g.id} className="w-[150px] shrink-0">
+                  <div key={g.id} className="w-[calc(var(--cover,140px)_+_10px)] shrink-0">
                     <GameTile
                       game={g}
                       fav={props.favorites.has(g.id)}

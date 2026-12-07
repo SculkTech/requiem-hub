@@ -5,7 +5,8 @@ import { customGameAdd, errorText, gameLaunch, tileArtClear, tileArtGet, tileArt
 import { DEFAULT_SHELVES, PLAY_NEXT, useUserData, type Collection, type Shelf, type ShelfSource } from "../lib/userdata";
 import { SmallButton } from "../components/Slab";
 import { ModsDialog } from "../components/ModsDialog";
-import { isMc } from "../components/library/art";
+import { coverUrl, isMc } from "../components/library/art";
+import { setCoverAccent } from "../lib/theme";
 import { GameDetails } from "../components/library/GameDetails";
 import { FriendsActivity } from "../components/library/FriendsActivity";
 import { Splitter, useDetailsWidth } from "../components/library/Splitter";
@@ -220,6 +221,10 @@ export function Library(props: {
   }, [searching, query, all, openGroup, group, sort]);
 
   const selected = selectedId ? everything.find((g) => g.id === selectedId) : undefined;
+  // Appearance → "Accent from the game's cover": tint the UI while a game is selected.
+  const accentUrl = selected ? coverUrl(selected) : undefined;
+  useEffect(() => setCoverAccent(accentUrl), [accentUrl]);
+  useEffect(() => () => setCoverAccent(null), []);
   const playable = (g: Game) => g.installed || g.launch.type === "uri";
   const run = (p: Promise<void>) => p.catch((e) => props.onError(errorText(e)));
   const play = (g: Game) => (playable(g) ? run(gameLaunch(g.id)) : setSelectedId(g.id));
@@ -423,7 +428,7 @@ export function Library(props: {
             </div>
             <div
               key={`${group}-${sort}-${source}`}
-              className="stagger grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-[10px] overflow-y-auto p-1 pr-2"
+              className="stagger grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(var(--cover,140px),1fr))] gap-[10px] overflow-y-auto p-1 pr-2"
             >
               {gridGames.map((g) => (
                 <div key={g.id} className="relative">

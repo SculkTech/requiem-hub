@@ -16,7 +16,7 @@ import {
 } from "./lib/backend";
 import { PanelHost } from "./components/PanelHost";
 import { SmallButton } from "./components/Slab";
-import { EyeBackground } from "./components/EyeBackground";
+import { Backdrop } from "./components/Backdrop";
 import { SidePanel } from "./components/SidePanel";
 import { StatusBar } from "./components/StatusBar";
 import { MusicBar } from "./components/MusicBar";
@@ -345,7 +345,7 @@ export default function App() {
   if (SOLO) {
     return (
       <div className={`relative flex h-full flex-col ${motion ? "" : "reduce-motion"}`}>
-        <EyeBackground animated={motion && config.ui.animated_background} shiftX={0} />
+        <Backdrop ui={config.ui} animated={motion} shiftX={0} />
         <header
           className="relative z-10 flex h-11 shrink-0 items-center gap-3 border-b-2 border-ink px-4"
           style={{ background: "color-mix(in srgb, var(--color-panel) 96%, transparent)" }}
@@ -366,7 +366,7 @@ export default function App() {
 
   return (
     <div className={`relative flex h-full flex-col ${motion ? "" : "reduce-motion"}`}>
-      <EyeBackground animated={motion && config.ui.animated_background} shiftX={config.ui.sidebar_collapsed ? 32 : 120} />
+      <Backdrop ui={config.ui} animated={motion} shiftX={config.ui.sidebar_collapsed ? 32 : 120} />
       <div className="relative flex min-h-0 flex-1">
         <SidePanel
           tab={tab}
@@ -384,6 +384,8 @@ export default function App() {
           onLayout={(nav_order, nav_hidden) => patch({ ...config, ui: { ...config.ui, nav_order, nav_hidden } })}
           version={sys.appVersion}
           platform={platform}
+          title={config.ui.look?.title}
+          subtitle={config.ui.look?.subtitle}
         />
         <main className="relative min-w-0 flex-1 overflow-hidden" style={{ background: "color-mix(in srgb, var(--color-ink) 45%, transparent)" }}>
           {screen}

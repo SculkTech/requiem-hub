@@ -160,6 +160,7 @@ export interface AppConfig {
     nav_order: string[];
     nav_hidden: string[];
     custom_colors: ThemeColors;
+    look: Look;
   };
   library: {
     steam: { enabled: boolean; root_override: string; userdata_id: string };
@@ -217,3 +218,22 @@ export interface WishDeal {
 
 export type ShopPrice = { shop: string; price: string; amount: number; regular: string | null; cut: number; url: string | null };
 export type PriceCompare = { steam: ShopPrice | null; gog: ShopPrice | null; best: ShopPrice | null; allTimeLow: ShopPrice | null; stores: number };
+
+/** Settings → Appearance customization (config [ui.look]). */
+export type Look = {
+  background: "gear" | "plain" | "image" | "video" | "wallpaper" | "desktop";
+  background_file: string;
+  background_dim: number;
+  glass: "clear" | "mica" | "acrylic";
+  font: string;
+  text_scale: number;
+  corners: "rounded" | "square";
+  panel_opacity: number;
+  blur: number;
+  compact: boolean;
+  cover_size: number;
+  quick_animations: boolean;
+  title: string;
+  subtitle: string;
+  accent_from_cover: boolean;
+};

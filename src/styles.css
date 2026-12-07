@@ -2175,3 +2175,99 @@ table,
   background: var(--color-brass-3);
   border-color: var(--color-brass-3);
 }
+
+/* ======================================================================
+   Settings → Appearance extras (set on <html> by applyTheme)
+   ====================================================================== */
+.backdrop-media {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+}
+/* See-through window: nothing painted behind the screens, so the desktop (or Wallpaper Engine) shows. */
+html[data-bg="desktop"],
+html[data-bg="desktop"] body {
+  background: transparent;
+}
+/* Panel see-through amount and blur. */
+.terminal.solid {
+  background: color-mix(in srgb, var(--ae-panel) var(--glass, 80%), transparent);
+  backdrop-filter: blur(var(--blur, 18px)) saturate(1.2);
+}
+.terminal-bar,
+.music-bar {
+  backdrop-filter: blur(var(--blur, 18px)) saturate(1.2);
+}
+/* Square corners (round things such as avatars stay round). */
+html[data-corners="square"] {
+  --r: 0px;
+  --r-sm: 0px;
+}
+html[data-corners="square"] *:not(.rounded-full):not(.eq *) {
+  border-radius: 0 !important;
+}
+/* Compact: tighter spacing. */
+html[data-density="compact"] .p-5 {
+  padding: 12px;
+}
+html[data-density="compact"] .terminal {
+  padding: 4px;
+}
+html[data-density="compact"] .gap-6 {
+  gap: 14px;
+}
+html[data-density="compact"] .nav-row {
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+html[data-density="compact"] .song-row > * {
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+/* Quick animations: same moves, much shorter. */
+html[data-motion="quick"] *,
+html[data-motion="quick"] *::before,
+html[data-motion="quick"] *::after {
+  transition-duration: 80ms !important;
+}
+html[data-motion="quick"] .screen-in,
+html[data-motion="quick"] .drawer-in,
+html[data-motion="quick"] .stagger > * {
+  animation-duration: 110ms !important;
+  animation-delay: 0s !important;
+}
+.side-logo {
+  flex-shrink: 0;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.we-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  text-align: left;
+  background: rgb(0 0 0 / 0.2);
+}
+.we-tile:hover {
+  background: rgb(255 255 255 / 0.06);
+}
+.we-tile.on {
+  border-color: var(--color-tab);
+}
+.we-tile.dim img,
+.we-tile.dim .we-none {
+  opacity: 0.55;
+}
+.we-tile img,
+.we-none {
+  display: block;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--color-well);
+}

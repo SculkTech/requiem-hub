@@ -1,8 +1,26 @@
 // Thin wrapper over Tauri IPC. When the UI runs in a plain browser (npm run dev without
 // Tauri), it falls back to sample data so the look can be previewed anywhere.
 import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
-import type { AppConfig, BrowserStatus, Detection, LibraryResult, ModInfo, Soundtrack, SystemInfo, ToolInfo, WishDeal } from "./types";
+import type { AppConfig, Look, BrowserStatus, Detection, LibraryResult, ModInfo, Soundtrack, SystemInfo, ToolInfo, WishDeal } from "./types";
 import { MOCK_GAMES, MOCK_MY_MUSIC, MOCK_SOUNDTRACKS, MOCK_TOOLS } from "./mock";
+
+export const DEFAULT_LOOK: Look = {
+  background: "gear",
+  background_file: "",
+  background_dim: 40,
+  glass: "mica",
+  font: "",
+  text_scale: 100,
+  corners: "rounded",
+  panel_opacity: 80,
+  blur: 18,
+  compact: false,
+  cover_size: 140,
+  quick_animations: false,
+  title: "",
+  subtitle: "",
+  accent_from_cover: false,
+};
 
 export const DEFAULT_CONFIG: AppConfig = {
   schema_version: 1,
@@ -20,6 +38,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     nav_order: ["library", "market", "mods", "tools", "music", "stats", "gallery", "browser", "community", "settings", "discord", "pop", "full", "couch"],
     nav_hidden: [],
     custom_colors: { background: "#0d0a14", panel: "#42434b", accent: "#8e6ad6", action: "#d0a044", text: "#d6d0bd" },
+    look: DEFAULT_LOOK,
   },
   library: {
     steam: { enabled: true, root_override: "", userdata_id: "" },
@@ -608,7 +627,7 @@ export async function protondbTiers(appIds: string[]): Promise<Record<string, Pr
   }
   return invoke<Record<string, ProtonTier>>("protondb_tiers", { appIds });
 }
-export type TileKind = "collection" | "folder" | "album";
+export type TileKind = "collection" | "folder" | "album" | "look";
 export async function tileArtPick(kind: TileKind, id: string): Promise<boolean> {
   if (!inTauri()) return false;
   return invoke<boolean>("tile_art_pick", { kind, id });
@@ -673,4 +692,34 @@ export async function playlistExport(name: string, songs: { path: string; title:
 export async function playlistImport(): Promise<{ name: string; paths: string[]; missing: number } | null> {
   if (!inTauri()) return null;
   return invoke("playlist_import");
+}
+
+// ---------- appearance ----------
+export type Wallpaper = { id: string; title: string; kind: string; file: string | null; preview: string | null };
+export async function lookPickVideo(): Promise<string | null> {
+  if (!inTauri()) return null;
+  return invoke("look_pick_video");
+}
+export async function wallpaperEngineList(): Promise<Wallpaper[]> {
+  if (!inTauri())
+    return [
+      { id: "1", title: "Rainy neon city", kind: "video", file: "/mock/rain.mp4", preview: null },
+      { id: "2", title: "Clockwork core", kind: "scene", file: null, preview: null },
+      { id: "3", title: "Starfield drift", kind: "video", file: "/mock/stars.mp4", preview: null },
+    ];
+  return invoke("wallpaper_engine_list");
+}
+export async function windowGlass(glass: string): Promise<void> {
+  if (inTauri()) await invoke("window_glass", { glass });
+}
+export async function uiZoom(scale: number): Promise<void> {
+  if (inTauri()) await invoke("ui_zoom", { scale });
+}
+export async function themeExport(text: string): Promise<boolean> {
+  if (!inTauri()) return false;
+  return invoke("theme_export", { text });
+}
+export async function themeImport(): Promise<string | null> {
+  if (!inTauri()) return null;
+  return invoke("theme_import");
 }

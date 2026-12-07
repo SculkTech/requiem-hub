@@ -32,6 +32,7 @@ mod steamweb;
 mod tools;
 mod vdf;
 mod vortex;
+mod wallpaperengine;
 
 use cmd::*;
 use config::{AppConfig, BrowserMode};
@@ -104,17 +105,30 @@ pub fn run() {
             }
             // Main window holds several webviews: the hub UI ("main") plus the
             // Discord and browser panels, added later over spots the UI reserves.
+            // "See-through" background: the window is made clear (only at start), and Windows can
+            // put Mica or Acrylic glass behind it.
+            let clear = cfg.ui.look.background == "desktop";
             let window = tauri::window::WindowBuilder::new(app, "main")
                 .title("Requiem Hub")
                 .inner_size(1366.0, 820.0)
                 .min_inner_size(1100.0, 680.0)
-                .background_color(tauri::window::Color(13, 10, 20, 255))
+                .transparent(clear)
+                .background_color(tauri::window::Color(
+                    13,
+                    10,
+                    20,
+                    if clear { 0 } else { 255 },
+                ))
                 .build()?;
+            if clear {
+                cmd::apply_glass(&window, &cfg.ui.look.glass);
+            }
             let size = window
                 .inner_size()?
                 .to_logical::<f64>(window.scale_factor()?);
             window.add_child(
                 tauri::WebviewBuilder::new("main", tauri::WebviewUrl::App(Default::default()))
+                    .transparent(clear)
                     .auto_resize()
                     // Let the page handle drag and drop (games onto folders).
                     .disable_drag_drop_handler(),
@@ -143,6 +157,7 @@ pub fn run() {
                     _ => {}
                 }
             });
+            cmd::allow_background(app.handle(), &cfg.ui.look);
             app.manage(Hub {
                 config_path,
                 app_data,
@@ -192,6 +207,12 @@ pub fn run() {
             my_music_open_folder,
             playlist_export,
             playlist_import,
+            look_pick_video,
+            wallpaper_engine_list,
+            window_glass,
+            ui_zoom,
+            theme_export,
+            theme_import,
             backup_target_pick,
             backup_folder_add,
             backup_folder_remove,

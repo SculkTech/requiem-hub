@@ -110,6 +110,102 @@ pub struct UiCfg {
     pub nav_hidden: Vec<String>,
     /// Colours for the "custom" theme.
     pub custom_colors: ThemeColors,
+    /// Background, fonts, corners, glass and the rest of Settings → Appearance.
+    pub look: Look,
+}
+
+/// Settings → Appearance customization.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct Look {
+    /// gear (animated core) | plain | image | video | wallpaper (Wallpaper Engine) | desktop (see-through window)
+    pub background: String,
+    /// Picture or video for image/video/wallpaper.
+    pub background_file: String,
+    /// How much to darken the background picture or video, 0-90 %.
+    pub background_dim: u8,
+    /// Window material behind a see-through window: clear | mica | acrylic (Windows only).
+    pub glass: String,
+    /// Font family name; empty = Motiva Sans from Steam.
+    pub font: String,
+    /// Size of everything, 80-150 %.
+    pub text_scale: u16,
+    /// rounded | square
+    pub corners: String,
+    /// How solid panels are, 30-100 %.
+    pub panel_opacity: u8,
+    /// Blur behind panels, 0-40 px.
+    pub blur: u8,
+    pub compact: bool,
+    /// Library cover width, 100-240 px.
+    pub cover_size: u16,
+    /// Shorter, snappier animations ("Reduce motion" turns them off).
+    pub quick_animations: bool,
+    /// Side menu text (the picture is hub art "look:logo").
+    pub title: String,
+    pub subtitle: String,
+    /// Take the accent colour from the selected game's cover.
+    pub accent_from_cover: bool,
+}
+
+impl Default for Look {
+    fn default() -> Self {
+        Self {
+            background: "gear".into(),
+            background_file: String::new(),
+            background_dim: 40,
+            glass: "mica".into(),
+            font: String::new(),
+            text_scale: 100,
+            corners: "rounded".into(),
+            panel_opacity: 80,
+            blur: 18,
+            compact: false,
+            cover_size: 140,
+            quick_animations: false,
+            title: String::new(),
+            subtitle: String::new(),
+            accent_from_cover: false,
+        }
+    }
+}
+
+impl Look {
+    fn sanitize(&mut self) {
+        let d = Look::default();
+        let pick = |v: &mut String, ok: &[&str], d: String| {
+            if !ok.contains(&v.as_str()) {
+                *v = d;
+            }
+        };
+        pick(
+            &mut self.background,
+            &["gear", "plain", "image", "video", "wallpaper", "desktop"],
+            d.background,
+        );
+        pick(&mut self.glass, &["clear", "mica", "acrylic"], d.glass);
+        pick(&mut self.corners, &["rounded", "square"], d.corners);
+        self.background_dim = self.background_dim.min(90);
+        self.text_scale = self.text_scale.clamp(80, 150);
+        self.panel_opacity = self.panel_opacity.clamp(30, 100);
+        self.blur = self.blur.min(40);
+        self.cover_size = self.cover_size.clamp(100, 240);
+        // Font names go into CSS, so letters, digits, spaces and dashes only.
+        self.font = self
+            .font
+            .chars()
+            .filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '-'))
+            .take(40)
+            .collect::<String>()
+            .trim()
+            .to_string();
+        for t in [&mut self.title, &mut self.subtitle] {
+            *t = t.chars().filter(|c| !c.is_control()).take(24).collect();
+        }
+        if self.background_file.len() > 1024 {
+            self.background_file.clear();
+        }
+    }
 }
 
 /// Themes the hub ships with ("custom" uses `UiCfg::custom_colors`).
@@ -170,6 +266,7 @@ impl Default for UiCfg {
             nav_order: NAV_BUTTONS.map(String::from).to_vec(),
             nav_hidden: Vec::new(),
             custom_colors: ThemeColors::default(),
+            look: Look::default(),
         }
     }
 }
@@ -402,6 +499,7 @@ impl AppConfig {
             ));
             self.ui.theme = "requiem".into();
         }
+        self.ui.look.sanitize();
         let def = ThemeColors::default();
         let c = &mut self.ui.custom_colors;
         for (v, d) in [
@@ -692,6 +790,7 @@ mod tests {
         assert_eq!(cfg.ui.theme, "requiem");
         assert_eq!(cfg.ui.custom_colors.accent, "#8e6ad6");
         assert_eq!(cfg.ui.custom_colors.text, "#AABBCC");
+        assert_eq!(cfg.ui.look, Look::default());
     }
 
     #[test]

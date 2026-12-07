@@ -101,7 +101,7 @@ Grab the newest build from **[Releases](https://github.com/SculkTech/requiem-hub
 - **Couch mode** for the TV and a controller (<kbd>Ctrl</kbd>+<kbd>B</kbd> or <kbd>Start</kbd>): games, deals and screenshots
 - **Quick launch**: <kbd>Ctrl</kbd>+<kbd>K</kbd>, type a name, Enter plays
 - **Games in common** with any Steam friend
-- **Themes**: Requiem, AE2 terminal, Steam dark, or your own colours
+- **Themes and looks**: Requiem, AE2 terminal, Steam dark, or your own colours; your own background picture or video, Wallpaper Engine wallpapers, a see-through window, fonts, size, corners, glass, compact mode, cover size and shareable theme files
 - **Backups** of saves (through Ludusavi), any folders, and the hub's own settings, collections and notes to a drive or cloud folder you pick
 - **Discord status** shows "Playing …" while a game runs
 - Pop any screen out to a second monitor, foldable side panel, keyboard shortcuts

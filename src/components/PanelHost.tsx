@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { uiScale } from "../lib/theme";
 import { dockPlace, panelHide, panelShow, type DockSlot, type PanelName } from "../lib/backend";
 
 type Box = { x: number; y: number; w: number; h: number };
@@ -21,7 +22,9 @@ function useTrackedBox(ref: RefObject<HTMLDivElement | null>, hidden: boolean | 
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const r = el.getBoundingClientRect();
-        show({ x: r.left, y: r.top, w: r.width, h: r.height });
+        // The page may be zoomed (Appearance → Size); native windows are placed in unzoomed pixels.
+        const z = uiScale;
+        show({ x: r.left * z, y: r.top * z, w: r.width * z, h: r.height * z });
       });
     };
     place();

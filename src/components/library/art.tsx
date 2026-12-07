@@ -20,6 +20,15 @@ export function onlineCovers(game: Game): string[] {
 /** Steam app id for store art: Steam games, and r2modman profiles of Steam games. */
 export const steamArtId = (g: Game) => (g.source === "steam" || g.source === "r2modman" ? g.nativeId : "");
 
+/** The first picture Cover would try, for colour picking. */
+export function coverUrl(game: Game): string | undefined {
+  if (game.coverPath) return coverSrc(game.coverPath);
+  const online = onlineCovers(game)[0];
+  if (online) return online;
+  const id = steamArtId(game);
+  return id ? `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/library_600x900.jpg` : undefined;
+}
+
 /** Local cover from Steam's cache, then Steam's CDN, then a text tile. */
 export function Cover({ game, wide, mini }: { game: Game; wide?: boolean; mini?: boolean }) {
   const sources = useMemo(() => {

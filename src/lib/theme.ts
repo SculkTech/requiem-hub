@@ -1,6 +1,10 @@
 import type { AppConfig } from "./types";
+import { DEFAULT_LOOK, uiZoom } from "./backend";
 
-/** Put a theme on the page: built-in ones are CSS blocks keyed by data-theme; the custom one feeds its five picks in as CSS variables. */
+/** The UI zoom (Settings → Appearance → Size). Native panels multiply their boxes by it. */
+export let uiScale = 1;
+
+/** Put a theme on the page: built-in ones are CSS blocks keyed by data-theme; the custom one feeds its five picks in as CSS variables. Then the Appearance extras. */
 export function applyTheme(ui: AppConfig["ui"]) {
   const root = document.documentElement;
   root.dataset.theme = ui.theme || "requiem";
@@ -16,6 +20,24 @@ export function applyTheme(ui: AppConfig["ui"]) {
     if (ui.theme === "custom" && /^#[0-9a-fA-F]{6}$/.test(v ?? "")) root.style.setProperty(k, v);
     else root.style.removeProperty(k);
   }
+
+  const look = { ...DEFAULT_LOOK, ...ui.look };
+  root.dataset.bg = look.background;
+  root.dataset.corners = look.corners;
+  root.dataset.density = look.compact ? "compact" : "normal";
+  root.dataset.motion = ui.reduce_motion ? "off" : look.quick_animations ? "quick" : "full";
+  root.style.setProperty("--glass", `${look.panel_opacity}%`);
+  root.style.setProperty("--blur", `${look.blur}px`);
+  root.style.setProperty("--cover", `${look.cover_size}px`);
+  if (look.font) root.style.setProperty("--font-sans", `"${look.font}", "Motiva Sans", Arial, sans-serif`);
+  else root.style.removeProperty("--font-sans");
+  const scale = look.text_scale / 100;
+  if (scale !== uiScale) {
+    uiScale = scale;
+    uiZoom(scale).catch(() => {});
+  }
+  accentOn = look.accent_from_cover;
+  if (!accentOn) setCoverAccent(null);
 }
 
 export const THEMES: { id: string; label: string; hint: string }[] = [
@@ -24,3 +46,61 @@ export const THEMES: { id: string; label: string; hint: string }[] = [
   { id: "steam", label: "Steam dark", hint: "Steam's navy and blue, with a green main button." },
   { id: "custom", label: "Custom", hint: "Pick your own five colours below." },
 ];
+
+const ACCENT_VARS = ["--color-tab", "--color-glow", "--color-tab-light", "--color-tab-dim"];
+let accentFor: string | null = null;
+let accentOn = false;
+
+/** Tint the accent (tabs, highlights) with the most colourful shade of a cover picture; null puts the theme's back. */
+export function setCoverAccent(url: string | null | undefined) {
+  const root = document.documentElement;
+  const clear = () => ACCENT_VARS.forEach((v) => root.style.removeProperty(v));
+  accentFor = accentOn ? (url ?? null) : null;
+  if (!accentFor || !url) return clear();
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onload = () => {
+    if (accentFor !== url) return;
+    try {
+      const c = document.createElement("canvas");
+      c.width = c.height = 24;
+      const g = c.getContext("2d", { willReadFrequently: true })!;
+      g.drawImage(img, 0, 0, 24, 24);
+      const px = g.getImageData(0, 0, 24, 24).data;
+      // Weight each pixel by how colourful it is, skipping near-black, near-white and greys.
+      let [r, gr, b, w] = [0, 0, 0, 0];
+      for (let i = 0; i < px.length; i += 4) {
+        const [pr, pg, pb] = [px[i], px[i + 1], px[i + 2]];
+        const max = Math.max(pr, pg, pb);
+        const min = Math.min(pr, pg, pb);
+        const sat = max ? (max - min) / max : 0;
+        if (max < 50 || min > 220 || sat < 0.25) continue;
+        const k = sat * sat;
+        [r, gr, b, w] = [r + pr * k, gr + pg * k, b + pb * k, w + k];
+      }
+      if (w < 1) return clear();
+      const [h, s] = toHs(r / w, gr / w, b / w);
+      const shade = (l: number) => `hsl(${h.toFixed(0)} ${Math.max(45, s).toFixed(0)}% ${l}%)`;
+      root.style.setProperty("--color-tab", shade(62));
+      root.style.setProperty("--color-glow", shade(62));
+      root.style.setProperty("--color-tab-light", shade(80));
+      root.style.setProperty("--color-tab-dim", shade(42));
+    } catch {
+      // The picture's server didn't allow reading it: keep the theme's accent.
+    }
+  };
+  img.src = url;
+}
+
+/** Hue (0-360) and saturation (0-100) of an RGB colour. */
+function toHs(r: number, g: number, b: number): [number, number] {
+  [r, g, b] = [r / 255, g / 255, b / 255];
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  if (max === min) return [0, 0];
+  const l = (max + min) / 2;
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s * 100];
+}

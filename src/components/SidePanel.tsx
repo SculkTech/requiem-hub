@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import type { TabId } from "../lib/types";
 import { useMusic } from "../lib/music";
+import { useLookArt } from "../lib/lookArt";
 
 /** The hub's mark: a brass gear with the teal eye in the middle. */
 function Mark({ size = 30 }: { size?: number }) {
@@ -93,8 +94,13 @@ export function SidePanel(props: {
   onLayout: (order: string[], hidden: string[]) => void;
   version: string;
   platform: string;
+  /** Appearance → side menu title and subtitle (empty = Requiem / Game hub). */
+  title?: string;
+  subtitle?: string;
 }) {
   const [editing, setEditing] = useState(false);
+  const [dragging, setDragging] = useState<string | null>(null);
+  const logo = useLookArt("logo");
   const playing = useMusic().playing;
 
   // A button that is new since you arranged them goes right after the one it follows by default.
@@ -134,9 +140,7 @@ export function SidePanel(props: {
         <button type="button" className="nav-icon" onClick={props.onCollapse} title="Unfold the side panel">
           <PanelLeftOpen size={18} />
         </button>
-        <div className="my-2">
-          <Mark size={28} />
-        </div>
+        <div className="my-2">{logo ? <img src={logo} alt="" className="side-logo h-7 w-7" /> : <Mark size={28} />}</div>
         <nav aria-label="Main" className="flex flex-col items-center gap-[4px]">
           {shown.map((n) => {
             const I = iconOf(n);
@@ -162,12 +166,12 @@ export function SidePanel(props: {
   return (
     <aside className="side-nav panel-slide relative z-10 flex h-full w-[236px] shrink-0 flex-col">
       <div className="side-brand flex items-center gap-[10px] px-[14px] pt-[14px] pb-[12px]">
-        <Mark />
+        {logo ? <img src={logo} alt="" className="side-logo h-9 w-9" /> : <Mark />}
         <div className="min-w-0 leading-none">
-          <div className="pixel text-[17px] text-brass-4" style={{ textShadow: "2px 2px 0 var(--color-brass-0)" }}>
-            Requiem
+          <div className="pixel truncate text-[17px] text-brass-4" style={{ textShadow: "2px 2px 0 var(--color-brass-0)" }}>
+            {props.title || "Requiem"}
           </div>
-          <div className="pixel mt-[5px] text-[9px] tracking-[0.42em] text-steel-3">Game hub</div>
+          <div className="pixel mt-[5px] truncate text-[9px] tracking-[0.42em] text-steel-3">{props.subtitle || "Game hub"}</div>
         </div>
         <button type="button" className="nav-icon ml-auto" onClick={props.onCollapse} title="Fold the side panel away">
           <PanelLeftClose size={18} />
@@ -184,7 +188,28 @@ export function SidePanel(props: {
           // A thin line between the screens and the actions, when they're in the default groups.
           const gap = !editing && n.id === "settings" && i > 0 ? <div className="side-section mt-3">App</div> : null;
           return (
-            <div key={n.id}>
+            <div
+              key={n.id}
+              draggable={editing}
+              onDragStart={(e) => {
+                e.dataTransfer.effectAllowed = "move";
+                e.dataTransfer.setData("text/plain", n.id);
+                setDragging(n.id);
+              }}
+              onDragEnd={() => setDragging(null)}
+              onDragOver={(e) => dragging && e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (dragging && dragging !== n.id) {
+                  const o = order.filter((id) => id !== dragging);
+                  o.splice(o.indexOf(n.id) + (order.indexOf(dragging) < order.indexOf(n.id) ? 1 : 0), 0, dragging);
+                  props.onLayout(o, props.hidden);
+                }
+                setDragging(null);
+              }}
+              className={editing ? `cursor-grab ${dragging === n.id ? "opacity-50" : ""}` : undefined}
+              title={editing ? "Drag to move" : undefined}
+            >
               {gap}
               <div className="flex items-center gap-1">
                 <button
