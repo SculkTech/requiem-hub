@@ -1,6 +1,6 @@
 // Shared shapes, mirroring spec §10.1. Rust has the same structs (serde camelCase).
 
-export type SourceKind = "steam" | "gog" | "curseforge" | "prism" | "modrinth" | "r2modman" | "itch" | "heroic" | "standalone" | "modtool";
+export type SourceKind = "steam" | "gog" | "curseforge" | "prism" | "modrinth" | "r2modman" | "itch" | "heroic" | "lutris" | "standalone" | "modtool";
 
 /** Modpack sources (they get the Mods list). */
 export const MINECRAFT: SourceKind[] = ["curseforge", "prism", "modrinth"];
@@ -128,7 +128,7 @@ export interface AppConfig {
   first_run_completed: boolean;
   browser: { mode: BrowserMode; firefox_path: string; custom_path: string; profile_dir: string; apply_user_chrome: boolean; close_with_hub: boolean };
   market: { enabled: boolean; source: "itad" | "direct"; region: string; allow_direct_endpoints: boolean; default_subview: "unified" | "steam" | "gog" };
-  discord: { drawer: boolean; rich_presence: boolean; show_game_name: boolean };
+  discord: { drawer: boolean; rich_presence: boolean; show_game_name: boolean; app_id: string };
   ui: {
     theme: string;
     reduce_motion: boolean;
@@ -147,6 +147,7 @@ export interface AppConfig {
     r2modman: { enabled: boolean; data_dir: string };
     itch: { enabled: boolean };
     heroic: { enabled: boolean };
+    lutris: { enabled: boolean };
     folders: Folder[];
     favorites: string[];
     hidden: string[];
@@ -189,4 +190,8 @@ export interface WishDeal {
   original?: string | null;
   discountPct: number;
   url: string;
+  compare?: PriceCompare | null;
 }
+
+export type ShopPrice = { shop: string; price: string; amount: number; regular: string | null; cut: number; url: string | null };
+export type PriceCompare = { steam: ShopPrice | null; gog: ShopPrice | null; best: ShopPrice | null; allTimeLow: ShopPrice | null; stores: number };

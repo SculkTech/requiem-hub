@@ -12,6 +12,7 @@ const STORE: Record<string, string> = {
   modrinth: "Minecraft",
   itch: "itch.io",
   heroic: "Heroic",
+  lutris: "Lutris",
   standalone: "Added by you",
 };
 const hrs = (m: number) => (m < 60 ? `${m} min` : `${Math.round(m / 60).toLocaleString()} h`);

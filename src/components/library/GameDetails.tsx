@@ -224,6 +224,7 @@ export function GameDetails({
         </p>
       )}
       {game.source === "modrinth" && <PackUpdate gameId={game.id} />}
+      {game.source === "curseforge" && <PackUpdate gameId={game.id} app="the CurseForge app" />}
       <LaunchOptions game={game} opts={launch} onSave={onLaunch} os={os} />
       {steamId && <AboutGame appId={steamId} />}
       {steamId && <AchievementsBox appId={steamId} />}

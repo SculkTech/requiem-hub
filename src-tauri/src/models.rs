@@ -13,6 +13,7 @@ pub enum SourceKind {
     R2modman,
     Itch,
     Heroic,
+    Lutris,
     Standalone,
     Modtool,
 }

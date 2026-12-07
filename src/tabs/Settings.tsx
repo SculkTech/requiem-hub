@@ -5,8 +5,10 @@ import {
   updateCheck,
   updateInstall,
   type UpdateInfo,
-  steamKeySet,
-  steamKeyStatus,
+  keySet,
+  keysStatus,
+  type KeyKind,
+  type KeySource,
   openInHubLink,
   dockLog,
   backupFolderAdd,
@@ -205,7 +207,8 @@ export function Settings({
                   onChange={(e) => setDraft((d) => ({ ...d, library: { ...d.library, steam: { ...d.library.steam, userdata_id: e.target.value.replace(/\D/g, "") } } }))}
                 />
               </label>
-              <SteamKey os={sys.os} />
+              <ApiKey kind="steam" os={sys.os} />
+              <ApiKey kind="curseforge" os={sys.os} />
             </>
           )}
           {cat === "library" && (
@@ -222,6 +225,14 @@ export function Settings({
                 onChange={(v) => setDraft((d) => ({ ...d, library: { ...d.library, heroic: { enabled: v } } }))}
                 hint="Epic, GOG and Amazon games installed with Heroic Games Launcher (normal or Flatpak). PLAY starts them through Heroic."
               />
+              {sys.os !== "windows" && (
+                <Toggle
+                  label="Read my Lutris and minigalaxy games"
+                  checked={draft.library.lutris?.enabled ?? true}
+                  onChange={(v) => setDraft((d) => ({ ...d, library: { ...d.library, lutris: { enabled: v } } }))}
+                  hint="Games installed with Lutris (normal or Flatpak) and native GOG games from minigalaxy. Read-only."
+                />
+              )}
             </div>
           )}
           {cat === "library" && (
@@ -297,6 +308,7 @@ export function Settings({
           {cat === "market" && (
             <>
               <Toggle label="Show the Market tab" checked={draft.market.enabled} onChange={(v) => set("market", { enabled: v })} />
+              <ApiKey kind="itad" os={sys.os} />
               <label className="mt-2 block text-[12px] text-steel-3">
                 Region (two-letter country code)
                 <input
@@ -314,6 +326,14 @@ export function Settings({
               <Toggle label="Show the Discord drawer" checked={draft.discord.drawer} onChange={(v) => set("discord", { drawer: v })} />
               <Toggle label='Show "Playing …" in Discord' checked={draft.discord.rich_presence} onChange={(v) => set("discord", { rich_presence: v })} />
               <Toggle label="Include the game name" checked={draft.discord.show_game_name} onChange={(v) => set("discord", { show_game_name: v })} />
+              <p className="mt-2 max-w-xl text-[12px] text-steel-3">
+                Shows while a game you started from the hub is running, and clears when it closes. Works for Steam games and games the hub starts itself (not ones started through
+                GOG Galaxy, Heroic or Lutris). Needs the Discord app open on this PC.
+              </p>
+              <label className="mt-3 block text-[12px] text-steel-3">
+                Discord application ID (the name your status shows under)
+                <input className="field mt-1 block w-64" value={draft.discord.app_id ?? ""} onChange={(e) => set("discord", { app_id: e.target.value.replace(/\D/g, "") })} />
+              </label>
             </>
           )}
           {cat === "about" && (
@@ -414,34 +434,66 @@ function Backups({ config, onConfig }: { config: AppConfig; onConfig: (c: AppCon
   );
 }
 
-/** Your Steam Web API key, for achievements and friends' activity. Saved in the system password store; the page never sees it again. */
-function SteamKey({ os }: { os: string }) {
-  const [saved, setSaved] = useState<boolean | null>(null);
+const KEY_INFO: Record<KeyKind, { title: string; what: string; url: string; site: string; extra?: string }> = {
+  steam: {
+    title: "Steam Web API key",
+    what: "Turns on achievements and friends' activity.",
+    url: "https://steamcommunity.com/dev/apikey",
+    site: "steamcommunity.com/dev/apikey",
+    extra: 'Any domain name works, like "localhost". Your Steam profile\'s game details and friends list need to be visible to friends or the public.',
+  },
+  itad: {
+    title: "IsThereAnyDeal API key",
+    what: "Compares your wishlist's Steam prices with GOG and other stores in Market → Deals.",
+    url: "https://isthereanydeal.com/apps/my/",
+    site: "isthereanydeal.com/apps/my",
+    extra: "Sign in, press Register app (any name), and copy its API key.",
+  },
+  curseforge: {
+    title: "CurseForge API key",
+    what: "Checks your CurseForge modpacks for updates.",
+    url: "https://console.curseforge.com/",
+    site: "console.curseforge.com",
+    extra: "CurseForge has to approve the key, which can take a few days.",
+  },
+};
+
+/** One of your API keys. Saved in the system password store; the page never sees it again. */
+function ApiKey({ kind, os }: { kind: KeyKind; os: string }) {
+  const info = KEY_INFO[kind];
+  const [source, setSource] = useState<KeySource | null>(null);
   const [text, setText] = useState("");
   const [note, setNote] = useState("");
+  const refresh = () =>
+    keysStatus()
+      .then((k) => setSource(k[kind]))
+      .catch(() => setSource("none"));
   useEffect(() => {
-    steamKeyStatus()
-      .then(setSaved)
-      .catch(() => setSaved(false));
-  }, []);
+    refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind]);
+  const saved = source === "mine";
   const store = (k: string) =>
-    steamKeySet(k)
+    keySet(kind, k)
       .then((ok) => {
-        setSaved(ok);
         setText("");
         setNote(ok ? "Key saved." : "Key removed.");
+        refresh();
       })
       .catch((e) => setNote(errorText(e)));
   return (
     <div className="mt-6 max-w-xl">
-      <div className="side-label">Steam Web API key</div>
+      <div className="side-label">
+        {info.title}
+        {source === "mine" ? " · yours" : source === "builtin" ? " · built in" : ""}
+      </div>
       <p className="text-[12px] text-steel-3">
-        Turns on achievements and friends&apos; activity. Get a free key at{" "}
-        <button type="button" className="underline hover:text-bone" onClick={() => openInHubLink("https://steamcommunity.com/dev/apikey")}>
-          steamcommunity.com/dev/apikey
-        </button>{" "}
-        (any domain name works, like &quot;localhost&quot;). It&apos;s kept in {os === "windows" ? "Windows Credential Manager" : "your system keyring"}, never in a file. Your
-        Steam profile&apos;s game details and friends list need to be visible to friends or the public.
+        {info.what} Get a free key at{" "}
+        <button type="button" className="underline hover:text-bone" onClick={() => openInHubLink(info.url)}>
+          {info.site}
+        </button>
+        . {info.extra} It&apos;s kept in {os === "windows" ? "Windows Credential Manager" : "your system keyring"}, never in a file.
+        {source === "builtin" && " This copy of the hub has a built-in key, so this works already; a key you save here is used instead."}
       </p>
       <div className="mt-2 flex items-center gap-2">
         <input

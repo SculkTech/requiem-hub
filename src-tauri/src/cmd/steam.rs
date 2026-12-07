@@ -62,16 +62,21 @@ pub(crate) async fn steam_friends(app: AppHandle) -> CmdResult<Vec<steamweb::Fri
     blocking(move || steamweb::friends(&key, me)).await
 }
 
-/// Whether a Steam Web API key is saved (the key itself never goes to the page).
+/// Where each API key comes from: "mine", "builtin" or "none" (never the keys themselves).
 #[tauri::command]
-pub(crate) async fn steam_key_status() -> bool {
-    tauri::async_runtime::spawn_blocking(|| steamweb::key().is_some())
-        .await
-        .unwrap_or(false)
+pub(crate) async fn keys_status() -> std::collections::HashMap<String, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        secrets::KINDS
+            .iter()
+            .map(|(k, _)| (k.to_string(), secrets::source(k).to_string()))
+            .collect()
+    })
+    .await
+    .unwrap_or_default()
 }
 
-/// Save your Steam Web API key in the system password store (empty = forget it).
+/// Save one of your API keys in the system password store (empty = forget it).
 #[tauri::command]
-pub(crate) async fn steam_key_set(key: String) -> CmdResult<bool> {
-    blocking(move || steamweb::set_key(&key).map(|_| steamweb::key().is_some())).await
+pub(crate) async fn key_set(kind: String, key: String) -> CmdResult<bool> {
+    blocking(move || secrets::set(&kind, &key).map(|_| secrets::source(&kind) == "mine")).await
 }

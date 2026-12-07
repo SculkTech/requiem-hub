@@ -76,13 +76,19 @@ pub struct DiscordCfg {
     pub drawer: bool,
     pub rich_presence: bool,
     pub show_game_name: bool,
+    /// Your Discord application's id (public, not a secret) for "Playing ...".
+    pub app_id: String,
 }
+/// The "Requiem Hub" Discord application (its id is public; it only names the status).
+pub const DEFAULT_DISCORD_APP: &str = "1579302704759705720";
+
 impl Default for DiscordCfg {
     fn default() -> Self {
         Self {
             drawer: true,
             rich_presence: true,
             show_game_name: true,
+            app_id: DEFAULT_DISCORD_APP.into(),
         }
     }
 }
@@ -247,6 +253,7 @@ pub struct LibraryCfg {
     pub r2modman: R2modmanCfg,
     pub itch: GogCfg,
     pub heroic: GogCfg,
+    pub lutris: GogCfg,
     pub folders: Vec<FolderCfg>,
     /// Game ids you marked as favorites (shown with a gear).
     pub favorites: Vec<String>,
@@ -482,6 +489,10 @@ impl AppConfig {
             !f.name.is_empty() && !f.path.is_empty() && names.insert(f.name.to_lowercase())
         });
         self.backups.folders.truncate(50);
+        let id = self.discord.app_id.trim();
+        if !(id.len() >= 15 && id.len() <= 22 && id.chars().all(|c| c.is_ascii_digit())) {
+            self.discord.app_id = DEFAULT_DISCORD_APP.into();
+        }
         self.library.launch.retain(|id, o| {
             o.args = o
                 .args

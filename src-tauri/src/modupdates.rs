@@ -112,6 +112,55 @@ pub fn modrinth_pack_update(
     Ok(pack_update_from(list, installed_version_id))
 }
 
+/// A CurseForge pack's update (your CurseForge API key): (installed file, newest file), if newer.
+pub fn curseforge_pack_update(
+    key: &str,
+    addon_id: u64,
+    installed_file: u64,
+    installed_name: &str,
+) -> Result<Option<(String, String)>, String> {
+    let mut resp = ureq::get(&format!("https://api.curseforge.com/v1/mods/{addon_id}"))
+        .header("x-api-key", key)
+        .header("Accept", "application/json")
+        .call()
+        .map_err(|e| match e {
+            ureq::Error::StatusCode(401 | 403) => {
+                "CurseForge didn't accept the API key.".to_string()
+            }
+            e => format!("Couldn't reach CurseForge ({e})"),
+        })?;
+    let v: Value = resp.body_mut().read_json().map_err(|e| e.to_string())?;
+    Ok(cf_update_from(&v, installed_file, installed_name))
+}
+
+fn cf_update_from(
+    v: &Value,
+    installed_file: u64,
+    installed_name: &str,
+) -> Option<(String, String)> {
+    let d = v.get("data")?;
+    let main = d.get("mainFileId")?.as_u64()?;
+    if main == installed_file || main == 0 {
+        return None;
+    }
+    let newest = d
+        .get("latestFiles")
+        .and_then(Value::as_array)
+        .and_then(|a| {
+            a.iter()
+                .find(|f| f.get("id").and_then(Value::as_u64) == Some(main))
+        })
+        .and_then(|f| f.get("displayName").and_then(Value::as_str))
+        .unwrap_or("a newer version")
+        .to_string();
+    let installed = if installed_name.is_empty() {
+        "your version".to_string()
+    } else {
+        installed_name.to_string()
+    };
+    Some((installed, newest))
+}
+
 fn pack_update_from(list: &[Value], installed_id: &str) -> Option<(String, String)> {
     let name = |x: &Value| {
         x.get("version_number")
@@ -134,6 +183,16 @@ fn pack_update_from(list: &[Value], installed_id: &str) -> Option<(String, Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn curseforge_main_file_newer() {
+        let v = serde_json::json!({"data": {"mainFileId": 9, "latestFiles": [{"id": 9, "displayName": "Pack 2.0"}]}});
+        assert_eq!(
+            cf_update_from(&v, 5, "Pack 1.0"),
+            Some(("Pack 1.0".into(), "Pack 2.0".into()))
+        );
+        assert_eq!(cf_update_from(&v, 9, "Pack 2.0"), None);
+    }
     use serde_json::json;
 
     #[test]

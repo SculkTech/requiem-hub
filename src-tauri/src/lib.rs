@@ -7,16 +7,20 @@ mod dock;
 mod firefox;
 mod gog;
 mod heroic;
+mod itad;
 mod itch;
 mod launchopts;
+mod lutris;
 mod market;
 mod minecraft;
 mod models;
 mod modupdates;
 mod panels;
+mod presence;
 mod r2modman;
 mod rimworld;
 mod screenshots;
+mod secrets;
 mod soundtracks;
 mod steam;
 mod steamweb;
@@ -197,8 +201,8 @@ pub fn run() {
             steam_news,
             steam_achievements,
             steam_friends,
-            steam_key_status,
-            steam_key_set,
+            keys_status,
+            key_set,
             dock_place,
             dock_undock
         ])

@@ -1,6 +1,5 @@
 //! Steam Web API: game news (no key), and achievements and friends' activity
-//! (your own Steam Web API key, kept in the system's password store, never in
-//! config.toml or the repo).
+//! (your own Steam Web API key, see secrets.rs).
 
 use serde::Serialize;
 use serde_json::Value;
@@ -8,40 +7,9 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 const UA: &str = "RequiemHub/0.1 (personal game library)";
-const KEY_SERVICE: &str = "Requiem Hub";
-const KEY_USER: &str = "steam-web-api-key";
-
-// ---------- the API key (password store) ----------
-
-fn entry() -> Result<keyring::Entry, String> {
-    keyring::Entry::new(KEY_SERVICE, KEY_USER)
-        .map_err(|e| format!("Password store unavailable ({e})"))
-}
-
 /// Your Steam Web API key, if you saved one.
 pub fn key() -> Option<String> {
-    entry().ok()?.get_password().ok().filter(|k| valid_key(k))
-}
-
-/// Steam Web API keys are 32 hex characters.
-pub fn valid_key(k: &str) -> bool {
-    k.len() == 32 && k.chars().all(|c| c.is_ascii_hexdigit())
-}
-
-/// Save (or, with an empty string, forget) the key.
-pub fn set_key(k: &str) -> Result<(), String> {
-    let k = k.trim();
-    let e = entry()?;
-    if k.is_empty() {
-        return match e.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(err) => Err(err.to_string()),
-        };
-    }
-    if !valid_key(k) {
-        return Err("That doesn't look like a Steam Web API key (32 letters and numbers).".into());
-    }
-    e.set_password(k).map_err(|e| e.to_string())
+    crate::secrets::get("steam")
 }
 
 fn get(url: &str, query: &[(&str, String)]) -> Result<Value, String> {
@@ -365,11 +333,5 @@ mod tests {
         let f = parse_summaries(&v);
         assert_eq!(f[0].game.as_deref(), Some("RimWorld"));
         assert_eq!(f[1].status, "offline");
-    }
-
-    #[test]
-    fn key_shape() {
-        assert!(valid_key("0123456789ABCDEF0123456789abcdef"));
-        assert!(!valid_key("short"));
     }
 }

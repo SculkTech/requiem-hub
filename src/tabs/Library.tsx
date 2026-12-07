@@ -10,7 +10,7 @@ import { SoundtrackList, SoundtrackTile } from "../components/library/Soundtrack
 import { FriendsActivity } from "../components/library/FriendsActivity";
 import { coverSrc, customGameAdd } from "../lib/backend";
 
-type Filter = "all" | "favorites" | "hidden" | "soundtracks" | "steam" | "gog" | "itch" | "heroic" | "minecraft" | "standalone";
+type Filter = "all" | "favorites" | "hidden" | "soundtracks" | "steam" | "gog" | "itch" | "heroic" | "lutris" | "minecraft" | "standalone";
 const SOURCES: { id: Filter; label: string }[] = [
   { id: "all", label: "All" },
   { id: "favorites", label: "Favorites" },
@@ -18,6 +18,7 @@ const SOURCES: { id: Filter; label: string }[] = [
   { id: "gog", label: "GOG" },
   { id: "itch", label: "itch.io" },
   { id: "heroic", label: "Heroic" },
+  { id: "lutris", label: "Lutris" },
   { id: "minecraft", label: "Minecraft" },
   { id: "standalone", label: "My games" },
   { id: "soundtracks", label: "Soundtracks" },

@@ -1,9 +1,10 @@
 name: build
 
-# Run it by hand from the Actions tab (or push a v* tag). It always uploads the
-# installers as run artifacts. When the TAURI_SIGNING_PRIVATE_KEY secret is set,
-# it also publishes a signed GitHub release "v<version>" with latest.json, which
-# is what the hub's "Check for updates" reads.
+# Run it by hand from the Actions tab (or push a v* tag). It publishes a GitHub
+# release "v<version>" with the installers (and also uploads them as run
+# artifacts). When the TAURI_SIGNING_PRIVATE_KEY secret is set, the release is
+# also signed and gets latest.json, which "Check for updates" reads.
+# No API keys are ever built in: people add their own in Settings.
 on:
   push:
     tags: ["v*"]
@@ -23,6 +24,11 @@ jobs:
     runs-on: ${{ matrix.platform }}
     env:
       HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+      # Built-in API keys (optional). build.rs scrambles them into the program;
+      # a key typed in the hub's Settings always wins.
+      RH_STEAM_KEY: ${{ secrets.STEAM_API_KEY }}
+      RH_ITAD_KEY: ${{ secrets.ITAD_API_KEY }}
+      RH_CURSEFORGE_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
     steps:
       - uses: actions/checkout@v5
       - name: Linux build packages
@@ -51,9 +57,18 @@ jobs:
           prerelease: false
           includeUpdaterJson: true
           args: ${{ matrix.args }} --config src-tauri/tauri.updater.conf.json
-      - name: Build only (no update key yet)
+      - name: Build and publish the release (no update key)
         if: env.HAS_KEY != 'true'
-        run: npx tauri build ${{ matrix.args }}
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: v__VERSION__
+          releaseName: "Requiem Hub v__VERSION__"
+          releaseBody: "Download the installer for your system below. Windows: the -setup.exe. Linux: the .AppImage (or .deb / .rpm). Your API keys are never in these files: you add them in Settings, and they stay in your system's password store."
+          releaseDraft: false
+          prerelease: false
+          args: ${{ matrix.args }}
       - name: Upload installers
         uses: actions/upload-artifact@v6
         with:

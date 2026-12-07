@@ -28,6 +28,8 @@ pub struct Deal {
     pub original: Option<String>,
     pub discount_pct: u32,
     pub url: String,
+    /// Other stores' prices (IsThereAnyDeal, when you saved a key).
+    pub compare: Option<crate::itad::Compare>,
 }
 
 const UA: &str = "RequiemHub/0.1 (personal game library)";
@@ -112,6 +114,7 @@ fn parse_items(v: &Value) -> Vec<Deal> {
                 original: s("formatted_original_price").filter(|_| discount > 0),
                 discount_pct: discount,
                 url: format!("https://store.steampowered.com/app/{appid}/"),
+                compare: None,
             })
         })
         .collect()

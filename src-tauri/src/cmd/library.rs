@@ -80,6 +80,10 @@ pub(crate) async fn library_scan(app: AppHandle) -> CmdResult<LibraryResult> {
         if lib.heroic.enabled {
             found.add(heroic::scan(), None);
         }
+        if lib.lutris.enabled {
+            let (g, w) = lutris::scan();
+            found.add(g, w);
+        }
         let r2 = if lib.r2modman.enabled {
             r2modman::scan(&lib.r2modman.data_dir)
         } else {
@@ -227,6 +231,49 @@ pub(crate) fn game_launch(
     game_id: String,
     tool_id: Option<String>,
 ) -> CmdResult<()> {
+    let via_tool = tool_id
+        .as_deref()
+        .is_some_and(|t| !t.is_empty() && t != "default");
+    let (game, pid) = launch_game(&app, &hub, game_id, tool_id)?;
+    // Discord "Playing ..." (only when we can tell when the game closes).
+    let d = hub.cfg().discord;
+    if d.rich_presence && !via_tool {
+        let watch = match (game.source, pid) {
+            (SourceKind::Steam, _) => game.native_id.parse().ok().map(presence::Watch::SteamApp),
+            (_, Some(pid)) => Some(presence::Watch::Pid(pid)),
+            _ => None,
+        };
+        if let Some(w) = watch {
+            let image = game
+                .header_url
+                .clone()
+                .or_else(|| game.cover_url.clone())
+                .or_else(|| {
+                    (game.source == SourceKind::Steam).then(|| {
+                        format!(
+                            "https://cdn.cloudflare.steamstatic.com/steam/apps/{}/header.jpg",
+                            game.native_id
+                        )
+                    })
+                });
+            presence::start(
+                d.app_id,
+                d.show_game_name.then(|| game.title.clone()),
+                image,
+                w,
+            );
+        }
+    }
+    Ok(())
+}
+
+/// Start a game; returns it and the process id when the hub started a program itself.
+fn launch_game(
+    app: &AppHandle,
+    hub: &Hub,
+    game_id: String,
+    tool_id: Option<String>,
+) -> CmdResult<(Game, Option<u32>)> {
     let game = hub
         .games
         .lock()
@@ -250,22 +297,23 @@ pub(crate) fn game_launch(
         } else {
             Vec::new()
         };
-        return launch_tool(&hub, &tid, &args).map(|_| ());
+        return launch_tool(hub, &tid, &args).map(|_| (game, None));
     }
     if game.source == SourceKind::R2modman {
-        if let Some(spec) = r2modman_modded(&hub, &game)? {
+        if let Some(spec) = r2modman_modded(hub, &game)? {
             return tools::spawn(&spec)
-                .map(|_| ())
+                .map(|_| (game, None))
                 .map_err(|e| err("IO", format!("Could not start Steam: {e}")));
         }
     }
     let cfg = hub.cfg();
     let Some(opts) = cfg.library.launch.get(&game.id) else {
-        return match &game.launch {
-            LaunchSpec::Uri { uri } => open_uri(&app, uri),
-            LaunchSpec::Tool { tool_id, args } => launch_tool(&hub, tool_id, args).map(|_| ()),
-            spec => tools::spawn(spec).map(|_| ()).map_err(|e| err("IO", e)),
-        };
+        let pid = match &game.launch {
+            LaunchSpec::Uri { uri } => open_uri(app, uri).map(|_| None),
+            LaunchSpec::Tool { tool_id, args } => launch_tool(hub, tool_id, args).map(|_| None),
+            spec => tools::spawn(spec).map(Some).map_err(|e| err("IO", e)),
+        }?;
+        return Ok((game, pid));
     };
     // Your launch options for this game (hub launches only).
     let is_steam = game.source == SourceKind::Steam;
@@ -302,7 +350,7 @@ pub(crate) fn game_launch(
                 .first()
                 .cloned()
                 .ok_or_else(|| err("NOT_FOUND", "Proton needs Steam installed."))?;
-            prefix = (script, proton_prefix(&app, &game.id)?, client);
+            prefix = (script, proton_prefix(app, &game.id)?, client);
             Some((prefix.0.as_path(), prefix.1.as_path(), prefix.2.as_path()))
         }
         _ => None,
@@ -314,17 +362,19 @@ pub(crate) fn game_launch(
         steam_cmd,
         proton,
     );
-    match &p.spec {
-        LaunchSpec::Uri { uri } => open_uri(&app, uri),
+    let pid = match &p.spec {
+        LaunchSpec::Uri { uri } => open_uri(app, uri).map(|_| None),
         LaunchSpec::Tool { tool_id, args } => {
             let mut a = args.clone();
             a.extend(launchopts::split_args(&opts.args));
-            launch_tool(&hub, tool_id, &a).map(|_| ())
+            launch_tool(hub, tool_id, &a).map(|_| None)
         }
+        // Steam started with -applaunch exits right away; the game is followed through Steam instead.
         spec => tools::spawn_with(spec, &p.env, p.cwd.as_deref())
-            .map(|_| ())
+            .map(|pid| (!is_steam).then_some(pid))
             .map_err(|e| err("IO", e)),
-    }
+    }?;
+    Ok((game, pid))
 }
 
 /// How to call Steam with arguments: steam.exe, the `steam` command, or the Steam Flatpak.

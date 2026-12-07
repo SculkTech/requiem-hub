@@ -9,7 +9,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   first_run_completed: false,
   browser: { mode: "builtin", firefox_path: "", custom_path: "", profile_dir: "", apply_user_chrome: true, close_with_hub: false },
   market: { enabled: true, source: "itad", region: "US", allow_direct_endpoints: false, default_subview: "unified" },
-  discord: { drawer: true, rich_presence: true, show_game_name: true },
+  discord: { drawer: true, rich_presence: true, show_game_name: true, app_id: "1579302704759705720" },
   ui: {
     theme: "requiem",
     reduce_motion: false,
@@ -28,6 +28,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     r2modman: { enabled: true, data_dir: "" },
     itch: { enabled: true },
     heroic: { enabled: true },
+    lutris: { enabled: true },
     folders: [],
     favorites: [],
     custom: [],
@@ -226,7 +227,39 @@ export async function modsOpenFolder(gameId: string): Promise<void> {
 
 /** The user's Steam wishlist with current prices. */
 export async function marketWishlist(): Promise<WishDeal[]> {
-  if (!inTauri()) return [];
+  if (!inTauri()) {
+    const sp = (shop: string, amount: number, regular: number, url = true) => ({
+      shop,
+      price: "$" + amount.toFixed(2),
+      amount,
+      regular: "$" + regular.toFixed(2),
+      cut: Math.round((1 - amount / regular) * 100),
+      url: url ? "https://isthereanydeal.com/" : null,
+    });
+    const low = (amount: number) => ({ ...sp("All-time low", amount, amount, false), regular: null, cut: 0 });
+    return [
+      {
+        id: "steam:233860",
+        title: "Kenshi",
+        store: "steam",
+        price: "$14.99",
+        original: "$29.99",
+        discountPct: 50,
+        url: "https://store.steampowered.com/app/233860/",
+        compare: { steam: sp("Steam", 14.99, 29.99), gog: sp("GOG", 11.99, 29.99), best: sp("Fanatical", 10.49, 29.99), allTimeLow: low(8.99), stores: 6 },
+      },
+      {
+        id: "steam:427520",
+        title: "Factorio",
+        store: "steam",
+        price: "$35.00",
+        discountPct: 0,
+        url: "https://store.steampowered.com/app/427520/",
+        compare: { steam: sp("Steam", 35, 35), gog: sp("GOG", 35, 35), best: sp("Steam", 35, 35), allTimeLow: low(35), stores: 2 },
+      },
+      { id: "steam:1", title: "No key game", store: "steam", price: "$9.99", discountPct: 0, url: "https://store.steampowered.com/" },
+    ];
+  }
   return invoke<WishDeal[]>("market_wishlist");
 }
 
@@ -436,13 +469,17 @@ export async function steamFriends(): Promise<Friend[]> {
     ];
   return invoke<Friend[]>("steam_friends");
 }
-export async function steamKeyStatus(): Promise<boolean> {
-  if (!inTauri()) return true;
-  return invoke<boolean>("steam_key_status");
+/** Your own API keys, kept in the system password store. The page only learns whether each is saved. */
+export type KeyKind = "steam" | "itad" | "curseforge";
+/** Where each key comes from: yours (Settings), built into this copy, or none. */
+export type KeySource = "mine" | "builtin" | "none";
+export async function keysStatus(): Promise<Record<KeyKind, KeySource>> {
+  if (!inTauri()) return { steam: "builtin", itad: "mine", curseforge: "none" };
+  return invoke<Record<KeyKind, KeySource>>("keys_status");
 }
-export async function steamKeySet(key: string): Promise<boolean> {
+export async function keySet(kind: KeyKind, key: string): Promise<boolean> {
   if (!inTauri()) return key.length > 0;
-  return invoke<boolean>("steam_key_set", { key });
+  return invoke<boolean>("key_set", { kind, key });
 }
 
 /** Ask the hub to open a link in its own Browser tab (or the system browser, per Settings). */

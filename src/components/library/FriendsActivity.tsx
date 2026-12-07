@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { steamFriends, steamKeyStatus, type Friend } from "../../lib/backend";
+import { keysStatus, steamFriends, type Friend } from "../../lib/backend";
 
 /** Steam friends who are online, players first; click one playing a game you own to select it. */
 export function FriendsActivity({ owned, onPick }: { owned: Set<string>; onPick: (gameId: string) => void }) {
@@ -7,8 +7,8 @@ export function FriendsActivity({ owned, onPick }: { owned: Set<string>; onPick:
   useEffect(() => {
     let live = true;
     const load = () =>
-      steamKeyStatus()
-        .then((ok) => (ok ? steamFriends() : []))
+      keysStatus()
+        .then((k) => (k.steam !== "none" ? steamFriends() : []))
         .then((f) => live && setFriends(f))
         .catch(() => live && setFriends([]));
     load();
