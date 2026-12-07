@@ -65,7 +65,7 @@ pub fn news(appid: u64) -> Result<Vec<NewsItem>, String> {
         "https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/",
         &[
             ("appid", appid.to_string()),
-            ("count", "8".into()),
+            ("count", "15".into()),
             ("maxlength", "300".into()),
             ("format", "json".into()),
         ],
@@ -93,10 +93,28 @@ fn parse_news(v: &Value) -> Vec<NewsItem> {
                         summary: clean(&s("contents")),
                     }
                 })
-                .filter(|n| !n.title.is_empty())
+                .filter(|n| {
+                    !n.title.is_empty() && latin_script(&n.title) && latin_script(&n.summary)
+                })
+                .take(8)
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// Steam's news feed has every language a developer posts in (the Steam client hides the
+/// ones not in your language). Keep posts written mostly in Latin letters, so a Russian or
+/// Chinese announcement doesn't show up in English What's New.
+fn latin_script(s: &str) -> bool {
+    let (mut latin, mut other) = (0, 0);
+    for c in s.chars().filter(|c| c.is_alphabetic()) {
+        if c.is_ascii_alphabetic() || ('\u{C0}'..='\u{24F}').contains(&c) {
+            latin += 1;
+        } else {
+            other += 1;
+        }
+    }
+    other * 4 <= latin + other
 }
 
 /// Plain text from a news post (it mixes HTML, BBCode and Steam image placeholders).
@@ -425,6 +443,17 @@ mod tests {
         assert_eq!(n.len(), 1);
         assert_eq!(n[0].summary, "Fixes Crash & lag fixed");
         assert_eq!(n[0].date, 5);
+    }
+
+    #[test]
+    fn news_skips_other_scripts() {
+        let v = json!({"appnews":{"newsitems":[
+            {"title":"Для Ready or Not вышло дополнение The Fifth Gate","contents":"Новое дополнение уже доступно"},
+            {"title":"The Fifth Gate is out","contents":"Café update, new maps"},
+            {"title":"《Ready or Not》新DLC","contents":"现已推出"}]}});
+        let n = parse_news(&v);
+        assert_eq!(n.len(), 1);
+        assert_eq!(n[0].title, "The Fifth Gate is out");
     }
 
     #[test]

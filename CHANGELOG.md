@@ -2,6 +2,10 @@
 
 Each GitHub release shows its own section from this file.
 
+## v0.0.33
+
+- **What's New is in your language**: Steam's news feed includes posts in every language a developer writes in, so a Russian Ready or Not post showed up. Posts written mostly in other alphabets (Cyrillic, Chinese and so on) are now skipped.
+
 ## v0.0.32
 
 - **My music is now a full music app**: Albums, Artists, Songs, Playlists and Queue views.
