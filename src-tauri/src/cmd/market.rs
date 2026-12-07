@@ -100,3 +100,71 @@ pub(crate) async fn steam_app_info(app: AppHandle, app_id: String) -> CmdResult<
         .map_err(|e| err("IO", e.to_string()))?
         .map_err(|e| err("NETWORK", e))
 }
+
+/// Your GOG wishlist, through the GOG Store tab's sign-in, with prices from IsThereAnyDeal.
+#[tauri::command]
+pub(crate) async fn gog_wishlist(
+    app: AppHandle,
+    window: tauri::Window,
+) -> CmdResult<Vec<market::Deal>> {
+    let panel = panels::get(&app, &window, panels::Kind::Gog)
+        .ok_or_else(|| err("NOT_FOUND", "Open the GOG Store tab and sign in first."))?;
+    let url = tauri::Url::parse("https://embed.gog.com/").map_err(|e| err("IO", e.to_string()))?;
+    let cookies = panel
+        .cookies_for_url(url)
+        .map_err(|e| err("IO", e.to_string()))?;
+    let cookie = cookies
+        .iter()
+        .map(|c| format!("{}={}", c.name(), c.value()))
+        .collect::<Vec<_>>()
+        .join("; ");
+    if cookie.is_empty() {
+        return Err(err("NOT_FOUND", "Sign in on the GOG Store tab first."));
+    }
+    let region = app.state::<Hub>().cfg().market.region;
+    tauri::async_runtime::spawn_blocking(move || -> Result<Vec<market::Deal>, String> {
+        let mut deals = market::gog_wishlist(&cookie)?;
+        if let Some(key) = secrets::get("itad") {
+            let titles: Vec<String> = deals.iter().map(|d| d.title.clone()).collect();
+            if let Ok(mut c) = itad::compare_titles(&key, &titles, &region) {
+                for d in &mut deals {
+                    d.compare = c.remove(&d.title);
+                    if let Some(g) = d.compare.as_ref().and_then(|c| c.gog.clone()) {
+                        d.price = Some(g.price);
+                        d.original = g.regular.filter(|_| g.cut > 0);
+                        d.discount_pct = g.cut;
+                    }
+                }
+            }
+        }
+        Ok(deals)
+    })
+    .await
+    .map_err(|e| err("IO", e.to_string()))?
+    .map_err(|e| err("NETWORK", e))
+}
+
+/// Live Humble, Fanatical and other bundles that have games from your wishlists.
+/// `games` = (IsThereAnyDeal id, title) pairs from the Deals page.
+#[tauri::command]
+pub(crate) async fn deal_bundles(
+    app: AppHandle,
+    games: Vec<(String, String)>,
+) -> CmdResult<Vec<itad::Bundle>> {
+    let key = secrets::get("itad").ok_or_else(|| {
+        err(
+            "NOT_FOUND",
+            "Bundles need an IsThereAnyDeal key (Settings → Market).",
+        )
+    })?;
+    let region = app.state::<Hub>().cfg().market.region;
+    let games: Vec<(String, String)> = games
+        .into_iter()
+        .filter(|(id, _)| {
+            !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+        })
+        .collect();
+    tauri::async_runtime::spawn_blocking(move || itad::bundles(&key, &games, &region))
+        .await
+        .map_err(|e| err("IO", e.to_string()))
+}

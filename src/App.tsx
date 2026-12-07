@@ -277,7 +277,7 @@ export default function App() {
           initialSelected={focusGame}
         />
       )}
-      {tab === "market" && <Market suspended={wizard || couch} onError={showError} />}
+      {tab === "market" && <Market games={library?.games ?? []} suspended={wizard || couch} onError={showError} />}
       {tab === "mods" && <Mods games={library?.games ?? []} tools={tools} canDock={sys.os === "windows"} suspended={wizard || couch} onError={showError} />}
       {tab === "gallery" && (
         <Gallery

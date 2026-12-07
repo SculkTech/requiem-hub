@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 
-import type { ShopPrice, Store, WishDeal } from "../lib/types";
-import { errorText, itadStatus, marketWishlist, priceHistory, type PriceHistory } from "../lib/backend";
+import type { Game, ShopPrice, Store, WishDeal } from "../lib/types";
+import { errorText, gogWishlist, itadStatus, marketWishlist, priceHistory, type PriceHistory } from "../lib/backend";
+import { Bundles } from "../components/market/Bundles";
+import { SaleCalendar } from "../components/market/SaleCalendar";
 import { StepChart } from "../components/Charts";
 
 import { SmallButton } from "../components/Slab";
@@ -69,10 +71,12 @@ function WishTile({
   const c = deal.compare;
   const rows = c ? ([c.steam, c.gog, c.best && c.best.shop !== "Steam" && c.best.shop !== "GOG" ? c.best : null].filter(Boolean) as ShopPrice[]) : [];
   const cheapest = rows.length ? Math.min(...rows.map((r) => r.amount)) : null;
-  const cheaperElsewhere = c?.steam && c.best && c.best.amount < c.steam.amount - 0.005;
+  const home = deal.store === "gog" ? c?.gog : c?.steam;
+  const cheaperElsewhere = home && c?.best && c.best.amount < home.amount - 0.005;
+  const lowest = !!(c?.best && c.allTimeLow && c.best.amount <= c.allTimeLow.amount + 0.005 && (c.best.cut > 0 || deal.discountPct > 0));
   return (
     <div className="slot flex flex-col text-left">
-      <button type="button" onClick={() => onOpen(deal.url)} title="Open the Steam store page" className="block">
+      <button type="button" onClick={() => onOpen(deal.url)} title={deal.store === "gog" ? "Open the GOG store page" : "Open the Steam store page"} className="block">
         {deal.image && !imgFailed ? (
           <img src={deal.image} alt="" loading="lazy" onError={() => setImgFailed(true)} className="block aspect-[460/215] w-full object-cover" />
         ) : (
@@ -82,7 +86,13 @@ function WishTile({
       <div className="flex flex-1 flex-col gap-2 p-2">
         <div className="flex items-center gap-2">
           <span className="truncate text-[13px] text-bone">{deal.title}</span>
-          {cheaperElsewhere && <span className="ml-auto shrink-0 rounded bg-brass-2 px-1.5 text-[10px] text-ink">Cheaper at {c!.best!.shop}</span>}
+          {deal.store === "gog" && <span className="tag shrink-0 px-1 text-[10px]">GOG</span>}
+          {lowest && (
+            <span className="ml-auto shrink-0 rounded bg-[#33b5a0] px-1.5 text-[10px] text-ink" title="Today's best price matches the lowest ever seen">
+              Lowest ever
+            </span>
+          )}
+          {cheaperElsewhere && <span className={`${lowest ? "" : "ml-auto "}shrink-0 rounded bg-brass-2 px-1.5 text-[10px] text-ink`}>Cheaper at {c!.best!.shop}</span>}
         </div>
         {c && rows.length > 0 ? (
           <div className="mt-auto flex flex-col gap-[3px]">
@@ -133,7 +143,7 @@ type View = "steam" | "gog" | "itch" | "deals";
  * MARKET: the real Steam, GOG and itch.io stores mounted inside the hub (sign in, wishlist,
  * buy, everything the sites do), plus a Steam-vs-GOG deals view.
  */
-export function Market(props: { suspended: boolean; onError: (m: string) => void }) {
+export function Market(props: { games: Game[]; suspended: boolean; onError: (m: string) => void }) {
   const [view, setView] = useState<View>("steam");
   const [pending, setPending] = useState<{ store: Store; url: string } | null>(null);
   const openDeal = (url: string) => {
@@ -183,22 +193,40 @@ export function Market(props: { suspended: boolean; onError: (m: string) => void
           />
         )}
         {view === "itch" && <WebPanelView name="itch" home="https://itch.io/" addressBar={false} suspended={props.suspended} onError={props.onError} />}
-        {view === "deals" && <Deals onOpen={openDeal} />}
+        {view === "deals" && <Deals onOpen={openDeal} games={props.games} />}
       </div>
     </div>
   );
 }
 
 type Sort = "wishlist" | "discount" | "name" | "price" | "alerts";
+type DealsView = "wishlist" | "bundles" | "calendar";
+type Filters = { deck: 0 | 2 | 3; tag: string; minCut: number; maxPrice: string; hideOwned: boolean };
+const NO_FILTERS: Filters = { deck: 0, tag: "", minCut: 0, maxPrice: "", hideOwned: true };
+const DECK_NAME = ["", "Unsupported on Deck", "Playable on Deck", "Verified on Deck"];
 
-/** Your own Steam wishlist with today's prices. Click a game to open it in the Steam Store tab. */
-function Deals({ onOpen }: { onOpen: (url: string) => void }) {
+/** "The Witcher® 3: Wild Hunt" -> "the witcher 3 wild hunt", to spot the same game across stores. */
+const norm = (t: string) =>
+  t
+    .toLowerCase()
+    .replace(/[®™©]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+/** Your Steam (and GOG) wishlist with today's prices, bundles and Steam's sale dates. */
+function Deals({ onOpen, games }: { onOpen: (url: string) => void; games: Game[] }) {
   const [deals, setDeals] = useState<WishDeal[] | null>(null);
+  const [gog, setGog] = useState<WishDeal[]>([]);
+  const [gogNote, setGogNote] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [itadNote, setItadNote] = useState("");
   const [saleOnly, setSaleOnly] = useState(false);
   const [sort, setSort] = useState<Sort>("wishlist");
   const [tick, setTick] = useState(0);
+  const [view, setView] = useState<DealsView>("wishlist");
+  const [filters, setFilters] = useUserData<Filters>("dealFilters", NO_FILTERS);
+  const f = { ...NO_FILTERS, ...filters };
+  const setF = (patch: Partial<Filters>) => setFilters({ ...f, ...patch });
   const [alerts, setAlerts] = useUserData<Record<string, number>>("priceAlerts", {});
   const [historyFor, setHistoryFor] = useState<WishDeal | null>(null);
   const setAlert = (id: string, v: number | null) => {
@@ -222,69 +250,173 @@ function Deals({ onOpen }: { onOpen: (url: string) => void }) {
         setDeals([]);
       });
   }, [tick]);
+  const loadGog = () => {
+    setGogNote("Reading your GOG wishlist…");
+    gogWishlist()
+      .then((g) => {
+        setGog(g);
+        setGogNote(g.length ? "" : "Your GOG wishlist is empty.");
+      })
+      .catch((e) => setGogNote(errorText(e)));
+  };
 
+  // Games you own anywhere (by Steam id and by name), so they can be hidden.
+  const owned = useMemo(() => {
+    const s = new Set<string>();
+    for (const g of games) {
+      if (g.source === "steam") s.add(`steam:${g.nativeId}`);
+      s.add(norm(g.title));
+    }
+    return s;
+  }, [games]);
+  const all = useMemo(() => {
+    const steam = deals ?? [];
+    const names = new Set(steam.map((d) => norm(d.title)));
+    // A game on both wishlists shows once (the Steam tile already compares GOG).
+    return [...steam, ...gog.filter((g) => !names.has(norm(g.title)))];
+  }, [deals, gog]);
+  const tags = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const d of all) for (const t of d.tags ?? []) n.set(t, (n.get(t) ?? 0) + 1);
+    return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([t]) => t);
+  }, [all]);
+  const bestAmount = (d: WishDeal) => d.compare?.best?.amount ?? priceAmount(d);
+  const isOwned = (d: WishDeal) => owned.has(d.id) || owned.has(norm(d.title));
+  const ownedCount = all.filter(isOwned).length;
+  const max = Number(f.maxPrice.replace(",", "."));
   const shown = useMemo(() => {
-    const list = (deals ?? []).filter((d) => !saleOnly || d.discountPct > 0);
+    const list = all.filter((d) => {
+      const cut = Math.max(d.discountPct, d.compare?.best?.cut ?? 0);
+      if (saleOnly && cut === 0) return false;
+      if (f.hideOwned && isOwned(d)) return false;
+      if (f.deck && (d.deck ?? 0) < f.deck) return false;
+      if (f.tag && !(d.tags ?? []).includes(f.tag)) return false;
+      if (f.minCut && cut < f.minCut) return false;
+      const amt = bestAmount(d);
+      if (f.maxPrice && max > 0 && (amt === null || amt > max + 0.005)) return false;
+      return true;
+    });
     if (sort === "alerts") return list.filter((d) => alerts[d.id] !== undefined);
     if (sort === "discount") return [...list].sort((a, b) => b.discountPct - a.discountPct);
     if (sort === "name") return [...list].sort((a, b) => a.title.localeCompare(b.title));
-    if (sort === "price") return [...list].sort((a, b) => (a.compare?.best?.amount ?? 1e9) - (b.compare?.best?.amount ?? 1e9));
+    if (sort === "price") return [...list].sort((a, b) => (bestAmount(a) ?? 1e9) - (bestAmount(b) ?? 1e9));
     return list;
-  }, [deals, saleOnly, sort, alerts]);
-  const hits = deals ? alertsHit(deals, alerts).length : 0;
-  const onSale = deals?.filter((d) => d.discountPct > 0).length ?? 0;
-  const compared = deals?.some((d) => d.compare) ?? false;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [all, saleOnly, sort, alerts, f.deck, f.tag, f.minCut, f.maxPrice, f.hideOwned, owned]);
+  const hits = deals ? alertsHit(all, alerts).length : 0;
+  const onSale = all.filter((d) => d.discountPct > 0).length;
+  const compared = all.some((d) => d.compare);
+  const filtered = f.deck || f.tag || f.minCut || f.maxPrice;
 
   return (
-    <div className="flex h-full flex-col gap-4 px-5 pb-5">
+    <div className="flex h-full flex-col gap-3 px-5 pb-5">
       <div className="flex flex-wrap items-center gap-[8px]">
-        <span className="pixel text-[11px] text-brass-4">Your Steam wishlist</span>
-        <span className="text-[12px] text-steel-3">{deals ? `${deals.length} games · ${onSale} on sale` : "Loading…"}</span>
-        {hits > 0 && <span className="text-[12px] text-ok">· {hits} under your alert price</span>}
-        <SmallButton className="ml-4 w-28" selected={!saleOnly} onClick={() => setSaleOnly(false)}>
-          All
-        </SmallButton>
-        <SmallButton className="w-28" selected={saleOnly} onClick={() => setSaleOnly(true)}>
-          On sale
-        </SmallButton>
-        <select className="field" value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort">
-          <option value="wishlist">Wishlist order</option>
-          <option value="discount">Biggest discount</option>
-          <option value="name">Name</option>
-          {compared && <option value="price">Cheapest anywhere</option>}
-          <option value="alerts">With price alerts</option>
-        </select>
+        {(["wishlist", "bundles", "calendar"] as DealsView[]).map((v) => (
+          <SmallButton key={v} className="w-32" selected={view === v} onClick={() => setView(v)}>
+            {{ wishlist: "Wishlist", bundles: "Bundles", calendar: "Sale calendar" }[v]}
+          </SmallButton>
+        ))}
+        {view === "wishlist" && (
+          <>
+            <span className="ml-3 text-[12px] text-steel-3">
+              {deals ? `${all.length} games · ${onSale} on sale${shown.length !== all.length ? ` · ${shown.length} shown` : ""}` : "Loading…"}
+            </span>
+            {hits > 0 && <span className="text-[12px] text-ok">· {hits} under your alert price</span>}
+          </>
+        )}
         <SmallButton className="ml-auto w-28" onClick={() => setTick((t) => t + 1)} disabled={!deals}>
           Refresh
         </SmallButton>
       </div>
-      {itadNote && (
+      {view === "wishlist" && (
+        <div className="flex flex-wrap items-center gap-[8px] text-[12px]">
+          <SmallButton className="w-20" selected={!saleOnly} onClick={() => setSaleOnly(false)}>
+            All
+          </SmallButton>
+          <SmallButton className="w-20" selected={saleOnly} onClick={() => setSaleOnly(true)}>
+            On sale
+          </SmallButton>
+          <select className="field" value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort">
+            <option value="wishlist">Wishlist order</option>
+            <option value="discount">Biggest discount</option>
+            <option value="name">Name</option>
+            {compared && <option value="price">Cheapest anywhere</option>}
+            <option value="alerts">With price alerts</option>
+          </select>
+          <select className="field" value={f.deck} onChange={(e) => setF({ deck: Number(e.target.value) as Filters["deck"] })} aria-label="Steam Deck">
+            <option value={0}>Any Deck rating</option>
+            <option value={2}>Playable on Deck or better</option>
+            <option value={3}>Verified on Deck</option>
+          </select>
+          <select className="field max-w-44" value={f.tag} onChange={(e) => setF({ tag: e.target.value })} aria-label="Genre">
+            <option value="">Any genre</option>
+            {tags.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+          <select className="field" value={f.minCut} onChange={(e) => setF({ minCut: Number(e.target.value) })} aria-label="Discount">
+            <option value={0}>Any discount</option>
+            {[25, 50, 75, 90].map((n) => (
+              <option key={n} value={n}>
+                {n}% off or more
+              </option>
+            ))}
+          </select>
+          <input
+            className="field w-28"
+            inputMode="decimal"
+            placeholder="Max price"
+            value={f.maxPrice}
+            onChange={(e) => setF({ maxPrice: e.target.value.slice(0, 8) })}
+            aria-label="Max price"
+          />
+          {filtered ? (
+            <button type="button" className="text-[11px] text-steel-3 underline hover:text-bone" onClick={() => setF({ deck: 0, tag: "", minCut: 0, maxPrice: "" })}>
+              Clear filters
+            </button>
+          ) : null}
+          <label className="ml-auto flex items-center gap-1.5 text-steel-3" title="Hide wishlist games you already own on any store in your Library">
+            <input type="checkbox" checked={f.hideOwned} onChange={(e) => setF({ hideOwned: e.target.checked })} /> Hide games I own{ownedCount ? ` (${ownedCount})` : ""}
+          </label>
+          <SmallButton className="px-3" onClick={loadGog} title="Reads your GOG wishlist through the GOG Store tab's sign-in">
+            {gog.length ? "Reload GOG wishlist" : "Add GOG wishlist"}
+          </SmallButton>
+        </div>
+      )}
+      {view === "wishlist" && gogNote && <div className="text-[12px] text-steel-3">{gogNote}</div>}
+      {view === "wishlist" && itadNote && (
         <div className="well p-3 text-[12px] leading-relaxed text-bone">
           <span className="pixel mr-2 text-[11px] text-brass-4">Other stores' prices</span>
           {itadNote}
         </div>
       )}
-      {problem && (
+      {view === "wishlist" && problem && (
         <div className="well p-3 text-[12px] leading-relaxed text-bone">
           <span className="pixel mr-2 text-[11px] text-brass-4">Couldn't load it</span>
           {problem} The wishlist only shows when your Steam profile's <b>Game details</b> are set to Public (Steam → Profile → Edit Profile → Privacy Settings).
         </div>
       )}
-      <div className="stagger grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-[10px] overflow-x-hidden overflow-y-auto p-1 pr-2">
-        {shown.map((d) => (
-          <WishTile key={d.id} deal={d} onOpen={onOpen} target={alerts[d.id]} onTarget={(v) => setAlert(d.id, v)} onHistory={() => setHistoryFor(d)} />
-        ))}
-        {deals && !problem && shown.length === 0 && (
-          <div className="col-span-full p-4 text-[12px] text-steel-3">{deals.length ? "Nothing on your wishlist is on sale right now." : "Your Steam wishlist is empty."}</div>
-        )}
-      </div>
-      <p className="text-[11px] text-steel-3">
-        {compared
-          ? "Prices from IsThereAnyDeal: Steam, GOG and the cheapest legit store, with the lowest price ever seen. "
-          : "Add your free IsThereAnyDeal key in Settings → Market to compare Steam with GOG and other stores. "}
-      </p>
+      {view === "wishlist" && (
+        <div className="stagger grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-[10px] overflow-x-hidden overflow-y-auto p-1 pr-2">
+          {shown.map((d) => (
+            <WishTile key={d.id} deal={d} onOpen={onOpen} target={alerts[d.id]} onTarget={(v) => setAlert(d.id, v)} onHistory={() => setHistoryFor(d)} />
+          ))}
+          {deals && !problem && shown.length === 0 && (
+            <div className="col-span-full p-4 text-[12px] text-steel-3">{all.length ? "Nothing matches these filters right now." : "Your Steam wishlist is empty."}</div>
+          )}
+        </div>
+      )}
+      {view === "bundles" && (deals ? <Bundles deals={all.filter((d) => !(f.hideOwned && isOwned(d)))} /> : <p className="text-[12px] text-steel-3">Loading your wishlist…</p>)}
+      {view === "calendar" && <SaleCalendar onOpen={onOpen} />}
+      {view === "wishlist" && (
+        <p className="text-[11px] text-steel-3">
+          {compared
+            ? "Prices from IsThereAnyDeal: Steam, GOG and the cheapest legit store, with the lowest price ever seen. It lists official stores only, so key resellers never show up. "
+            : "Add your free IsThereAnyDeal key in Settings → Market to compare Steam with GOG and other stores. "}
+          {DECK_NAME[f.deck] ? `Deck ratings are Steam's own. ` : ""}
+        </p>
+      )}
       {historyFor && <PriceHistoryDialog deal={historyFor} target={alerts[historyFor.id]} onClose={() => setHistoryFor(null)} />}
-      <p className="text-[11px] text-steel-3">GOG keeps your GOG wishlist private to its own site: open GOG Store → Wishlist to see it there.</p>
     </div>
   );
 }

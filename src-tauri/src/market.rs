@@ -6,6 +6,7 @@
 
 use serde::Serialize;
 use serde_json::{json, Value};
+use std::collections::HashMap;
 
 /// SteamID64 of a Steam account id (the number in Steam's userdata folder).
 pub fn steamid64(account_id: &str) -> Option<u64> {
@@ -30,6 +31,10 @@ pub struct Deal {
     pub url: String,
     /// Other stores' prices (IsThereAnyDeal, when you saved a key).
     pub compare: Option<crate::itad::Compare>,
+    /// Steam Deck: 0 unknown, 1 unsupported, 2 playable, 3 verified.
+    pub deck: u8,
+    /// The store's top tags (genres and themes), most fitting first.
+    pub tags: Vec<String>,
 }
 
 const UA: &str = "RequiemHub/0.1 (personal game library)";
@@ -76,7 +81,7 @@ fn parse_wishlist(v: &Value) -> Vec<u64> {
     items.into_iter().map(|(a, _)| a).collect()
 }
 
-fn parse_items(v: &Value) -> Vec<Deal> {
+fn parse_items(v: &Value, tag_names: &HashMap<u64, String>) -> Vec<Deal> {
     v.pointer("/response/store_items")
         .and_then(Value::as_array)
         .into_iter()
@@ -105,7 +110,23 @@ fn parse_items(v: &Value) -> Vec<Deal> {
                     fmt.replace("${FILENAME}", file)
                 ))
             });
+            let tags = it
+                .get("tagids")
+                .or_else(|| it.get("tags"))
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|t| t.as_u64().or_else(|| t.get("tagid")?.as_u64()))
+                .filter_map(|id| tag_names.get(&id).cloned())
+                .take(6)
+                .collect();
             Some(Deal {
+                deck: it
+                    .pointer("/platforms/steam_deck_compat_category")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(0)
+                    .min(3) as u8,
+                tags,
                 id: format!("steam:{appid}"),
                 title,
                 store: "steam".into(),
@@ -124,22 +145,54 @@ pub fn steam_wishlist(account_id: &str, region: &str) -> Result<Vec<Deal>, Strin
     let sid =
         steamid64(account_id).ok_or("No Steam account found yet. Rescan the library first.")?;
     let ids = wishlist_ids(sid)?;
+    let tags = tag_names();
     let mut deals = Vec::new();
     for chunk in ids.chunks(100) {
         let input = json!({
             "ids": chunk.iter().map(|a| json!({ "appid": a })).collect::<Vec<_>>(),
             "context": { "language": "english", "country_code": region },
-            "data_request": { "include_basic_info": true, "include_assets": true },
+            "data_request": { "include_basic_info": true, "include_assets": true, "include_platforms": true, "include_tag_count": 8 },
         });
         let v = get_json(
             "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/",
             &[("input_json", input.to_string())],
         )?;
-        deals.extend(parse_items(&v));
+        deals.extend(parse_items(&v, &tags));
     }
     // Keep the wishlist's own order.
     deals.sort_by_key(|d| ids.iter().position(|a| d.id == format!("steam:{a}")));
     Ok(deals)
+}
+
+static TAGS: std::sync::Mutex<Option<HashMap<u64, String>>> = std::sync::Mutex::new(None);
+
+/// Steam's tag names (id -> "Roguelike"), fetched once per session.
+fn tag_names() -> HashMap<u64, String> {
+    if let Some(t) = TAGS.lock().ok().and_then(|t| t.clone()) {
+        return t;
+    }
+    let Ok(v) = get_json(
+        "https://api.steampowered.com/IStoreService/GetTagList/v1/",
+        &[("language", "english".into())],
+    ) else {
+        return HashMap::new();
+    };
+    let t: HashMap<u64, String> = v
+        .pointer("/response/tags")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|t| {
+            Some((
+                t.get("tagid")?.as_u64()?,
+                t.get("name")?.as_str()?.to_string(),
+            ))
+        })
+        .collect();
+    if let Ok(mut g) = TAGS.lock() {
+        *g = Some(t.clone());
+    }
+    t
 }
 
 /// About a game, from Steam's public store page data (no key needed).
@@ -264,6 +317,91 @@ fn parse_app_info(v: &Value, appid: u64) -> AppInfo {
     }
 }
 
+// ---------- GOG wishlist ----------
+
+/// Product ids on a GOG wishlist answer ({"wishlist": {"123": true, …}}).
+fn parse_gog_wishlist(v: &Value) -> Vec<u64> {
+    let mut ids: Vec<u64> = v
+        .get("wishlist")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+        .filter(|(_, on)| on.as_bool() != Some(false))
+        .filter_map(|(id, _)| id.parse().ok())
+        .collect();
+    ids.sort();
+    ids
+}
+
+fn parse_gog_products(v: &Value) -> Vec<Deal> {
+    v.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|p| {
+            let id = p.get("id")?.as_u64()?;
+            let title = p.get("title")?.as_str()?.to_string();
+            let fix = |u: &str| {
+                if u.starts_with("//") {
+                    format!("https:{u}")
+                } else {
+                    u.to_string()
+                }
+            };
+            let image = p
+                .pointer("/images/logo2x")
+                .and_then(Value::as_str)
+                .map(fix)
+                .filter(|u| u.starts_with("https://images") && u.contains(".gog-statics.com/"));
+            let url = p
+                .pointer("/links/product_card")
+                .and_then(Value::as_str)
+                .map(fix)
+                .filter(|u| u.starts_with("https://www.gog.com/"))
+                .unwrap_or_else(|| "https://www.gog.com/".into());
+            Some(Deal {
+                id: format!("gog:{id}"),
+                title,
+                store: "gog".into(),
+                image,
+                price: None,
+                original: None,
+                discount_pct: 0,
+                url,
+                compare: None,
+                deck: 0,
+                tags: Vec::new(),
+            })
+        })
+        .collect()
+}
+
+/// Your GOG wishlist, read with the sign-in of the GOG Store tab (the cookie only goes
+/// to GOG, and is never saved by the hub).
+pub fn gog_wishlist(cookie: &str) -> Result<Vec<Deal>, String> {
+    let v = ureq::get("https://embed.gog.com/user/wishlist.json")
+        .header("User-Agent", UA)
+        .header("Cookie", cookie)
+        .call()
+        .map_err(|e| format!("Couldn't reach GOG ({e})"))?
+        .body_mut()
+        .read_json::<Value>()
+        .map_err(|_| {
+            "GOG didn't send the wishlist. Sign in on the GOG Store tab first.".to_string()
+        })?;
+    let ids = parse_gog_wishlist(&v);
+    let mut out = Vec::new();
+    for chunk in ids.chunks(50) {
+        let list = chunk
+            .iter()
+            .map(u64::to_string)
+            .collect::<Vec<_>>()
+            .join(",");
+        let p = get_json("https://api.gog.com/products", &[("ids", list)])?;
+        out.extend(parse_gog_products(&p));
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -288,16 +426,42 @@ mod tests {
     }
 
     #[test]
+    fn gog_wishlist_and_products() {
+        let w = json!({"wishlist": {"1207658924": true, "5": false, "12": true}, "checksum": "x"});
+        assert_eq!(parse_gog_wishlist(&w), vec![12, 1207658924]);
+        let p = json!([{"id": 12, "title": "Witcher", "images": {"logo2x": "//images-2.gog-statics.com/abc.jpg"},
+                        "links": {"product_card": "https://www.gog.com/game/witcher"}},
+                       {"id": 13, "title": "Odd", "images": {"logo2x": "//evil.example/x.jpg"}}]);
+        let d = parse_gog_products(&p);
+        assert_eq!(
+            d[0].image.as_deref(),
+            Some("https://images-2.gog-statics.com/abc.jpg")
+        );
+        assert_eq!(d[0].url, "https://www.gog.com/game/witcher");
+        assert_eq!(
+            (d[1].image.clone(), d[1].url.as_str()),
+            (None, "https://www.gog.com/")
+        );
+    }
+
+    #[test]
     fn ids_and_prices() {
         assert_eq!(steamid64("60650310"), Some(76_561_198_020_916_038));
         let w = json!({"response":{"items":[{"appid":20,"priority":2},{"appid":10,"priority":1}]}});
         assert_eq!(parse_wishlist(&w), vec![10, 20]);
         let items = json!({"response":{"store_items":[{
-            "id":294100,"appid":294100,"name":"RimWorld",
+            "id":294100,"appid":294100,"name":"RimWorld","platforms":{"steam_deck_compat_category":3},"tagids":[1,2,99],
             "best_purchase_option":{"formatted_final_price":"$27.99","formatted_original_price":"$34.99","discount_pct":20},
             "assets":{"asset_url_format":"steam/apps/294100/${FILENAME}?t=1","header":"header.jpg"}
         },{"id":5,"appid":5,"name":"No price"}]}});
-        let d = parse_items(&items);
+        let names = HashMap::from([
+            (1, "Colony Sim".to_string()),
+            (2, "Base Building".to_string()),
+        ]);
+        let d = parse_items(&items, &names);
+        assert_eq!(d[0].deck, 3);
+        assert_eq!(d[0].tags, ["Colony Sim", "Base Building"]);
+        assert_eq!(d[1].deck, 0);
         assert_eq!(d[0].price.as_deref(), Some("$27.99"));
         assert_eq!(d[0].original.as_deref(), Some("$34.99"));
         assert_eq!(d[0].discount_pct, 20);

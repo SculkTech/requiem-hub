@@ -257,6 +257,8 @@ pub fn run() {
             mod_snapshot_restore,
             steam_collections,
             mod_check,
+            gog_wishlist,
+            deal_bundles,
             mo2_list,
             mo2_add,
             mo2_forget,

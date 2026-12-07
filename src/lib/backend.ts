@@ -265,7 +265,9 @@ export async function marketWishlist(): Promise<WishDeal[]> {
         original: "$29.99",
         discountPct: 50,
         url: "https://store.steampowered.com/app/233860/",
-        compare: { steam: sp("Steam", 14.99, 29.99), gog: sp("GOG", 11.99, 29.99), best: sp("Fanatical", 10.49, 29.99), allTimeLow: low(8.99), stores: 6 },
+        deck: 2,
+        tags: ["Open World", "Survival", "RPG"],
+        compare: { id: "kenshi", steam: sp("Steam", 14.99, 29.99), gog: sp("GOG", 11.99, 29.99), best: sp("Fanatical", 10.49, 29.99), allTimeLow: low(8.99), stores: 6 },
       },
       {
         id: "steam:427520",
@@ -274,7 +276,9 @@ export async function marketWishlist(): Promise<WishDeal[]> {
         price: "$35.00",
         discountPct: 0,
         url: "https://store.steampowered.com/app/427520/",
-        compare: { steam: sp("Steam", 35, 35), gog: sp("GOG", 35, 35), best: sp("Steam", 35, 35), allTimeLow: low(35), stores: 2 },
+        deck: 3,
+        tags: ["Automation", "Base Building", "Strategy"],
+        compare: { id: "factorio", steam: sp("Steam", 35, 35), gog: sp("GOG", 35, 35), best: sp("Steam", 35, 35), allTimeLow: low(35), stores: 2 },
       },
       { id: "steam:1", title: "No key game", store: "steam", price: "$9.99", discountPct: 0, url: "https://store.steampowered.com/" },
     ];
@@ -282,6 +286,60 @@ export async function marketWishlist(): Promise<WishDeal[]> {
   return invoke<WishDeal[]>("market_wishlist");
 }
 
+export async function gogWishlist(): Promise<WishDeal[]> {
+  if (!inTauri())
+    return [
+      {
+        id: "gog:1207658924",
+        title: "The Witcher 3: Wild Hunt",
+        store: "gog",
+        price: "$7.99",
+        original: "$39.99",
+        discountPct: 80,
+        url: "https://www.gog.com/",
+        tags: [],
+        compare: {
+          id: "witcher3",
+          steam: { shop: "Steam", price: "$9.99", amount: 9.99, regular: "$39.99", cut: 75, url: null },
+          gog: { shop: "GOG", price: "$7.99", amount: 7.99, regular: "$39.99", cut: 80, url: null },
+          best: { shop: "GOG", price: "$7.99", amount: 7.99, regular: "$39.99", cut: 80, url: null },
+          allTimeLow: { shop: "All-time low", price: "$7.99", amount: 7.99, regular: null, cut: 0, url: null },
+          stores: 5,
+        },
+      },
+    ];
+  return invoke<WishDeal[]>("gog_wishlist");
+}
+export type Bundle = { id: number; title: string; store: string; url: string; expiry: number | null; price: string; games: number; wanted: string[] };
+export async function dealBundles(games: [string, string][]): Promise<Bundle[]> {
+  if (!inTauri()) {
+    const day = 86400;
+    const now = Date.now() / 1000;
+    return [
+      {
+        id: 1,
+        title: "Strategy Essentials Bundle",
+        store: "Humble Bundle",
+        url: "https://www.humblebundle.com/",
+        expiry: now + 4 * day,
+        price: "$12.00",
+        games: 8,
+        wanted: ["Kenshi"],
+      },
+      {
+        id: 2,
+        title: "Build Your Own Survival Bundle",
+        store: "Fanatical",
+        url: "https://www.fanatical.com/",
+        expiry: now + 11 * day,
+        price: "$4.99",
+        games: 3,
+        wanted: ["Kenshi", "The Witcher 3: Wild Hunt"],
+      },
+    ].filter(() => games.length > 0);
+  }
+  return invoke<Bundle[]>("deal_bundles", { games });
+}
 /** Web links clicked inside Discord: the hub opens them in its own Browser tab. */
 /** Why other stores' prices are missing after the last wishlist load ("" = fine). */
 export async function itadStatus(): Promise<string> {

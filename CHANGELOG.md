@@ -18,6 +18,14 @@ Each GitHub release shows its own section from this file.
 - **Mod update checks**: Minecraft packs get a "Check mods" button that asks Modrinth for newer versions, missing required mods and clashing mods. Mod Organizer setups check Nexus Mods (add your own Nexus key in Settings → Library).
 - **Proton or Wine per game** (Linux): Windows games you added can run with any Proton or Wine build (system, Lutris or Bottles), each in its own prefix.
 - **Import Steam collections**: copy your Steam collections into the hub (Library → Collections → Import from Steam). Steam's own files are only read.
+- **Deals, much more**:
+  - **GOG wishlist**: "Add GOG wishlist" reads it through the GOG Store tab's sign-in (sign in there first). Games on both wishlists show once.
+  - **Lowest ever** badge when today's best price matches the all-time low.
+  - **Filters**: Steam Deck rating, genre, minimum discount and a max price. They're remembered.
+  - **Hide games I own** on any store in your Library (on by default).
+  - **Bundles**: live Humble, Fanatical and other bundles with games from your wishlists, with the tier price and days left.
+  - **Sale calendar**: Steam's announced sales and fests with how many days are left.
+  - Cheapest store stays legit only: IsThereAnyDeal lists official stores, so key resellers never show up.
 
 ## v0.0.33
 

@@ -214,10 +214,13 @@ export interface WishDeal {
   discountPct: number;
   url: string;
   compare?: PriceCompare | null;
+  /** Steam Deck: 0 unknown, 1 unsupported, 2 playable, 3 verified. */
+  deck?: number;
+  tags?: string[];
 }
 
 export type ShopPrice = { shop: string; price: string; amount: number; regular: string | null; cut: number; url: string | null };
-export type PriceCompare = { steam: ShopPrice | null; gog: ShopPrice | null; best: ShopPrice | null; allTimeLow: ShopPrice | null; stores: number };
+export type PriceCompare = { id?: string; steam: ShopPrice | null; gog: ShopPrice | null; best: ShopPrice | null; allTimeLow: ShopPrice | null; stores: number };
 
 /** Settings → Appearance customization (config [ui.look]). */
 export type Look = {

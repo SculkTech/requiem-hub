@@ -24,6 +24,8 @@ pub struct ShopPrice {
 #[derive(Serialize, Clone, Debug, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Compare {
+    /// IsThereAnyDeal's id for the game (for bundles and history).
+    pub id: String,
     pub steam: Option<ShopPrice>,
     pub gog: Option<ShopPrice>,
     /// Cheapest store right now (may be Steam or GOG too).
@@ -121,6 +123,7 @@ fn parse_prices(v: &Value) -> HashMap<String, Compare> {
         out.insert(
             id.to_string(),
             Compare {
+                id: id.to_string(),
                 steam: at(STEAM),
                 gog: at(GOG),
                 best,
@@ -147,6 +150,15 @@ pub fn compare(key: &str, appids: &[u64], country: &str) -> Result<HashMap<u64, 
             }
         }
     }
+    prices_for(key, &ids, country)
+}
+
+/// Prices for ITAD game ids, handed back under the caller's own keys.
+fn prices_for<K: Clone + std::hash::Hash + Eq>(
+    key: &str,
+    ids: &HashMap<String, K>,
+    country: &str,
+) -> Result<HashMap<K, Compare>, String> {
     let uuids: Vec<String> = ids.keys().cloned().collect();
     let mut out = HashMap::new();
     for chunk in uuids.chunks(200) {
@@ -157,12 +169,142 @@ pub fn compare(key: &str, appids: &[u64], country: &str) -> Result<HashMap<u64, 
             &json!(chunk),
         )?;
         for (uuid, c) in parse_prices(&v) {
-            if let Some(app) = ids.get(&uuid) {
-                out.insert(*app, c);
+            if let Some(k) = ids.get(&uuid) {
+                out.insert(k.clone(), c);
             }
         }
     }
     Ok(out)
+}
+
+/// Prices by game title (for GOG wishlist games, which have no Steam id).
+pub fn compare_titles(
+    key: &str,
+    titles: &[String],
+    country: &str,
+) -> Result<HashMap<String, Compare>, String> {
+    let mut ids: HashMap<String, String> = HashMap::new();
+    for chunk in titles.chunks(200) {
+        let v = post("/lookup/id/title/v1", key, &[], &json!(chunk))?;
+        for (title, uuid) in v.as_object().into_iter().flatten() {
+            if let Some(uuid) = uuid.as_str() {
+                ids.insert(uuid.to_string(), title.clone());
+            }
+        }
+    }
+    prices_for(key, &ids, country)
+}
+
+// ---------- bundles ----------
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Bundle {
+    pub id: u64,
+    pub title: String,
+    /// Humble Bundle, Fanatical, …
+    pub store: String,
+    pub url: String,
+    /// Unix seconds; None = no end date given.
+    pub expiry: Option<i64>,
+    /// Cheapest tier that has the game, as text.
+    pub price: String,
+    pub games: usize,
+    /// Which of your wishlist games are in it.
+    pub wanted: Vec<String>,
+}
+
+fn parse_bundles(v: &Value, wanted_title: &str, out: &mut Vec<Bundle>, game_id: &str) {
+    for b in v.as_array().into_iter().flatten() {
+        let Some(id) = b.get("id").and_then(Value::as_u64) else {
+            continue;
+        };
+        let url = b
+            .get("url")
+            .and_then(Value::as_str)
+            .filter(|u| u.starts_with("https://"))
+            .unwrap_or("")
+            .to_string();
+        if let Some(have) = out.iter_mut().find(|x| x.id == id) {
+            if !have.wanted.iter().any(|w| w == wanted_title) {
+                have.wanted.push(wanted_title.to_string());
+            }
+            continue;
+        }
+        // The cheapest tier that includes this game.
+        let tier = b
+            .get("tiers")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .find(|t| {
+                t.get("games")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .any(|g| g.get("id").and_then(Value::as_str) == Some(game_id))
+            });
+        let price = tier
+            .and_then(|t| t.get("price"))
+            .and_then(money)
+            .unwrap_or_default();
+        out.push(Bundle {
+            id,
+            title: b
+                .get("title")
+                .and_then(Value::as_str)
+                .unwrap_or("Bundle")
+                .to_string(),
+            store: b
+                .pointer("/page/name")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string(),
+            url,
+            expiry: b.get("expiry").and_then(Value::as_str).and_then(parse_time),
+            price,
+            games: b
+                .pointer("/counts/games")
+                .and_then(Value::as_u64)
+                .unwrap_or(0) as usize,
+            wanted: vec![wanted_title.to_string()],
+        });
+    }
+}
+
+/// Live bundles that include any of these games ((ITAD id, title) pairs). One call per
+/// game, at most 120 games, four at a time.
+pub fn bundles(key: &str, games: &[(String, String)], country: &str) -> Vec<Bundle> {
+    let mut out = Vec::new();
+    for chunk in games.iter().take(120).collect::<Vec<_>>().chunks(4) {
+        let found: Vec<Option<Value>> = std::thread::scope(|s| {
+            let hs: Vec<_> = chunk
+                .iter()
+                .map(|(id, _)| {
+                    s.spawn(move || {
+                        get(
+                            "/games/bundles/v2",
+                            key,
+                            &[
+                                ("id", id.clone()),
+                                ("country", country.to_string()),
+                                ("expired", "false".into()),
+                            ],
+                        )
+                        .ok()
+                    })
+                })
+                .collect();
+            hs.into_iter().map(|h| h.join().ok().flatten()).collect()
+        });
+        for ((id, title), v) in chunk.iter().zip(found) {
+            if let Some(v) = v {
+                parse_bundles(&v, title, &mut out, id);
+            }
+        }
+    }
+    out.sort_by_key(|b| (b.expiry.unwrap_or(i64::MAX), b.title.clone()));
+    out
 }
 
 fn get(path: &str, key: &str, query: &[(&str, String)]) -> Result<Value, String> {
@@ -324,6 +466,26 @@ pub fn history(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bundles_merge_and_pick_the_tier() {
+        let v = json!([{
+            "id": 9, "title": "Strategy Bundle", "page": {"name": "Humble Bundle"},
+            "url": "https://itad.link/x", "expiry": "2026-12-20T18:00:00+00:00", "counts": {"games": 7},
+            "tiers": [
+                {"price": {"amount": 1.0, "currency": "USD"}, "games": [{"id": "a"}]},
+                {"price": {"amount": 12.0, "currency": "USD"}, "games": [{"id": "b"}]}
+            ]
+        }]);
+        let mut out = Vec::new();
+        parse_bundles(&v, "Game B", &mut out, "b");
+        parse_bundles(&v, "Game A", &mut out, "a");
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].price, "$12.00");
+        assert_eq!(out[0].wanted, ["Game B", "Game A"]);
+        assert_eq!(out[0].store, "Humble Bundle");
+        assert!(out[0].expiry.is_some());
+    }
 
     #[test]
     fn history_becomes_cheapest_price_steps() {

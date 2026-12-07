@@ -72,6 +72,7 @@ Grab the newest build from **[Releases](https://github.com/SculkTech/requiem-hub
 - A **Cheaper at …** badge when another store beats Steam
 - **Price alerts**: get told when a wishlist game drops under your price
 - **Price history**: a graph of the cheapest price over the last 2 years
+- **GOG wishlist**, **Lowest ever** badges, filters (Steam Deck, genre, discount, price), **hide games you own**, live **bundles** (Humble, Fanatical…) and a **Steam sale calendar**
 
 ### 🧩 Mods
 
