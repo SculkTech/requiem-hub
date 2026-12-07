@@ -177,6 +177,7 @@ pub fn run() {
             mod_set,
             mods_open_folder,
             market_wishlist,
+            itad_status,
             steam_app_info,
             custom_game_add,
             spotify_dock,

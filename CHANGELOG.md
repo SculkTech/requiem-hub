@@ -2,6 +2,11 @@
 
 Each GitHub release shows its own section from this file.
 
+## v0.0.31
+
+- Market → Deals: if other stores' prices (IsThereAnyDeal) can't load, the page now says why, for example a key that isn't accepted, instead of quietly showing only Steam prices.
+- Release notes on GitHub now always include the list of changes.
+
 ## v0.0.30
 
 - **Collections page**: big tiles for each collection, like Steam's. Use your own picture or a collage of the game covers, make new collections from the first tile, and fold open the list on the left to see each collection's games. Favorites and Play next show there too.

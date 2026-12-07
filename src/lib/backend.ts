@@ -67,7 +67,7 @@ export async function configSet(cfg: AppConfig): Promise<AppConfig> {
 }
 
 export async function systemInfo(): Promise<SystemInfo> {
-  if (!inTauri()) return { os: "preview", sessionType: "unknown", appVersion: "0.0.30", configPath: "(browser preview: nothing saved)", regionGuess: "US" };
+  if (!inTauri()) return { os: "preview", sessionType: "unknown", appVersion: "0.0.31", configPath: "(browser preview: nothing saved)", regionGuess: "US" };
   return invoke<SystemInfo>("system_info");
 }
 
@@ -264,6 +264,11 @@ export async function marketWishlist(): Promise<WishDeal[]> {
 }
 
 /** Web links clicked inside Discord: the hub opens them in its own Browser tab. */
+/** Why other stores' prices are missing after the last wishlist load ("" = fine). */
+export async function itadStatus(): Promise<string> {
+  if (!inTauri()) return "";
+  return invoke<string>("itad_status").catch(() => "");
+}
 export async function onHubOpen(cb: (url: string) => void): Promise<() => void> {
   if (!inTauri()) return () => {};
   const { listen } = await import("@tauri-apps/api/event");

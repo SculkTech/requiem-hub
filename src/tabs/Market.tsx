@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import type { ShopPrice, Store, WishDeal } from "../lib/types";
-import { errorText, marketWishlist } from "../lib/backend";
+import { errorText, itadStatus, marketWishlist } from "../lib/backend";
 
 import { SmallButton } from "../components/Slab";
 import { WebPanelView } from "../components/WebPanelView";
@@ -177,6 +177,7 @@ type Sort = "wishlist" | "discount" | "name" | "price" | "alerts";
 function Deals({ onOpen }: { onOpen: (url: string) => void }) {
   const [deals, setDeals] = useState<WishDeal[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [itadNote, setItadNote] = useState("");
   const [saleOnly, setSaleOnly] = useState(false);
   const [sort, setSort] = useState<Sort>("wishlist");
   const [tick, setTick] = useState(0);
@@ -191,8 +192,12 @@ function Deals({ onOpen }: { onOpen: (url: string) => void }) {
   useEffect(() => {
     setDeals(null);
     setProblem(null);
+    setItadNote("");
     marketWishlist()
-      .then(setDeals)
+      .then((d) => {
+        setDeals(d);
+        itadStatus().then(setItadNote);
+      })
       .catch((e) => {
         setProblem(errorText(e));
         setDeals([]);
@@ -234,6 +239,12 @@ function Deals({ onOpen }: { onOpen: (url: string) => void }) {
           Refresh
         </SmallButton>
       </div>
+      {itadNote && (
+        <div className="well p-3 text-[12px] leading-relaxed text-bone">
+          <span className="pixel mr-2 text-[11px] text-brass-4">Other stores' prices</span>
+          {itadNote}
+        </div>
+      )}
       {problem && (
         <div className="well p-3 text-[12px] leading-relaxed text-bone">
           <span className="pixel mr-2 text-[11px] text-brass-4">Couldn't load it</span>

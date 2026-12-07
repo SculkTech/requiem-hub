@@ -1,7 +1,7 @@
 // Prints this version's section of CHANGELOG.md (for the GitHub release notes).
 import { readFileSync } from "node:fs";
 const version = process.argv[2] ?? JSON.parse(readFileSync("package.json", "utf8")).version;
-const text = readFileSync("CHANGELOG.md", "utf8");
+const text = readFileSync("CHANGELOG.md", "utf8").replace(/\r\n/g, "\n");
 const start = text.indexOf(`## v${version}\n`);
 let body = "";
 if (start >= 0) {

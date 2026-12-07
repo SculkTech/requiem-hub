@@ -48,6 +48,7 @@ fn post(path: &str, key: &str, query: &[(&str, String)], body: &Value) -> Result
         ureq::Error::StatusCode(429) => {
             "IsThereAnyDeal says slow down; try again in a few minutes.".to_string()
         }
+        ureq::Error::StatusCode(n) => format!("IsThereAnyDeal answered with error {n} ({path})."),
         e => format!("Couldn't reach IsThereAnyDeal ({e})"),
     })?;
     resp.body_mut()

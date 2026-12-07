@@ -4,6 +4,20 @@ use crate::*;
 
 // ---------- market ----------
 
+/// What happened with the last IsThereAnyDeal price check (shown on the Deals page).
+static ITAD_STATUS: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+fn set_itad_status(s: impl Into<String>) {
+    if let Ok(mut g) = ITAD_STATUS.lock() {
+        *g = s.into();
+    }
+}
+
+/// "" = fine (or not checked yet); otherwise why other stores' prices are missing.
+#[tauri::command]
+pub(crate) fn itad_status() -> String {
+    ITAD_STATUS.lock().map(|g| g.clone()).unwrap_or_default()
+}
+
 #[tauri::command]
 pub(crate) async fn market_wishlist(app: AppHandle) -> CmdResult<Vec<market::Deal>> {
     let hub = app.state::<Hub>();
@@ -23,7 +37,11 @@ pub(crate) async fn market_wishlist(app: AppHandle) -> CmdResult<Vec<market::Dea
                 .filter_map(|d| d.id.strip_prefix("steam:")?.parse().ok())
                 .collect();
             match itad::compare(&key, &ids, &region) {
+                Ok(c) if c.is_empty() && !ids.is_empty() => {
+                    set_itad_status("IsThereAnyDeal didn't recognise any of these games, so only Steam prices show.");
+                }
                 Ok(mut c) => {
+                    set_itad_status("");
                     for d in &mut deals {
                         d.compare =
                             d.id.strip_prefix("steam:")
@@ -31,8 +49,13 @@ pub(crate) async fn market_wishlist(app: AppHandle) -> CmdResult<Vec<market::Dea
                                 .and_then(|a: u64| c.remove(&a));
                     }
                 }
-                Err(e) => eprintln!("[itad] {e}"),
+                Err(e) => {
+                    eprintln!("[itad] {e}");
+                    set_itad_status(format!("{e} Check the key in Settings → Market (it needs the API key, not the OAuth client ID)."));
+                }
             }
+        } else {
+            set_itad_status("No IsThereAnyDeal key, so only Steam prices show. Add one in Settings → Market.");
         }
         Ok(deals)
     })
