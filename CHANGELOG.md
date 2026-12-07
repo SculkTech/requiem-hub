@@ -4,8 +4,14 @@ Each GitHub release shows its own section from this file.
 
 ## v0.0.34
 
+- **File clashes** in Mods: for Vortex games, which mod's files replace another's (from Vortex's own deployment list); for r2modman profiles, mods that carry the same .dll.
+- **Time to beat** in the game details: story, story plus extras, and everything, from IGDB. Add your own free Twitch app key in Settings → Library (HowLongToBeat has no API).
+- **Search everything** with Ctrl+K: games, mod profiles, your songs, wishlist deals and screens in one box.
+- **Notification center**: the bell in the status bar collects price alerts, mod and pack updates, hub updates and friends who start a game.
+- **New themes**: Discord, Discord Nitro, Original Xbox, Xbox Series X, PlayStation 5, PlayStation 3, GameCube and SteamOS (colours and corner style inspired by each; no logos or artwork).
+- **Flatpak**: each release also gets a .flatpak for Linux. Inside it, games and tools start on your system through Flatpak's host bridge.
 - **Epic, EA, Ubisoft and Battle.net games** (Windows) show in the Library, each with its own entry in the launcher list. Epic and Ubisoft games start straight away; EA and Battle.net games open their launcher. Settings → Library can turn this off.
-- **Linux ready?** on Stats checks your Steam games and Minecraft packs against Steam's Linux and Deck info, ProtonDB and AreWeAntiCheatYet, and sorts them into Native, Works, Needs tweaks, Won't run and Unknown. Click a group to see the games and why.
+- **Linux ready?** on Stats (optional: turn it on in Settings → Library) checks your Steam games and Minecraft packs against Steam's Linux and Deck info, ProtonDB and AreWeAntiCheatYet, and sorts them into Native, Works, Needs tweaks, Won't run and Unknown. Click a group to see the games and why.
 - **News for games from other stores**: GOG, Epic, Heroic and other games show the patch notes of the same game on Steam, in the game details and in What's New.
 - **Shuffle, Next and Back work like Spotify**: shuffle mixes the songs in your queue (the song playing stays put), Next and Back walk that mixed order, and turning shuffle off puts the queue back in order from the current song. Back restarts a song once it is past 3 seconds. "Play next" and "Add to queue" songs play before the rest. "Shuffle all" now puts every song in the queue, shuffled, so Back and Next work there too. The old shuffle picked a random song each time, which made Back and Next look random. Opening the update check before any update is published now says so plainly.
 - **See-through window fixed on Windows**: Mica, Acrylic and Clear now show behind the whole hub, not only the title bar, and switch on and off right away without restarting. The side menu follows "How solid panels are" too.

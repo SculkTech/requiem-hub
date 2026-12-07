@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { useDock } from "../hooks/useDock";
 import type { Game, ModInfo, ToolInfo } from "../lib/types";
-import { bethesdaLoadOrder, dockLaunch, errorText, gameLaunch, lootOpen, modsList, r2modmanUpdates, toolLaunch, type LoadOrder, type ModUpdate } from "../lib/backend";
+import { bethesdaLoadOrder, dockLaunch, errorText, fileClashes, gameLaunch, lootOpen, modsList, r2modmanUpdates, toolLaunch, type LoadOrder, type ModUpdate } from "../lib/backend";
 import { PageHeader, PlayButton, SmallButton } from "../components/Slab";
 import { DockHost } from "../components/PanelHost";
 import { useUserData } from "../lib/userdata";
 import { SnapshotBox } from "../components/library/SnapshotBox";
 import { ProfileBox } from "../components/library/ProfileBox";
 import { ModOrganizerPane } from "../components/mods/ModOrganizer";
-import { LoadOrderList } from "../components/mods/LoadOrder";
+import { LoadOrderList, OverlapList } from "../components/mods/LoadOrder";
 
 type Manager = "r2modman" | "vortex" | "rimsort" | "mod_organizer";
 const MANAGERS: Manager[] = ["r2modman", "vortex", "rimsort", "mod_organizer"];
@@ -232,6 +232,7 @@ export function Mods(props: { games: Game[]; tools: ToolInfo[]; canDock: boolean
                 {manager === "r2modman" && <SnapshotBox game={selected} onError={onError} />}
                 {manager !== "vortex" && <ProfileMods game={selected} onError={onError} />}
                 {manager === "vortex" && BETHESDA.includes(selected.nativeId) && <BethesdaOrder game={selected} onError={onError} />}
+                {(manager === "vortex" || manager === "r2modman") && <Clashes game={selected} r2={manager === "r2modman"} />}
               </>
             )}
           </section>
@@ -269,6 +270,29 @@ function BethesdaOrder({ game, onError }: { game: Game; onError: (m: string) => 
       </div>
       {error && <p className="text-[12px] text-steel-3">{error}</p>}
       {order && <LoadOrderList order={order} />}
+    </div>
+  );
+}
+
+/** Files two mods both give: Vortex shows which one wins; in r2modman it's the same .dll twice. */
+function Clashes({ game, r2 }: { game: Game; r2: boolean }) {
+  const [list, setList] = useState<LoadOrder["overlaps"] | null>(null);
+  const [note, setNote] = useState("");
+  useEffect(() => {
+    let live = true;
+    setList(null);
+    setNote("");
+    fileClashes(game.id)
+      .then((l) => live && setList(l))
+      .catch((e) => live && setNote(errorText(e)));
+    return () => {
+      live = false;
+    };
+  }, [game.id]);
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="side-label">File clashes</div>
+      {note ? <p className="text-[12px] text-steel-3">{note}</p> : list ? <OverlapList overlaps={list} same={r2} /> : <p className="text-[12px] text-steel-3">Checking…</p>}
     </div>
   );
 }

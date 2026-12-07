@@ -81,7 +81,7 @@ pub fn news(appid: u64) -> Result<Vec<NewsItem>, String> {
 static TITLES: Mutex<Option<HashMap<String, Option<u64>>>> = Mutex::new(None);
 
 /// Letters and digits only, lower case: "S.T.A.L.K.E.R. 2" and "stalker 2" match.
-fn plain(t: &str) -> String {
+pub(crate) fn plain(t: &str) -> String {
     t.chars()
         .filter(|c| c.is_alphanumeric())
         .flat_map(char::to_lowercase)

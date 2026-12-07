@@ -68,14 +68,23 @@ export function LoadOrderList({ order }: { order: LoadOrder }) {
 }
 
 /** Files more than one mod provides: the higher one in Mod Organizer's list wins. */
-export function OverlapList({ overlaps }: { overlaps: LoadOrder["overlaps"] }) {
+export function OverlapList({ overlaps, same }: { overlaps: LoadOrder["overlaps"]; same?: boolean }) {
   if (!overlaps.length) return <div className="text-[12px] text-ok">No two mods give the same file.</div>;
   return (
     <ul className="well divide-y divide-ink" aria-label="Overlapping files">
       {overlaps.map((o) => (
         <li key={o.winner + o.loser} className="px-3 py-1 text-[12px]" title={`For example ${o.example}`}>
-          <span className="text-bone">{o.winner}</span> <span className="text-steel-3">replaces</span> {o.files.toLocaleString()} file{o.files === 1 ? "" : "s"}{" "}
-          <span className="text-steel-3">from</span> <span className="text-bone">{o.loser}</span>
+          {same ? (
+            <>
+              <span className="text-bone">{o.winner}</span> <span className="text-steel-3">and</span> <span className="text-bone">{o.loser}</span>{" "}
+              <span className="text-steel-3">both have</span> {o.files === 1 ? o.example : `${o.files} of the same .dll files`}
+            </>
+          ) : (
+            <>
+              <span className="text-bone">{o.winner}</span> <span className="text-steel-3">replaces</span> {o.files.toLocaleString()} file{o.files === 1 ? "" : "s"}{" "}
+              <span className="text-steel-3">from</span> <span className="text-bone">{o.loser}</span>
+            </>
+          )}
         </li>
       ))}
     </ul>

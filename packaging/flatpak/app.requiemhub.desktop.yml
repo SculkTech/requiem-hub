@@ -1,0 +1,42 @@
+# Flatpak of Requiem Hub, made from the .deb the normal Linux build produces
+# (see .github/workflows/build.yml, job "flatpak"). Follows Tauri's Flatpak guide.
+id: app.requiemhub.desktop
+runtime: org.gnome.Platform
+runtime-version: "51"
+sdk: org.gnome.Sdk
+command: requiem-hub
+finish-args:
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio # music player
+  - --device=dri
+  - --device=input # controllers
+  - --share=ipc
+  - --share=network
+  # Reads game launchers' libraries in your home folder and other drives; backups write where you pick.
+  - --filesystem=home
+  - --filesystem=/run/media
+  - --filesystem=/mnt
+  - --filesystem=/media
+  - --filesystem=xdg-run/discord-ipc-0 # Discord status
+  # Starts games and tools on your system (they live outside the sandbox).
+  - --talk-name=org.freedesktop.Flatpak
+modules:
+  - name: requiem-hub
+    buildsystem: simple
+    sources:
+      - type: file
+        path: requiem-hub.deb
+      - type: file
+        path: app.requiemhub.desktop.metainfo.xml
+    build-commands:
+      - ar -x requiem-hub.deb
+      - tar -xf data.tar.gz
+      - install -Dm755 usr/bin/requiem-hub /app/bin/requiem-hub
+      - mkdir -p "/app/lib/Requiem Hub" && cp -r "usr/lib/Requiem Hub/." "/app/lib/Requiem Hub/" # plays local music and video
+      - sed -i 's/^Icon=.*/Icon=app.requiemhub.desktop/' usr/share/applications/*.desktop
+      - install -Dm644 usr/share/applications/*.desktop /app/share/applications/app.requiemhub.desktop.desktop
+      - install -Dm644 usr/share/icons/hicolor/32x32/apps/requiem-hub.png /app/share/icons/hicolor/32x32/apps/app.requiemhub.desktop.png
+      - install -Dm644 usr/share/icons/hicolor/128x128/apps/requiem-hub.png /app/share/icons/hicolor/128x128/apps/app.requiemhub.desktop.png
+      - install -Dm644 usr/share/icons/hicolor/256x256@2/apps/requiem-hub.png /app/share/icons/hicolor/256x256@2/apps/app.requiemhub.desktop.png
+      - install -Dm644 app.requiemhub.desktop.metainfo.xml /app/share/metainfo/app.requiemhub.desktop.metainfo.xml

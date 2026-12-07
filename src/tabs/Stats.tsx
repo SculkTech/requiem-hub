@@ -1,3 +1,4 @@
+import { useUserData } from "../lib/userdata";
 import { useEffect, useMemo, useState } from "react";
 import { keysStatus, steamAchievementTotals, type AchievementTotals } from "../lib/backend";
 import type { Game } from "../lib/types";
@@ -88,6 +89,7 @@ export function Stats({ games, onOpen }: { games: Game[]; onOpen: (gameId: strin
   }, [games]);
 
   const top = s.top[0];
+  const [linuxCheck] = useUserData<boolean>("linuxCheck", false);
   // Steam achievements for the games you've played (counted in the background).
   const steamIds = useMemo(
     () =>
@@ -136,7 +138,7 @@ export function Stats({ games, onOpen }: { games: Game[]; onOpen: (gameId: strin
       <YearReview games={games} achievementsThisYear={ach && ach !== "none" ? ach.sinceCount : null} />
       <PlayTimeCharts />
       <GoalsBox games={games} onOpen={onOpen} />
-      <LinuxReady games={games} onOpen={onOpen} />
+      {linuxCheck && <LinuxReady games={games} onOpen={onOpen} />}
 
       <div className="grid gap-3 xl:grid-cols-[1fr_1.4fr]">
         <section className="terminal solid flex flex-col gap-3 p-4" aria-label="Playtime by store">

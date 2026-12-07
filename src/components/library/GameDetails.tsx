@@ -5,6 +5,7 @@ import { SoundtrackList } from "./SoundtrackList";
 import { AboutGame } from "./AboutGame";
 import { LaunchOptions } from "./LaunchOptions";
 import { GameNews } from "./GameNews";
+import { TimeToBeat } from "./TimeToBeat";
 import { AchievementsBox } from "./AchievementsBox";
 import { PackUpdate } from "./PackUpdate";
 import { ModCheckBox } from "./ModCheckBox";
@@ -257,6 +258,7 @@ export function GameDetails({
       {game.source === "modrinth" && <PackUpdate gameId={game.id} />}
       {game.source === "curseforge" && <PackUpdate gameId={game.id} app="the CurseForge app" />}
       {(game.source === "curseforge" || game.source === "modrinth" || game.source === "prism") && <ModCheckBox gameId={game.id} app={`the ${VIA_NAME[game.source]}`} />}
+      {!["curseforge", "prism", "modrinth", "r2modman"].includes(game.source) && <TimeToBeat gameId={game.id} />}
       <CollectionChips game={game} />
       <GoalBox game={game} />
       <GameNotes game={game} />

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>app.requiemhub.desktop</id>
+  <launchable type="desktop-id">app.requiemhub.desktop.desktop</launchable>
+  <name>Requiem Hub</name>
+  <summary>All your games, mods, music and deals in one place</summary>
+  <developer id="app.requiemhub">
+    <name>Sculk</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary</project_license>
+  <url type="homepage">https://github.com/SculkTech/requiem-hub</url>
+  <description>
+    <p>A game hub for Steam, GOG, Epic, Heroic, Lutris, itch.io and Minecraft packs, with mod managers, deals, screenshots and music built in.</p>
+  </description>
+  <content_rating type="oars-1.1"/>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>gamepad</control>
+  </supports>
+</component>

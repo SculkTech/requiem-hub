@@ -1,6 +1,7 @@
 mod backups;
 mod bethesda;
 mod browserext;
+mod clashes;
 mod cmd;
 mod config;
 mod curseforge;
@@ -36,6 +37,7 @@ mod spotifyctl;
 mod steam;
 mod steamcollections;
 mod steamweb;
+mod timetobeat;
 mod tools;
 mod vdf;
 mod vortex;
@@ -248,6 +250,7 @@ pub fn run() {
             update_check,
             update_install,
             game_news,
+            time_to_beat,
             steam_achievements,
             steam_achievement_totals,
             save_csv,
@@ -278,6 +281,7 @@ pub fn run() {
             mo2_details,
             bethesda_load_order,
             loot_open,
+            file_clashes,
             mo2_nexus_updates,
             wabbajack_pick,
             wabbajack_progress,

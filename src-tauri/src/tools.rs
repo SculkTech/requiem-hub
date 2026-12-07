@@ -522,6 +522,30 @@ pub fn spawn(spec: &LaunchSpec) -> Result<u32, String> {
 
 /// Like `spawn`, with extra environment variables and an optional start folder
 /// (per-game launch options).
+/// Inside the Flatpak the hub runs in a sandbox, so programs start on the real
+/// system through `flatpak-spawn --host` (same program, arguments, folder and settings).
+pub fn host(cmd: Command) -> Command {
+    if cfg!(windows) || std::env::var_os("FLATPAK_ID").is_none() {
+        return cmd;
+    }
+    let mut c = Command::new("flatpak-spawn");
+    c.arg("--host");
+    if let Some(d) = cmd.get_current_dir() {
+        c.arg(format!("--directory={}", d.display()));
+    }
+    for (k, v) in cmd.get_envs() {
+        if let Some(v) = v {
+            c.arg(format!(
+                "--env={}={}",
+                k.to_string_lossy(),
+                v.to_string_lossy()
+            ));
+        }
+    }
+    c.arg(cmd.get_program()).args(cmd.get_args());
+    c
+}
+
 pub fn spawn_with(
     spec: &LaunchSpec,
     env: &[(String, String)],
@@ -563,6 +587,7 @@ pub fn spawn_with(
     if let Some(dir) = cwd.filter(|d| d.is_dir()) {
         cmd.current_dir(dir);
     }
+    let mut cmd = host(cmd);
     cmd.stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());

@@ -31,11 +31,10 @@ import { Stats } from "./tabs/Stats";
 import { Gallery } from "./tabs/Gallery";
 import { CouchMode } from "./components/CouchMode";
 import { QuickLaunch } from "./components/QuickLaunch";
-import { PriceAlertCheck } from "./components/PriceAlertCheck";
+import { Notifier } from "./components/Notifier";
 import { applyTheme } from "./lib/theme";
 import { recordPlaytime } from "./lib/playlog";
 import { startPadNav } from "./lib/padnav";
-import { updateCheck } from "./lib/backend";
 import { Browser } from "./tabs/Browser";
 import { Community } from "./tabs/Community";
 import { Settings } from "./tabs/Settings";
@@ -237,16 +236,6 @@ export default function App() {
 
   useEffect(() => applyTheme(config.ui), [config.ui]);
 
-  // Once per start, quietly look for a newer signed release.
-  useEffect(() => {
-    const t = window.setTimeout(() => {
-      updateCheck()
-        .then((u) => u.available && showError(`Requiem Hub ${u.available} is out. Install it from Settings → About.`))
-        .catch(() => {});
-    }, 15_000);
-    return () => window.clearTimeout(t);
-  }, [showError]);
-
   const motion = !config.ui.reduce_motion;
   const platform = `${PLATFORM[sys.os] ?? sys.os}${sys.sessionType !== "unknown" && sys.sessionType !== sys.os ? ` · ${sys.sessionType}` : ""}`;
   const gameCount = library?.games.length ?? 0;
@@ -345,6 +334,7 @@ export default function App() {
       <StatusBar
         items={[message ? message : scanning ? "Scanning library…" : `${gameCount} games`, `Browser: ${config.browser.mode}`, `Region: ${config.market.region}`]}
         alert={!!message}
+        onTab={setTab}
       />
     </>
   );
@@ -428,8 +418,9 @@ export default function App() {
       )}
       {quick && !couch && (
         <QuickLaunch
-          games={(library?.games ?? []).filter((g) => g.source !== "r2modman" && !(config.library.hidden ?? []).includes(g.id))}
+          games={(library?.games ?? []).filter((g) => !(config.library.hidden ?? []).includes(g.id))}
           onClose={() => setQuick(false)}
+          onTab={setTab}
           onOpen={(id) => {
             setFocusGame(id);
             setTab("library");
@@ -437,7 +428,7 @@ export default function App() {
           onError={showError}
         />
       )}
-      {loaded && !wizard && <PriceAlertCheck onAlert={showError} />}
+      {loaded && !wizard && <Notifier games={library?.games ?? []} />}
       {wizard && loaded && (
         <Wizard
           config={config}

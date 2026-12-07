@@ -1006,13 +1006,16 @@ html[data-theme="steam"] {
   --ae-shadow: #0b1017;
   --ae-hilite: #66c0f4;
 }
-/* Custom: five picks, everything else mixed from them. */
-html[data-theme="custom"] {
-  --c-bg: #0d0a14;
-  --c-panel: #42434b;
-  --c-accent: #8e6ad6;
-  --c-action: #d0a044;
-  --c-text: #d6d0bd;
+/* Custom and the console/app presets: five colours, everything else mixed from them. */
+html[data-theme="custom"],
+html[data-theme="discord"],
+html[data-theme="nitro"],
+html[data-theme="xbox"],
+html[data-theme="xboxsx"],
+html[data-theme="ps5"],
+html[data-theme="ps3"],
+html[data-theme="gamecube"],
+html[data-theme="steamos"] {
   --color-ink: var(--c-bg);
   --color-ink-2: color-mix(in srgb, var(--c-bg) 80%, var(--c-panel));
   --color-panel: color-mix(in srgb, var(--c-panel) 75%, var(--c-bg));
@@ -1045,6 +1048,87 @@ html[data-theme="custom"] {
   --ae-track: color-mix(in srgb, var(--c-panel) 45%, var(--c-bg));
   --ae-shadow: color-mix(in srgb, var(--c-bg) 60%, black);
   --ae-hilite: color-mix(in srgb, var(--c-accent) 60%, white);
+}
+
+html[data-theme="custom"] {
+  --c-bg: #0d0a14;
+  --c-panel: #42434b;
+  --c-accent: #8e6ad6;
+  --c-action: #d0a044;
+  --c-text: #d6d0bd;
+}
+/* Presets inspired by consoles and apps: colours and corner feel only (no logos or art). */
+html[data-theme="discord"] {
+  --c-bg: #1e1f22;
+  --c-panel: #2b2d31;
+  --c-accent: #949cf7;
+  --c-action: #5865f2;
+  --c-text: #dbdee1;
+  --r: 8px;
+  --r-sm: calc(8px * 0.75);
+}
+html[data-theme="nitro"] {
+  --c-bg: #150f22;
+  --c-panel: #2d2247;
+  --c-accent: #ff73fa;
+  --c-action: #a35cff;
+  --c-text: #f3e9ff;
+  --r: 10px;
+  --r-sm: calc(10px * 0.75);
+}
+html[data-theme="xbox"] {
+  --c-bg: #070c04;
+  --c-panel: #1d2911;
+  --c-accent: #a6e22e;
+  --c-action: #4caf28;
+  --c-text: #dcf2c6;
+  --r: 3px;
+  --r-sm: calc(3px * 0.75);
+}
+html[data-theme="xboxsx"] {
+  --c-bg: #0c0c0c;
+  --c-panel: #242424;
+  --c-accent: #3fbf4a;
+  --c-action: #107c10;
+  --c-text: #f0f0f0;
+  --r: 4px;
+  --r-sm: calc(4px * 0.75);
+}
+html[data-theme="ps5"] {
+  --c-bg: #080b14;
+  --c-panel: #1b2130;
+  --c-accent: #7fb4ff;
+  --c-action: #0070d1;
+  --c-text: #f4f6fa;
+  --r: 14px;
+  --r-sm: calc(14px * 0.75);
+}
+html[data-theme="ps3"] {
+  --c-bg: #081634;
+  --c-panel: #1a3157;
+  --c-accent: #8fbaff;
+  --c-action: #3d7fd6;
+  --c-text: #e6edf8;
+  --r: 3px;
+  --r-sm: calc(3px * 0.75);
+}
+html[data-theme="gamecube"] {
+  --c-bg: #160f30;
+  --c-panel: #372b69;
+  --c-accent: #a796ff;
+  --c-action: #2fa84a;
+  --c-text: #ede9ff;
+  --r: 14px;
+  --r-sm: calc(14px * 0.75);
+}
+html[data-theme="steamos"] {
+  --c-bg: #0e1014;
+  --c-panel: #23262d;
+  --c-accent: #7cc4ff;
+  --c-action: #1a9fff;
+  --c-text: #dcdedf;
+  --r: 4px;
+  --r-sm: calc(4px * 0.75);
 }
 
 /* News rows in the game panel. */

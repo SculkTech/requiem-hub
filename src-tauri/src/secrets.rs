@@ -1,4 +1,4 @@
-//! API keys (Steam Web API, IsThereAnyDeal, CurseForge, Nexus Mods).
+//! API keys (Steam Web API, IsThereAnyDeal, CurseForge, Nexus Mods, IGDB).
 //!
 //! - A key you paste in Settings goes to the system's password store (Windows
 //!   Credential Manager / Secret Service) and wins.
@@ -10,11 +10,12 @@
 const SERVICE: &str = "Requiem Hub";
 
 /// The keys the hub knows, with a shape check for each.
-pub const KINDS: [(&str, &str); 4] = [
+pub const KINDS: [(&str, &str); 5] = [
     ("steam", "steam-web-api-key"),
     ("itad", "itad-api-key"),
     ("curseforge", "curseforge-api-key"),
     ("nexus", "nexus-personal-api-key"),
+    ("igdb", "igdb-twitch-client"),
 ];
 
 fn account(kind: &str) -> Option<&'static str> {
@@ -35,6 +36,12 @@ pub fn valid(kind: &str, k: &str) -> bool {
                 && k.chars()
                     .all(|c| c.is_ascii_alphanumeric() || "+/=-_".contains(c))
         }
+        // IGDB signs in with a Twitch app: "client id:client secret" (yours only).
+        "igdb" => k.split_once(':').is_some_and(|(a, b)| {
+            [a, b].iter().all(|p| {
+                (20..=40).contains(&p.len()) && p.chars().all(|c| c.is_ascii_alphanumeric())
+            })
+        }),
         _ => false,
     }
 }

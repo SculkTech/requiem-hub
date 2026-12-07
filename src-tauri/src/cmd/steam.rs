@@ -60,6 +60,22 @@ pub(crate) async fn game_news(
     .await
 }
 
+/// How long the game takes to beat (IGDB, with your own Twitch app key).
+#[tauri::command]
+pub(crate) async fn time_to_beat(
+    app: AppHandle,
+    game_id: String,
+) -> CmdResult<Option<crate::timetobeat::TimeToBeat>> {
+    let title = find_any_game(&app.state::<Hub>(), &game_id)?.title;
+    let cred = secrets::get("igdb")
+        .ok_or_else(|| err("NO_KEY", "Add your IGDB key in Settings → Library first."))?;
+    let cache = app.state::<Hub>().app_data.join("time_to_beat.json");
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    blocking(move || crate::timetobeat::lookup(&cred, &cache, &title, now)).await
+}
+
 /// Your achievements in a Steam game (needs your API key).
 #[tauri::command]
 pub(crate) async fn steam_achievements(

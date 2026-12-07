@@ -102,3 +102,24 @@ jobs:
             src-tauri/target/release/bundle/rpm/*.rpm
             src-tauri/target/release/bundle/appimage/*.AppImage
             src-tauri/target/release/*_portable_x64.zip
+
+  # Flatpak for Linux (Bazzite, SteamOS…), made from the .deb above.
+  flatpak:
+    needs: bundle
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { name: requiem-hub-ubuntu-22.04, path: dl }
+      - name: Build the Flatpak
+        run: |
+          sudo apt-get update && sudo apt-get install -y flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          cp "$(find dl -name '*.deb' | head -1)" packaging/flatpak/requiem-hub.deb
+          flatpak-builder --user --install-deps-from=flathub --repo=repo --force-clean build packaging/flatpak/app.requiemhub.desktop.yml
+          V=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          flatpak build-bundle repo "RequiemHub_${V}_x86_64.flatpak" app.requiemhub.desktop --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
+          gh release upload "v$V" "RequiemHub_${V}_x86_64.flatpak" --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

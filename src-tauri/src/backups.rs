@@ -108,7 +108,7 @@ pub fn ludusavi(mut cmd: Command, dir: &Path) -> Result<(u64, u64), String> {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
-    let out = cmd
+    let out = crate::tools::host(cmd)
         .output()
         .map_err(|e| format!("Couldn't start Ludusavi: {e}"))?;
     parse_ludusavi(&String::from_utf8_lossy(&out.stdout)).ok_or_else(|| {

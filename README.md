@@ -32,12 +32,13 @@
 
 Grab the newest build from **[Releases](https://github.com/SculkTech/requiem-hub/releases/latest)**.
 
-| System            | File                                                  |
-| ----------------- | ----------------------------------------------------- |
-| Windows 10 / 11   | `Requiem Hub_<version>_x64-setup.exe` (or the `.msi`) |
-| Linux, any distro | `.AppImage`: make it executable and run it            |
-| Debian / Ubuntu   | `.deb`                                                |
-| Fedora / Bazzite  | `.rpm` (on Bazzite, the AppImage is the easiest)      |
+| System             | File                                                                     |
+| ------------------ | ------------------------------------------------------------------------ |
+| Windows 10 / 11    | `Requiem Hub_<version>_x64-setup.exe` (or the `.msi`)                    |
+| Linux, any distro  | `.AppImage`: make it executable and run it                               |
+| Debian / Ubuntu    | `.deb`                                                                   |
+| Fedora / Bazzite   | `.rpm` (on Bazzite, the AppImage is the easiest)                         |
+| Any Flatpak distro | `.flatpak`: `flatpak install --user RequiemHub_<version>_x86_64.flatpak` |
 
 > [!NOTE]
 > The installers aren't code-signed yet, so Windows SmartScreen will warn you the first time. Choose **More info → Run anyway**.
@@ -50,10 +51,11 @@ Grab the newest build from **[Releases](https://github.com/SculkTech/requiem-hub
 
 ### 🎮 Library
 
-- Every launcher in one grid: **Steam, GOG Galaxy, Heroic (Epic/GOG/Amazon), Lutris, minigalaxy, itch.io**, plus games you add yourself
+- Every launcher in one grid: **Steam, GOG Galaxy, Epic Games, EA app, Ubisoft Connect, Battle.net, Heroic (Epic/GOG/Amazon), Lutris, minigalaxy, itch.io**, plus games you add yourself
 - **Minecraft packs** from CurseForge, Prism Launcher and the Modrinth App
 - Real playtime, covers and banners, with your own art if you prefer
-- Steam **achievements**, **news** and **friends now playing**
+- Steam **achievements**, **news** (for games from other stores too) and **friends now playing**
+- **Time to beat** for each game (from IGDB, with your own free Twitch app key)
 - A **Steam-style Home**: What's New from your games, Recent Games, and shelves you add, remove and sort
 - A **left list** with folding collections, a launcher picker (All, Steam, GOG, Heroic, Minecraft packs…) and drag-to-file
 - **Collections** page with your own pictures; Minecraft packs get their own collection automatically
@@ -80,6 +82,7 @@ Grab the newest build from **[Releases](https://github.com/SculkTech/requiem-hub
 - Update alerts for Thunderstore, Modrinth, CurseForge and Nexus Mods
 - **Mod Organizer 2, Wabbajack lists and Nolvus**: start them, follow a Wabbajack install, see overlapping files and Nexus updates
 - **Load order checks** for Bethesda games (missing masters, LOOT's notes) and **Sort with LOOT**
+- **File clashes** for Vortex and r2modman: which mods give the same files
 - **Mod check** for Minecraft packs through Modrinth: updates, missing required mods, clashes
 - **Mod profiles** you can switch between
 - **Last working mod setup**: save an r2modman profile or CurseForge pack's mods and configs, and restore them if an update breaks something
@@ -97,7 +100,7 @@ Grab the newest build from **[Releases](https://github.com/SculkTech/requiem-hub
 
 ### 📊 Stats and 🖼 Screenshots
 
-- Total playtime, most played games, playtime by store, your backlog, **weekly and monthly playtime charts**, a **Year in review** and goal progress
+- Total playtime, most played games, playtime by store, your backlog, **weekly and monthly playtime charts**, a **Year in review** and goal progress, plus an optional **Linux ready?** check that sorts your games into Native, Works, Needs tweaks and Won't run
 - Every Steam screenshot in one gallery, grouped by game, with a full-screen viewer (copy, delete, share to Discord)
 
 </td>
@@ -107,7 +110,9 @@ Grab the newest build from **[Releases](https://github.com/SculkTech/requiem-hub
 
 - **Controller navigation** across the whole hub
 - **Couch mode** for the TV and a controller (<kbd>Ctrl</kbd>+<kbd>B</kbd> or <kbd>Start</kbd>): games, deals and screenshots
-- **Quick launch**: <kbd>Ctrl</kbd>+<kbd>K</kbd>, type a name, Enter plays
+- **Search everything**: <kbd>Ctrl</kbd>+<kbd>K</kbd> finds games, mod profiles, your songs, wishlist deals and screens; Enter plays or opens
+- **Notification center** (the bell): price alerts, mod and pack updates, hub updates and friends who start a game
+- **Themes** inspired by Discord, Discord Nitro, the original Xbox, Xbox Series X, PlayStation 5 and 3, GameCube and SteamOS, besides Requiem, AE2, Steam and your own colours
 - **Games in common** with any Steam friend
 - **Themes and looks**: Requiem, AE2 terminal, Steam dark, or your own colours; your own background picture or video, Wallpaper Engine wallpapers, a see-through window, fonts, size, corners, glass, compact mode, cover size and shareable theme files
 - **Portable version** (runs from a USB stick), **start with the computer**, and a first-run setup that picks your look, screens and tools

@@ -216,6 +216,23 @@ pub(crate) async fn bethesda_load_order(app: AppHandle, game_id: String) -> CmdR
     .await
 }
 
+/// Files two mods both give: Vortex (from its deployment list) or an r2modman profile.
+#[tauri::command]
+pub(crate) async fn file_clashes(app: AppHandle, game_id: String) -> CmdResult<Vec<mo2::Overlap>> {
+    let g = find_any_game(&app.state::<Hub>(), &game_id)?;
+    blocking(move || {
+        if g.source == crate::models::SourceKind::R2modman {
+            return Ok(r2modman::plugins_dir(&g)
+                .map(|p| crate::clashes::r2modman(&p))
+                .unwrap_or_default());
+        }
+        let dir = g.install_dir.ok_or("The game isn't installed.")?;
+        crate::clashes::vortex(Path::new(&dir))
+            .ok_or_else(|| "Vortex hasn't deployed mods for this game yet.".to_string())
+    })
+    .await
+}
+
 /// Open LOOT on this game (LOOT does the sorting; it asks before saving).
 #[tauri::command]
 pub(crate) fn loot_open(app: AppHandle, game_id: String) -> CmdResult<()> {

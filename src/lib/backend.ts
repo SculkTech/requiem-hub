@@ -554,7 +554,7 @@ export async function steamFriends(): Promise<Friend[]> {
   return invoke<Friend[]>("steam_friends");
 }
 /** Your own API keys, kept in the system password store. The page only learns whether each is saved. */
-export type KeyKind = "steam" | "itad" | "curseforge" | "nexus";
+export type KeyKind = "steam" | "itad" | "curseforge" | "nexus" | "igdb";
 /** Achievements across the Steam games you've played (needs a Steam key). */
 export type AchievementTotals = { unlocked: number; total: number; games: number; perfect: number; byApp: Record<string, [number, number]>; sinceCount: number };
 /** `since`: unix seconds; sinceCount counts achievements unlocked after it (Year in review). */
@@ -587,7 +587,7 @@ export async function browserExtSet(id: string, on: boolean): Promise<BrowserExt
 /** Where each key comes from: yours (Settings), built into this copy, or none. */
 export type KeySource = "mine" | "builtin" | "none";
 export async function keysStatus(): Promise<Record<KeyKind, KeySource>> {
-  if (!inTauri()) return { steam: "builtin", itad: "mine", curseforge: "none", nexus: "none" };
+  if (!inTauri()) return { steam: "builtin", itad: "mine", curseforge: "none", nexus: "none", igdb: "mine" };
   return invoke<Record<KeyKind, KeySource>>("keys_status");
 }
 export async function keySet(kind: KeyKind, key: string): Promise<boolean> {
@@ -1034,4 +1034,17 @@ export async function linuxReady(appIds: string[]): Promise<Record<string, Linux
     return Object.fromEntries(appIds.map((id) => [id, { native: Number(id) % 7 === 0, deck: Number(id) % 4, anticheat: ac[Number(id) % ac.length] }]));
   }
   return invoke<Record<string, LinuxFacts>>("linux_ready", { appIds });
+}
+
+/** Files two mods both give (Vortex's deployment, or the same .dll twice in an r2modman profile). */
+export async function fileClashes(gameId: string): Promise<LoadOrder["overlaps"]> {
+  if (!inTauri()) return [{ winner: "LethalLib", loser: "MoreCompany", files: 1, example: "lethallib.dll" }];
+  return invoke<LoadOrder["overlaps"]>("file_clashes", { gameId });
+}
+
+/** Seconds to beat a game: story, story plus extras, everything (IGDB). */
+export type TimeToBeat = { hastily: number; normally: number; completely: number; count: number };
+export async function timeToBeat(gameId: string): Promise<TimeToBeat | null> {
+  if (!inTauri()) return { hastily: 72000, normally: 108000, completely: 324000, count: 41 };
+  return invoke<TimeToBeat | null>("time_to_beat", { gameId });
 }

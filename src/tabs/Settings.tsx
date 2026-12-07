@@ -218,9 +218,11 @@ export function Settings({
                   onChange={(e) => setDraft((d) => ({ ...d, library: { ...d.library, steam: { ...d.library.steam, userdata_id: e.target.value.replace(/\D/g, "") } } }))}
                 />
               </label>
+              <LinuxCheckToggle />
               <ApiKey kind="steam" os={sys.os} />
               <ApiKey kind="curseforge" os={sys.os} />
               <ApiKey kind="nexus" os={sys.os} />
+              <ApiKey kind="igdb" os={sys.os} />
             </>
           )}
           {cat === "library" && (
@@ -518,6 +520,13 @@ const KEY_INFO: Record<KeyKind, { title: string; what: string; url: string; site
     site: "nexusmods.com (Site preferences → API keys, Personal API key)",
     extra: "Use your own personal key only.",
   },
+  igdb: {
+    title: "IGDB key (Twitch app)",
+    what: "Shows how long a game takes to beat in the game details (from IGDB; HowLongToBeat has no API).",
+    url: "https://dev.twitch.tv/console/apps",
+    site: "dev.twitch.tv/console/apps",
+    extra: 'Register an app (any name, OAuth Redirect URL "http://localhost", Client Type Confidential), press New Secret, and paste it here as client id:client secret.',
+  },
 };
 
 /** One of your API keys. Saved in the system password store; the page never sees it again. */
@@ -562,7 +571,7 @@ function ApiKey({ kind, os }: { kind: KeyKind; os: string }) {
           className="field w-[320px]"
           type="password"
           autoComplete="off"
-          placeholder={saved ? "A key is saved (type to replace it)" : "Paste your key"}
+          placeholder={saved ? "A key is saved (type to replace it)" : kind === "igdb" ? "client id:client secret" : "Paste your key"}
           value={text}
           onChange={(e) => setText(e.target.value.trim())}
         />
@@ -663,6 +672,19 @@ function Updates() {
       {info?.notes && info.available && <p className="mt-2 whitespace-pre-line text-[12px] text-steel-3">{info.notes}</p>}
       {note && <p className="mt-2 text-[12px] text-steel-3">{note}</p>}
     </div>
+  );
+}
+
+/** Settings → Library: the optional "Linux ready?" check on Stats (off until you turn it on). */
+function LinuxCheckToggle() {
+  const [on, setOn] = useUserData<boolean>("linuxCheck", false);
+  return (
+    <Toggle
+      label='Show the "Linux ready?" check on Stats'
+      checked={on}
+      onChange={setOn}
+      hint="Sorts your games by how well they run on Linux (Steam Deck, ProtonDB and anti-cheat info), for when you're thinking of switching."
+    />
   );
 }
 

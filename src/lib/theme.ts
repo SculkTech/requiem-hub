@@ -55,6 +55,14 @@ export const THEMES: { id: string; label: string; hint: string }[] = [
   { id: "requiem", label: "Requiem", hint: "Graphite, purple tabs and brass (the default)." },
   { id: "ae2", label: "AE2", hint: "Blackout terminal: near-black slate with ME-blue highlights." },
   { id: "steam", label: "Steam dark", hint: "Steam's navy and blue, with a green main button." },
+  { id: "discord", label: "Discord", hint: "Dark greys with blurple, like the Discord app." },
+  { id: "nitro", label: "Discord Nitro", hint: "Deep purple with pink and violet glow." },
+  { id: "xbox", label: "Original Xbox", hint: "Black and moss green with a lime glow." },
+  { id: "xboxsx", label: "Xbox Series X", hint: "Matte black with Xbox green." },
+  { id: "ps5", label: "PlayStation 5", hint: "Night black and blue, soft and round." },
+  { id: "ps3", label: "PlayStation 3", hint: "Deep blue waves with silver text." },
+  { id: "gamecube", label: "GameCube", hint: "Indigo and purple with a green main button." },
+  { id: "steamos", label: "SteamOS", hint: "Steam Deck dark grey with bright blue." },
   { id: "custom", label: "Custom", hint: "Pick your own five colours below." },
 ];
 
