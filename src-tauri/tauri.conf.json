@@ -50,7 +50,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDBFMjY5REQxNTEzQTc5QjgKUldTNGVUcFIwWjBtRHEwU2pTNFVEeENFYkJEWHZjSFBDQlVMWi9iT1ZlY1pjb0xTaE9PU0xtejYK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDcwMUVCOUNFNDA1OUE5NDEKUldSQnFWbEF6cmtlY0pubTFXMFFXanlxb1B3aTV4bHhzMC9BTjM3djBYeThYZDkvZ1NFb0FHckoK",
       "endpoints": [
         "https://github.com/SculkTech/requiem-hub/releases/latest/download/latest.json"
       ],
