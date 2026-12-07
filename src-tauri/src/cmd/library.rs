@@ -278,16 +278,23 @@ pub(crate) fn open_uri(app: &AppHandle, uri: &str) -> CmdResult<()> {
 /// Launch a game from the scanned library (by id only; the webview can't pass a program path).
 /// With `tool_id`, starts that bound mod manager instead.
 #[tauri::command]
-pub(crate) fn game_launch(
+pub(crate) async fn game_launch(
     app: AppHandle,
-    hub: State<'_, Hub>,
     game_id: String,
     tool_id: Option<String>,
 ) -> CmdResult<()> {
+    // Off the UI thread: the hub never freezes while a game (or a modded profile) starts.
+    tauri::async_runtime::spawn_blocking(move || game_launch_now(&app, game_id, tool_id))
+        .await
+        .map_err(|e| err("IO", e.to_string()))?
+}
+
+fn game_launch_now(app: &AppHandle, game_id: String, tool_id: Option<String>) -> CmdResult<()> {
+    let hub = app.state::<Hub>();
     let via_tool = tool_id
         .as_deref()
         .is_some_and(|t| !t.is_empty() && t != "default");
-    let (game, pid) = launch_game(&app, &hub, game_id, tool_id)?;
+    let (game, pid) = launch_game(app, &hub, game_id, tool_id)?;
     // Discord "Playing ..." (only when we can tell when the game closes).
     let d = hub.cfg().discord;
     if d.rich_presence && !via_tool {

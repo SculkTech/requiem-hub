@@ -204,6 +204,7 @@ pub fn run() {
             steam_news,
             steam_achievements,
             steam_achievement_totals,
+            save_csv,
             steam_friends,
             keys_status,
             key_set,

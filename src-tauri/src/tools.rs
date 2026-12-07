@@ -423,7 +423,9 @@ fn drive_index() -> std::collections::HashMap<String, PathBuf> {
     let cell = CACHE.get_or_init(|| Mutex::new(None));
     if let Ok(g) = cell.lock() {
         if let Some((at, map)) = g.as_ref() {
-            if at.elapsed() < Duration::from_secs(60) {
+            // Programs rarely move: reuse the index for 30 minutes as long as what it
+            // found is still there, so launching a tool never waits on a drive scan.
+            if at.elapsed() < Duration::from_secs(30 * 60) && map.values().all(|p| p.is_file()) {
                 return map.clone();
             }
         }

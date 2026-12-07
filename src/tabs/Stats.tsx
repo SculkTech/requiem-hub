@@ -4,6 +4,7 @@ import type { Game } from "../lib/types";
 import { MINECRAFT } from "../lib/types";
 import { PageHeader } from "../components/Slab";
 import { Cover } from "../components/library/art";
+import { PlayedTable } from "../components/stats/PlayedTable";
 
 const STORE: Record<string, string> = {
   steam: "Steam",
@@ -60,7 +61,9 @@ function Bars({ rows }: { rows: { key: string; label: string; minutes: number; g
  * STATS: playtime across every store in one place (Steam, GOG, Minecraft packs, itch.io,
  * your own games), from what each launcher records.
  */
-export function Stats({ games }: { games: Game[] }) {
+const storeOf = (g: Game) => STORE[g.source] ?? (MINECRAFT.includes(g.source) ? "Minecraft" : g.source);
+
+export function Stats({ games, onOpen }: { games: Game[]; onOpen: (gameId: string) => void }) {
   const s = useMemo(() => {
     const now = Date.now() / 1000;
     const played = games.filter((g) => (g.playtimeMinutes ?? 0) > 0);
@@ -88,9 +91,6 @@ export function Stats({ games }: { games: Game[] }) {
     [s.played],
   );
   const [ach, setAch] = useState<AchievementTotals | "none" | null>(null);
-  const [tableQuery, setTableQuery] = useState("");
-  const tq = tableQuery.trim().toLowerCase();
-  const tableRows = tq ? s.top.filter((g) => `${g.title} ${STORE[g.source] ?? g.source}`.toLowerCase().includes(tq)) : s.top;
   useEffect(() => {
     let live = true;
     keysStatus()
@@ -149,45 +149,7 @@ export function Stats({ games }: { games: Game[] }) {
 
       <details className="terminal solid p-4 text-[12px]">
         <summary className="cursor-pointer text-steel-3">All played games as a table</summary>
-        <input
-          className="field mt-3 w-72"
-          placeholder="Search games or stores…"
-          value={tableQuery}
-          onChange={(e) => setTableQuery(e.target.value)}
-          aria-label="Search played games"
-        />
-        {tq && (
-          <span className="ml-3 text-steel-3">
-            {tableRows.length} of {s.top.length} games · {hrs(tableRows.reduce((a, g) => a + (g.playtimeMinutes ?? 0), 0))}
-          </span>
-        )}
-        <table className="mt-3 w-full text-left">
-          <thead className="text-steel-3">
-            <tr>
-              <th className="font-normal">Game</th>
-              <th className="font-normal">Store</th>
-              <th className="text-right font-normal">Playtime</th>
-              <th className="text-right font-normal">Last played</th>
-            </tr>
-          </thead>
-          <tbody>
-            {tableRows.length === 0 && (
-              <tr>
-                <td colSpan={4} className="py-2 text-steel-3">
-                  No games match.
-                </td>
-              </tr>
-            )}
-            {tableRows.map((g) => (
-              <tr key={g.id} className="border-t border-[var(--ae-rim)]">
-                <td className="py-1 text-bone">{g.title}</td>
-                <td className="text-steel-3">{STORE[g.source] ?? g.source}</td>
-                <td className="text-right">{hrs(g.playtimeMinutes ?? 0)}</td>
-                <td className="text-right text-steel-3">{g.lastPlayed ? new Date(g.lastPlayed * 1000).toLocaleDateString() : "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <PlayedTable games={s.top} storeOf={storeOf} achievements={ach && ach !== "none" ? ach.byApp : null} onOpen={onOpen} />
       </details>
       <p className="text-[11px] text-steel-3">
         Playtime comes from each launcher's own records (Steam, GOG Galaxy, CurseForge, Prism, Modrinth). Steam counts every game you own, installed or not, with time from all your

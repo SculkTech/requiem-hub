@@ -117,3 +117,38 @@ pub(crate) async fn backup_run(app: AppHandle) -> CmdResult<backups::BackupRepor
     hub.update(|c| c.backups.last_run = now)?;
     Ok(report)
 }
+
+/// Save a CSV the page made (Stats → Export CSV) where you pick. Returns false if you cancel.
+#[tauri::command]
+pub(crate) async fn save_csv(app: AppHandle, name: String, text: String) -> CmdResult<bool> {
+    if text.len() > 10 * 1024 * 1024 {
+        return Err(err("IO", "That table is too big to save."));
+    }
+    let safe: String = name
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+        .collect();
+    let Some(picked) = app
+        .dialog()
+        .file()
+        .set_title("Save the table")
+        .set_file_name(if safe.ends_with(".csv") {
+            safe
+        } else {
+            "table.csv".into()
+        })
+        .add_filter("CSV spreadsheet", &["csv"])
+        .blocking_save_file()
+    else {
+        return Ok(false);
+    };
+    let mut path = picked.into_path().map_err(|e| err("IO", e.to_string()))?;
+    if path
+        .extension()
+        .is_none_or(|e| !e.eq_ignore_ascii_case("csv"))
+    {
+        path.set_extension("csv");
+    }
+    std::fs::write(&path, text).map_err(|e| err("IO", e.to_string()))?;
+    Ok(true)
+}

@@ -67,7 +67,7 @@ export async function configSet(cfg: AppConfig): Promise<AppConfig> {
 }
 
 export async function systemInfo(): Promise<SystemInfo> {
-  if (!inTauri()) return { os: "preview", sessionType: "unknown", appVersion: "0.0.29", configPath: "(browser preview: nothing saved)", regionGuess: "US" };
+  if (!inTauri()) return { os: "preview", sessionType: "unknown", appVersion: "0.0.30", configPath: "(browser preview: nothing saved)", regionGuess: "US" };
   return invoke<SystemInfo>("system_info");
 }
 
@@ -472,10 +472,16 @@ export async function steamFriends(): Promise<Friend[]> {
 /** Your own API keys, kept in the system password store. The page only learns whether each is saved. */
 export type KeyKind = "steam" | "itad" | "curseforge";
 /** Achievements across the Steam games you've played (needs a Steam key). */
-export type AchievementTotals = { unlocked: number; total: number; games: number; perfect: number };
+export type AchievementTotals = { unlocked: number; total: number; games: number; perfect: number; byApp: Record<string, [number, number]> };
 export async function steamAchievementTotals(appIds: string[]): Promise<AchievementTotals> {
-  if (!inTauri()) return { unlocked: 412, total: 1386, games: 38, perfect: 3 };
+  if (!inTauri()) return { unlocked: 412, total: 1386, games: 38, perfect: 3, byApp: { "294100": [57, 70], "548430": [44, 44], "394360": [12, 56] } };
   return invoke<AchievementTotals>("steam_achievement_totals", { appIds });
+}
+
+/** Save text (a CSV) where the user picks. False if they cancel. */
+export async function saveTextFile(name: string, text: string): Promise<boolean> {
+  if (!inTauri()) return true;
+  return invoke<boolean>("save_csv", { name, text });
 }
 
 /** Ad and tracker blockers for the built-in browser (Windows). */

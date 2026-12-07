@@ -42,6 +42,8 @@ export function Library(props: {
   onLaunch: (gameId: string, opts: LaunchOpts | null) => void;
   os: string;
   onHidden: (ids: string[]) => void;
+  /** Show this game selected when the Library opens. */
+  initialSelected?: string | null;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [width, setWidth] = useDetailsWidth();
@@ -54,7 +56,7 @@ export function Library(props: {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("recent");
   const [installedOnly, setInstalledOnly] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(props.initialSelected ?? null);
 
   // r2modman profiles live in the Mods screen, not here.
   const all = useMemo(() => (props.result?.games ?? []).filter((g) => g.source !== "r2modman"), [props.result]);

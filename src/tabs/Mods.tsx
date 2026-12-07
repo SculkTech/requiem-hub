@@ -35,6 +35,7 @@ export function Mods(props: { games: Game[]; tools: ToolInfo[]; canDock: boolean
   const [showList, setShowList] = useState(false);
   const [names, setNames] = useState<Record<string, string>>(loadNames);
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
   const nameOf = (g: Game) => names[g.id] || g.title;
   // With your own name, the game's name moves to the second line.
   const subOf = (g: Game) => (names[g.id] ? [g.title, g.subtitle].filter(Boolean).join(" · ") : g.subtitle);
@@ -208,8 +209,16 @@ export function Mods(props: { games: Game[]; tools: ToolInfo[]; canDock: boolean
                 )}
                 {subOf(selected) && <div className="text-[12px] text-steel-3">{subOf(selected)}</div>}
               </div>
-              <PlayButton className="w-64" onClick={() => run(gameLaunch(selected.id))} disabled={!selected.installed && selected.launch.type !== "uri"}>
-                {manager === "r2modman" ? "Start modded" : "Play"}
+              <PlayButton
+                className="w-64"
+                onClick={() => {
+                  if (starting) return;
+                  setStarting(true);
+                  run(gameLaunch(selected.id)).finally(() => window.setTimeout(() => setStarting(false), 1500));
+                }}
+                disabled={starting || (!selected.installed && selected.launch.type !== "uri")}
+              >
+                {starting ? "Starting…" : manager === "r2modman" ? "Start modded" : "Play"}
               </PlayButton>
               <p className="text-[11px] text-steel-3">
                 {

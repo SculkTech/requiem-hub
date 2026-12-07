@@ -63,6 +63,8 @@ pub(crate) struct AchievementTotals {
     pub games: u32,
     /// Games with every achievement unlocked.
     pub perfect: u32,
+    /// Steam app id -> [unlocked, total], for games that have achievements.
+    pub by_app: std::collections::HashMap<String, [u32; 2]>,
 }
 
 /// Achievements across the Steam games you've played. Each game's count is kept for
@@ -102,6 +104,7 @@ pub(crate) async fn steam_achievement_totals(
                 (g, a, now)
             });
             if all > 0 {
+                t.by_app.insert(id.to_string(), [got, all]);
                 t.unlocked += got;
                 t.total += all;
                 t.games += 1;

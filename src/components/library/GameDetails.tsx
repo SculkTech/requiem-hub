@@ -6,7 +6,7 @@ import { LaunchOptions } from "./LaunchOptions";
 import { GameNews } from "./GameNews";
 import { AchievementsBox } from "./AchievementsBox";
 import { PackUpdate } from "./PackUpdate";
-import { artClear, artPick, customGameRemove, customGameRename, errorText, gameLaunch, gameOpenFolder } from "../../lib/backend";
+import { artClear, artPick, customGameRemove, customGameRename, errorText, gameLaunch, gameOpenFolder, openInHubLink } from "../../lib/backend";
 import { PlayButton, SmallButton } from "../Slab";
 import { Cog } from "lucide-react";
 import { Banner, hasCustomArt, isMc } from "./art";
@@ -90,7 +90,13 @@ export function GameDetails({
   const mine = game.source === "standalone";
   const bound = tools.filter((t) => game.boundToolIds.includes(t.id));
   const run = (p: Promise<void>) => p.catch((e) => onError(errorText(e)));
-  const play = () => run(gameLaunch(game.id, via === "default" ? undefined : via));
+  // Instant feedback: the button says "Starting" while the game is handed off (and can't be double-pressed).
+  const [starting, setStarting] = useState(false);
+  const play = () => {
+    if (starting) return;
+    setStarting(true);
+    run(gameLaunch(game.id, via === "default" ? undefined : via)).finally(() => window.setTimeout(() => setStarting(false), 1500));
+  };
   const toggleIn = (name: string) =>
     onFolders(folders.map((f) => (f.name !== name ? f : { ...f, games: f.games.includes(game.id) ? f.games.filter((g) => g !== game.id) : [...f.games, game.id] })));
 
@@ -143,10 +149,10 @@ export function GameDetails({
         <PlayButton
           className="flex-1"
           onClick={play}
-          disabled={!game.installed && via === "default" && game.launch.type !== "uri"}
+          disabled={starting || (!game.installed && via === "default" && game.launch.type !== "uri")}
           title={game.installed ? undefined : `Opens ${VIA_NAME[game.source] ?? "the store"} so you can install it`}
         >
-          {via !== "default" ? "Launch" : game.installed ? "Play" : "Install"}
+          {starting ? "Starting…" : via !== "default" ? "Launch" : game.installed ? "Play" : "Install"}
         </PlayButton>
       </div>
       <label className="text-[12px] text-steel-3">
@@ -180,6 +186,11 @@ export function GameDetails({
       </dl>
       <div className="grid grid-cols-2 gap-[6px]">
         {game.installDir && <SmallButton onClick={() => run(gameOpenFolder(game.id))}>Open folder</SmallButton>}
+        {steamId && (
+          <SmallButton title="How well it runs on Linux and the Steam Deck (ProtonDB)" onClick={() => openInHubLink(`https://www.protondb.com/app/${steamId}`)}>
+            ProtonDB
+          </SmallButton>
+        )}
         {(isMc(game) || game.source === "r2modman") && (
           <SmallButton onClick={() => onMods()} title="See the mods in this pack">
             Mods

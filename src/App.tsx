@@ -73,6 +73,15 @@ export default function App() {
   const [couch, setCouch] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [browserUrl, setBrowserUrl] = useState<string | null>(null);
+  // A game to show selected when the Library opens (e.g. clicked in Stats).
+  const [focusGame, setFocusGame] = useState<string | null>(null);
+  // It only applies to the Library opening right then.
+  useEffect(() => {
+    if (tab === "library" && focusGame) {
+      const t = window.setTimeout(() => setFocusGame(null), 0);
+      return () => window.clearTimeout(t);
+    }
+  }, [tab, focusGame]);
 
   const showError = useCallback((m: string) => setMessage(m), []);
 
@@ -259,12 +268,21 @@ export default function App() {
             patch({ ...config, library: { ...config.library, launch } });
           }}
           os={sys.os}
+          initialSelected={focusGame}
         />
       )}
       {tab === "market" && <Market suspended={wizard || couch} onError={showError} />}
       {tab === "mods" && <Mods games={library?.games ?? []} tools={tools} canDock={sys.os === "windows"} suspended={wizard || couch} onError={showError} />}
       {tab === "gallery" && <Gallery onError={showError} />}
-      {tab === "stats" && <Stats games={(library?.games ?? []).filter((g) => g.source !== "r2modman")} />}
+      {tab === "stats" && (
+        <Stats
+          games={(library?.games ?? []).filter((g) => g.source !== "r2modman")}
+          onOpen={(id) => {
+            setFocusGame(id);
+            setTab("library");
+          }}
+        />
+      )}
       {tab === "music" && <Music soundtracks={library?.soundtracks ?? []} tools={tools} canDock={sys.os === "windows"} suspended={wizard || couch} onError={showError} />}
       {tab === "tools" && (
         <ModsTools
