@@ -1,0 +1,73 @@
+# Changelog
+
+Each GitHub release shows its own section from this file.
+
+## v0.0.30
+
+- **Collections page**: big tiles for each collection, like Steam's. Use your own picture or a collage of the game covers, make new collections from the first tile, and fold open the list on the left to see each collection's games. Favorites and Play next show there too.
+- **Shelves**: a new Library view with rows of games. Add, remove, reorder and sort shelves: Recent, Play next, Favorites, All games, Installed, Uncategorized, or any collection or folder. Switch between Grid, Shelves and Collections at the top of the Library.
+- **Custom pictures** for folders and collections.
+- **Surprise me**: picks a random installed game for when you can't decide.
+- **Quick launch (Ctrl+K)**: type part of a game's name, then press Enter to play.
+- **Wishlist price alerts**: set a price on any wishlist game. The hub tells you when it drops to or below that price.
+- **Screenshot viewer**: full screen, with arrow keys, copy to clipboard, and delete (to the Recycle Bin, after you confirm).
+- **Games in common**: click a Steam friend to see the games you both own.
+- **Year in review** card on Stats.
+- **Linux ready badge** from ProtonDB ratings, on tiles and in the game panel.
+- **Notes** for each game.
+- **Play-time goals**: set "play N more hours (by a date)" on a game and follow your progress on Stats.
+- **Last working mod setup**: save a copy of an r2modman profile or CurseForge pack's mods and configs, and restore it if an update breaks it. Saves and worlds are never touched.
+- **Couch mode** now covers Deals and Screenshots too. Switch between them with LB / RB.
+- **Hub backup**: settings, collections, notes and custom pictures are copied to your backup folder (for example the Seagate drive).
+- Stats table: sortable columns, store filter, "not played in 6+ months" filter, achievements column, playtime bars, click a row to open the game, and CSV export.
+- Games start almost instantly, with a "Starting…" message while they open.
+- ProtonDB button on Steam games.
+- Modrinth App: play time and versions are read correctly on newer Modrinth App versions.
+
+## v0.0.29
+
+- Search box in the Stats played-games table.
+
+## v0.0.28
+
+- Screenshots: search by game, and pick a date range for one game's pictures.
+
+## v0.0.27
+
+- Stats count every Steam game you own, installed or not, using your play time across all PCs.
+- Achievements tile on Stats.
+
+## v0.0.26
+
+- Rename r2modman profiles in the Mods list. The names are kept in the hub only, so r2modman's folders never change.
+
+## v0.0.25
+
+- Fixed Risk of Rain 2 and Valheim r2modman profiles showing as their dedicated servers and not launching.
+
+## v0.0.24
+
+- uBlock Origin Lite and Privacy Badger for the built-in browser (Windows), switched on in Settings → Browser.
+
+## v0.0.23
+
+- CurseForge play time shows in the Library and on Stats.
+- Fixed the game banner not showing.
+- Resize the game details panel by dragging its edge.
+- Favourite friends: they always show first.
+
+## v0.0.22
+
+- Fixed blank thumbnails on the Screenshots page.
+
+## v0.0.21
+
+- New gear-and-eye app icon.
+
+## v0.0.20
+
+- Wishlist deals compare Steam, GOG and the cheapest store, with the all-time low (IsThereAnyDeal).
+- Lutris and minigalaxy games in the Library.
+- CurseForge pack update alerts.
+- Discord status shows the game you're playing.
+- Every build is published on the Releases page.

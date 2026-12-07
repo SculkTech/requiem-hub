@@ -1,0 +1,25 @@
+name: release-notes
+
+# Run it by hand from the Actions tab: copies each version's section of
+# CHANGELOG.md into the matching GitHub release's notes (for releases made
+# before the build started doing this itself).
+on:
+  workflow_dispatch:
+
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v5
+      - name: Update release notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for tag in $(gh release list --limit 100 --json tagName --jq '.[].tagName'); do
+            notes=$(node scripts/release-notes.mjs "${tag#v}")
+            if printf '%s' "$notes" | grep -q "What's new"; then
+              printf '%s\n' "$notes" > notes.md
+              gh release edit "$tag" --notes-file notes.md && echo "updated $tag"
+            fi
+          done

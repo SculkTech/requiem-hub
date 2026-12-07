@@ -4,7 +4,7 @@ name: build
 # release "v<version>" with the installers (and also uploads them as run
 # artifacts). When the TAURI_SIGNING_PRIVATE_KEY secret is set, the release is
 # also signed and gets latest.json, which "Check for updates" reads.
-# No API keys are ever built in: people add their own in Settings.
+# The release notes come from this version's section of CHANGELOG.md.
 on:
   push:
     tags: ["v*"]
@@ -42,6 +42,15 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with: { workspaces: "./src-tauri -> target" }
       - run: npm ci
+      - name: Release notes from CHANGELOG.md
+        id: notes
+        shell: bash
+        run: |
+          {
+            echo "body<<RELEASE_NOTES_END"
+            node scripts/release-notes.mjs
+            echo "RELEASE_NOTES_END"
+          } >> "$GITHUB_OUTPUT"
       - name: Build, sign and publish the release (when the update key is set)
         if: env.HAS_KEY == 'true'
         uses: tauri-apps/tauri-action@v1
@@ -52,7 +61,7 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: "Requiem Hub v__VERSION__"
-          releaseBody: "Install the file for your system, or press Check for updates in the hub (Settings > About)."
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: false
           prerelease: false
           includeUpdaterJson: true
@@ -65,7 +74,7 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: "Requiem Hub v__VERSION__"
-          releaseBody: "Download the installer for your system below. Windows: the -setup.exe. Linux: the .AppImage (or .deb / .rpm). Your API keys are never in these files: you add them in Settings, and they stay in your system's password store."
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
