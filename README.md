@@ -113,7 +113,7 @@ Grab the newest build from **[Releases](https://github.com/SculkTech/requiem-hub
 
 - The hub only **reads** other launchers' data. The two exceptions are turning a Minecraft mod on or off and r2modman's *Start modded*.
 - It collects nothing about you and sends nothing anywhere except the stores and services you use through it.
-- **API keys never live in this repository.** Release builds can carry built-in Steam, IsThereAnyDeal and CurseForge keys. These come from GitHub Actions secrets and are scrambled into the program at build time. If you'd rather use your own key, add it under **Settings**. It's stored in your system's keyring and takes priority over the built-in one.
+- **API keys never live in this repository.** You can add your own key under **Settings**, where it's stored in your system's keyring.
 - Discord runs Discord's own website in a sandboxed panel that has no access to your files. The "Playing …" status goes through the Discord app on your PC. The hub never uses tokens or self-bots.
 
 Settings live in `config.toml`:
