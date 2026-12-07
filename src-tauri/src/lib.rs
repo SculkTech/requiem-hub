@@ -105,20 +105,16 @@ pub fn run() {
             }
             // Main window holds several webviews: the hub UI ("main") plus the
             // Discord and browser panels, added later over spots the UI reserves.
-            // "See-through" background: the window is made clear (only at start), and Windows can
-            // put Mica or Acrylic glass behind it.
+            // "See-through" background. A window can only be made able to show through when
+            // it's created, so on Windows it always is; the page's own background and the
+            // window colour keep it solid until you turn see-through on (switchable live).
             let clear = cfg.ui.look.background == "desktop";
             let window = tauri::window::WindowBuilder::new(app, "main")
                 .title("Requiem Hub")
                 .inner_size(1366.0, 820.0)
                 .min_inner_size(1100.0, 680.0)
-                .transparent(clear)
-                .background_color(tauri::window::Color(
-                    13,
-                    10,
-                    20,
-                    if clear { 0 } else { 255 },
-                ))
+                .transparent(clear || cfg!(windows))
+                .background_color(cmd::window_fill(clear))
                 .build()?;
             if clear {
                 cmd::apply_glass(&window, &cfg.ui.look.glass);
@@ -129,6 +125,7 @@ pub fn run() {
             window.add_child(
                 tauri::WebviewBuilder::new("main", tauri::WebviewUrl::App(Default::default()))
                     .transparent(clear)
+                    .background_color(cmd::window_fill(clear))
                     .auto_resize()
                     // Let the page handle drag and drop (games onto folders).
                     .disable_drag_drop_handler(),
@@ -209,7 +206,7 @@ pub fn run() {
             playlist_import,
             look_pick_video,
             wallpaper_engine_list,
-            window_glass,
+            window_see_through,
             ui_zoom,
             theme_export,
             theme_import,

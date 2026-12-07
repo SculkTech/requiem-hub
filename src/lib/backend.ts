@@ -86,7 +86,7 @@ export async function configSet(cfg: AppConfig): Promise<AppConfig> {
 }
 
 export async function systemInfo(): Promise<SystemInfo> {
-  if (!inTauri()) return { os: "preview", sessionType: "unknown", appVersion: "0.0.33", configPath: "(browser preview: nothing saved)", regionGuess: "US" };
+  if (!inTauri()) return { os: "preview", sessionType: "unknown", appVersion: "0.0.34", configPath: "(browser preview: nothing saved)", regionGuess: "US" };
   return invoke<SystemInfo>("system_info");
 }
 
@@ -709,8 +709,8 @@ export async function wallpaperEngineList(): Promise<Wallpaper[]> {
     ];
   return invoke("wallpaper_engine_list");
 }
-export async function windowGlass(glass: string): Promise<void> {
-  if (inTauri()) await invoke("window_glass", { glass });
+export async function windowSeeThrough(on: boolean, glass: string): Promise<void> {
+  if (inTauri()) await invoke("window_see_through", { on, glass });
 }
 export async function uiZoom(scale: number): Promise<void> {
   if (inTauri()) await invoke("ui_zoom", { scale });

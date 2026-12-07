@@ -2271,3 +2271,7 @@ html[data-motion="quick"] .stagger > * {
   object-fit: cover;
   background: var(--color-well);
 }
+/* See-through: the side menu follows "How solid panels are" too, so the glass shows there. */
+html[data-bg="desktop"] .side-nav {
+  background: color-mix(in srgb, var(--color-panel) var(--glass, 80%), transparent);
+}

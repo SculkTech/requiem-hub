@@ -2,6 +2,10 @@
 
 Each GitHub release shows its own section from this file.
 
+## v0.0.34
+
+- **See-through window fixed on Windows**: Mica, Acrylic and Clear now show behind the whole hub, not only the title bar, and switch on and off right away without restarting. The side menu follows "How solid panels are" too.
+
 ## v0.0.33
 
 - **Make the hub yours** (Settings → Appearance):

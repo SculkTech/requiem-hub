@@ -1,8 +1,9 @@
 import type { AppConfig } from "./types";
-import { DEFAULT_LOOK, uiZoom } from "./backend";
+import { DEFAULT_LOOK, uiZoom, windowSeeThrough } from "./backend";
 
 /** The UI zoom (Settings → Appearance → Size). Native panels multiply their boxes by it. */
 export let uiScale = 1;
+let seeThrough = "";
 
 /** Put a theme on the page: built-in ones are CSS blocks keyed by data-theme; the custom one feeds its five picks in as CSS variables. Then the Appearance extras. */
 export function applyTheme(ui: AppConfig["ui"]) {
@@ -38,6 +39,13 @@ export function applyTheme(ui: AppConfig["ui"]) {
   }
   accentOn = look.accent_from_cover;
   if (!accentOn) setCoverAccent(null);
+  // See-through window and its glass switch live (the window was made able to at start).
+  const st = look.background === "desktop" ? look.glass : "off";
+  if (st !== seeThrough) {
+    const first = seeThrough === "";
+    seeThrough = st;
+    if (!(first && st === "off")) windowSeeThrough(st !== "off", look.glass).catch(() => {});
+  }
 }
 
 export const THEMES: { id: string; label: string; hint: string }[] = [

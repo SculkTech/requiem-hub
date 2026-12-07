@@ -53,10 +53,25 @@ pub(crate) async fn wallpaper_engine_list(
     .map_err(|e| err("IO", e.to_string()))
 }
 
-/// Window material behind a see-through window (Windows 11 Mica, Acrylic, or fully clear).
+/// The window and page fill: hub ink, or fully clear for see-through.
+pub(crate) fn window_fill(clear: bool) -> tauri::window::Color {
+    tauri::window::Color(13, 10, 20, if clear { 0 } else { 255 })
+}
+
+/// Turn the see-through window on or off right away (Windows), with Mica, Acrylic or clear glass.
+/// `webview` is the hub page that asked, so only it goes clear (web panels stay solid).
 #[tauri::command]
-pub(crate) fn window_glass(window: tauri::Window, glass: String) -> CmdResult<()> {
-    apply_glass(&window, &glass);
+pub(crate) fn window_see_through(
+    window: tauri::Window,
+    webview: tauri::Webview,
+    on: bool,
+    glass: String,
+) -> CmdResult<()> {
+    let _ = window.set_background_color(Some(window_fill(on)));
+    webview
+        .set_background_color(Some(window_fill(on)))
+        .map_err(|e| err("IO", e.to_string()))?;
+    apply_glass(&window, if on { &glass } else { "none" });
     Ok(())
 }
 

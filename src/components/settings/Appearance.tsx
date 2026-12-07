@@ -1,17 +1,5 @@
 import { useState } from "react";
-import {
-  coverSrc,
-  DEFAULT_LOOK,
-  errorText,
-  lookPickVideo,
-  themeExport,
-  themeImport,
-  tileArtClear,
-  tileArtPick,
-  wallpaperEngineList,
-  windowGlass,
-  type Wallpaper,
-} from "../../lib/backend";
+import { coverSrc, DEFAULT_LOOK, errorText, lookPickVideo, themeExport, themeImport, tileArtClear, tileArtPick, wallpaperEngineList, type Wallpaper } from "../../lib/backend";
 import { lookArtChanged, useLookArt } from "../../lib/lookArt";
 import { THEMES } from "../../lib/theme";
 import type { AppConfig, Look } from "../../lib/types";
@@ -180,7 +168,8 @@ export function AppearanceExtras({ ui, startUi, os, onUi }: { ui: Ui; startUi: U
   const [note, setNote] = useState("");
   const fail = (m: string) => setNote(m);
   const otherFont = !FONTS.includes(look.font);
-  const seeThroughChanged = (startUi.look?.background === "desktop") !== (look.background === "desktop");
+  // Windows switches see-through live; Linux can only set it when the window opens.
+  const seeThroughChanged = os !== "windows" && (startUi.look?.background === "desktop") !== (look.background === "desktop");
 
   return (
     <>
@@ -229,10 +218,7 @@ export function AppearanceExtras({ ui, startUi, os, onUi }: { ui: Ui; startUi: U
                 ["acrylic", "Acrylic (frosted blur)"],
                 ["clear", "Clear (see your wallpaper sharp)"],
               ]}
-              onChange={(glass) => {
-                set({ glass });
-                windowGlass(glass).catch(() => {});
-              }}
+              onChange={(glass) => set({ glass })}
             />
           )}
           <p className="max-w-xl text-[12px] text-steel-3">
