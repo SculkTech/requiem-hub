@@ -1,7 +1,10 @@
 //! API keys (Steam Web API, IsThereAnyDeal, CurseForge, Nexus Mods, IGDB).
 //!
 //! - A key you paste in Settings goes to the system's password store (Windows
-//!   Credential Manager / Secret Service) and wins.
+//!   Credential Manager / Secret Service) and wins. When that store is switched
+//!   off (e.g. trimmed Windows builds like AtlasOS), it goes to keys.dat in the
+//!   app data folder instead: encrypted for your Windows account (DPAPI), or a
+//!   file only you can read on Linux.
 //! - Otherwise the build's own key is used, if the build had one (GitHub Actions
 //!   secrets, scrambled into the program by build.rs; never in the repo).
 //!
@@ -70,10 +73,85 @@ fn builtin(kind: &str) -> Option<String> {
 /// The key you saved in Settings, if any.
 fn mine(kind: &str) -> Option<String> {
     entry(kind)
-        .ok()?
-        .get_password()
         .ok()
+        .and_then(|e| e.get_password().ok())
+        .or_else(|| file_keys().remove(kind))
         .filter(|k| valid(kind, k))
+}
+
+// ---------- fallback file (when the system password store isn't there) ----------
+
+static FILE: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+type Keys = std::collections::BTreeMap<String, String>;
+
+pub fn init(app_data: &std::path::Path) {
+    let _ = FILE.set(app_data.join("keys.dat"));
+}
+
+fn file_keys() -> Keys {
+    FILE.get()
+        .and_then(|f| std::fs::read(f).ok())
+        .and_then(|b| unprotect(&b))
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default()
+}
+
+fn file_save(keys: &Keys) -> Result<(), String> {
+    let f = FILE.get().ok_or("No app data folder")?;
+    if keys.is_empty() {
+        let _ = std::fs::remove_file(f);
+        return Ok(());
+    }
+    let data = protect(&serde_json::to_vec(keys).map_err(|e| e.to_string())?)?;
+    std::fs::write(f, data).map_err(|e| e.to_string())?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(f, std::fs::Permissions::from_mode(0o600));
+    }
+    Ok(())
+}
+
+/// Windows: encrypt for this Windows account (DPAPI); only you on this PC can read it back.
+#[cfg(windows)]
+fn dpapi(data: &[u8], encrypt: bool) -> Option<Vec<u8>> {
+    use windows::Win32::Foundation::{LocalFree, HLOCAL};
+    use windows::Win32::Security::Cryptography::{
+        CryptProtectData, CryptUnprotectData, CRYPT_INTEGER_BLOB,
+    };
+    let input = CRYPT_INTEGER_BLOB {
+        cbData: data.len() as u32,
+        pbData: data.as_ptr() as *mut u8,
+    };
+    let mut out = CRYPT_INTEGER_BLOB::default();
+    // SAFETY: input points at `data` for the call; the output buffer is copied, then freed with LocalFree as the docs say.
+    unsafe {
+        let ok = if encrypt {
+            CryptProtectData(&input, None, None, None, None, 0, &mut out)
+        } else {
+            CryptUnprotectData(&input, None, None, None, None, 0, &mut out)
+        };
+        ok.ok()?;
+        let v = std::slice::from_raw_parts(out.pbData, out.cbData as usize).to_vec();
+        let _ = LocalFree(Some(HLOCAL(out.pbData.cast())));
+        Some(v)
+    }
+}
+#[cfg(windows)]
+fn protect(b: &[u8]) -> Result<Vec<u8>, String> {
+    dpapi(b, true).ok_or_else(|| "Windows couldn't encrypt the key.".into())
+}
+#[cfg(windows)]
+fn unprotect(b: &[u8]) -> Option<Vec<u8>> {
+    dpapi(b, false)
+}
+#[cfg(not(windows))]
+fn protect(b: &[u8]) -> Result<Vec<u8>, String> {
+    Ok(b.to_vec())
+}
+#[cfg(not(windows))]
+fn unprotect(b: &[u8]) -> Option<Vec<u8>> {
+    Some(b.to_vec())
 }
 
 /// The key to use: yours from Settings, else the built-in one.
@@ -92,22 +170,39 @@ pub fn source(kind: &str) -> &'static str {
     }
 }
 
-/// Save (or, with an empty string, forget) a key.
+/// Save (or, with an empty string, forget) a key: in the password store, or the
+/// fallback file when the store refuses.
 pub fn set(kind: &str, k: &str) -> Result<(), String> {
     let k = k.trim();
-    let e = entry(kind)?;
+    let e = entry(kind);
+    let mut keys = file_keys();
     if k.is_empty() {
-        return match e.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(err) => Err(err.to_string()),
-        };
+        if let Ok(e) = &e {
+            let _ = e.delete_credential();
+        }
+        keys.remove(kind);
+        return file_save(&keys);
     }
     if !valid(kind, k) {
         return Err(
             "That doesn't look like the right kind of key. Copy it again, all of it.".into(),
         );
     }
-    e.set_password(k).map_err(|e| e.to_string())
+    match e.and_then(|e| e.set_password(k).map_err(|x| x.to_string())) {
+        Ok(()) => {
+            // Saved in the store: drop any older copy from the file.
+            if keys.remove(kind).is_some() {
+                file_save(&keys)?;
+            }
+            Ok(())
+        }
+        Err(store) => {
+            keys.insert(kind.to_string(), k.to_string());
+            file_save(&keys).map_err(|f| {
+                format!("Couldn't save the key. The system password store said \"{store}\", and the backup file said \"{f}\".")
+            })
+        }
+    }
 }
 
 #[cfg(test)]
@@ -121,6 +216,18 @@ mod tests {
             assert_eq!(builtin("itad").as_deref(), Some(k.trim()));
         }
         assert_eq!(builtin("nope"), None);
+    }
+
+    #[test]
+    fn fallback_file_round_trip() {
+        let d = tempfile::tempdir().unwrap();
+        init(d.path());
+        let mut k = Keys::new();
+        k.insert("steam".into(), "0123456789ABCDEF0123456789abcdef".into());
+        file_save(&k).unwrap();
+        assert_eq!(file_keys(), k);
+        file_save(&Keys::new()).unwrap();
+        assert!(file_keys().is_empty());
     }
 
     #[test]

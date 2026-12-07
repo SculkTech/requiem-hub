@@ -110,6 +110,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let (config_dir, app_data) = app_dirs(app)?;
+            secrets::init(&app_data);
             let config_path = config_dir.join("config.toml");
             let (cfg, warnings) = config::load(&config_path);
             for w in warnings {

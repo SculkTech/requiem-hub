@@ -2,6 +2,11 @@
 
 Each GitHub release shows its own section from this file.
 
+## v0.0.36
+
+- **API keys save on every PC**: when Windows Credential Manager refuses a key (seen as "Platform failure: Windows error code 8"), the hub keeps it in an encrypted file only your Windows account can read, instead of failing. On Linux without a password store, it goes in a file only you can read.
+- **Flatpak** builds again (fixed a controller permission that GitHub's builder didn't know).
+
 ## v0.0.35
 
 - **Safer store links**: Deals decides which store a link opens in from its real web address, not from text anywhere in it. The check workflow now only gets read access.
