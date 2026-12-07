@@ -1,6 +1,6 @@
 [package]
 name = "requiem-hub"
-version = "0.0.23"
+version = "0.0.24"
 description = "Requiem Hub: one place for your games, mod tools and deals"
 edition = "2021"
 rust-version = "1.92"
@@ -24,6 +24,7 @@ rusqlite = { version = "0.43.0", features = ["bundled"] }
 ureq = { version = "3.6.0", features = ["json"] }
 keyring = "4.2"
 tauri-plugin-updater = "2.14.1"
+zip = { version = "8", default-features = false, features = ["deflate"] }
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56.0"

@@ -1,4 +1,5 @@
 mod backups;
+mod browserext;
 mod cmd;
 mod config;
 mod curseforge;
@@ -187,6 +188,8 @@ pub fn run() {
             custom_game_remove,
             dock_launch,
             browser_dock,
+            browser_ext_list,
+            browser_ext_set,
             browser_pick,
             art_pick,
             steam_fonts,

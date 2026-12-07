@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { applyTheme, THEMES } from "../lib/theme";
 import type { AppConfig, SystemInfo } from "../lib/types";
 import {
+  browserExtList,
+  browserExtSet,
+  type BrowserExt,
   updateCheck,
   updateInstall,
   type UpdateInfo,
@@ -303,6 +306,7 @@ export function Settings({
                   hint="Only the Firefox window the hub opened."
                 />
               </div>
+              <Blockers os={sys.os} />
             </>
           )}
           {cat === "market" && (
@@ -515,6 +519,54 @@ function ApiKey({ kind, os }: { kind: KeyKind; os: string }) {
 }
 
 /** Check GitHub for a newer signed release and install it (the hub restarts). */
+/** uBlock Origin Lite and Privacy Badger for the built-in browser panel. */
+function Blockers({ os }: { os: string }) {
+  const [list, setList] = useState<BrowserExt[] | null>(null);
+  const [busy, setBusy] = useState("");
+  const [note, setNote] = useState("");
+  useEffect(() => {
+    browserExtList()
+      .then(setList)
+      .catch(() => setList([]));
+  }, []);
+  const flip = (e: BrowserExt) => {
+    setBusy(e.id);
+    setNote(e.installed ? "" : `Downloading ${e.name} from the Chrome Web Store…`);
+    browserExtSet(e.id, !e.installed)
+      .then((l) => {
+        setList(l);
+        setNote(e.installed ? `${e.name} removed. Restart the hub to fully unload it.` : `${e.name} is on. The built-in browser reloads with it.`);
+      })
+      .catch((err) => setNote(errorText(err)))
+      .finally(() => setBusy(""));
+  };
+  return (
+    <div className="mt-6 max-w-xl">
+      <div className="side-label">Ad and tracker blocking (built-in browser)</div>
+      {os !== "windows" ? (
+        <p className="text-[12px] text-steel-3">The built-in browser can only load extensions on Windows. On Linux, use your own browser with these add-ons instead.</p>
+      ) : (
+        <>
+          {(list ?? []).map((e) => (
+            <Toggle
+              key={e.id}
+              label={busy === e.id ? `${e.name} (working…)` : e.name}
+              checked={e.installed}
+              onChange={() => busy === "" && flip(e)}
+              hint={`${e.about}${e.version ? ` Version ${e.version}.` : ""}`}
+            />
+          ))}
+          <p className="mt-1 text-[12px] text-steel-3">
+            They're downloaded from the Chrome Web Store when you switch them on and run only inside the built-in browser, which keeps its own sign-ins apart from the rest of the
+            hub.
+          </p>
+        </>
+      )}
+      {note && <p className="mt-2 text-[12px] text-steel-3">{note}</p>}
+    </div>
+  );
+}
+
 function Updates() {
   const [info, setInfo] = useState<UpdateInfo | null>(null);
   const [busy, setBusy] = useState<"" | "check" | "install">("");

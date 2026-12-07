@@ -67,7 +67,7 @@ export async function configSet(cfg: AppConfig): Promise<AppConfig> {
 }
 
 export async function systemInfo(): Promise<SystemInfo> {
-  if (!inTauri()) return { os: "preview", sessionType: "unknown", appVersion: "0.0.23", configPath: "(browser preview: nothing saved)", regionGuess: "US" };
+  if (!inTauri()) return { os: "preview", sessionType: "unknown", appVersion: "0.0.24", configPath: "(browser preview: nothing saved)", regionGuess: "US" };
   return invoke<SystemInfo>("system_info");
 }
 
@@ -471,6 +471,21 @@ export async function steamFriends(): Promise<Friend[]> {
 }
 /** Your own API keys, kept in the system password store. The page only learns whether each is saved. */
 export type KeyKind = "steam" | "itad" | "curseforge";
+/** Ad and tracker blockers for the built-in browser (Windows). */
+export type BrowserExt = { id: string; name: string; about: string; installed: boolean; version: string | null };
+const MOCK_EXTS: BrowserExt[] = [
+  { id: "ubol", name: "uBlock Origin Lite", about: "Blocks ads, trackers and annoyances.", installed: true, version: "2026.1201.0" },
+  { id: "privacybadger", name: "Privacy Badger", about: "Learns to block invisible trackers (by the EFF).", installed: false, version: null },
+];
+export async function browserExtList(): Promise<BrowserExt[]> {
+  if (!inTauri()) return MOCK_EXTS;
+  return invoke<BrowserExt[]>("browser_ext_list");
+}
+export async function browserExtSet(id: string, on: boolean): Promise<BrowserExt[]> {
+  if (!inTauri()) return MOCK_EXTS.map((e) => (e.id === id ? { ...e, installed: on, version: on ? "1.0" : null } : e));
+  return invoke<BrowserExt[]>("browser_ext_set", { id, on });
+}
+
 /** Where each key comes from: yours (Settings), built into this copy, or none. */
 export type KeySource = "mine" | "builtin" | "none";
 export async function keysStatus(): Promise<Record<KeyKind, KeySource>> {

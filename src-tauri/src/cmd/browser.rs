@@ -160,3 +160,41 @@ mod tests {
         assert!(super::browser_args("firefox.exe", String::new()).is_empty());
     }
 }
+
+// ---------- ad and tracker blockers for the built-in browser ----------
+
+/// The blockers you can add, and which ones are installed.
+#[tauri::command]
+pub(crate) fn browser_ext_list(hub: State<'_, Hub>) -> Vec<browserext::ExtStatus> {
+    browserext::list(&hub.app_data)
+}
+
+/// Switch one blocker on (download + unpack) or off (delete). Windows only.
+#[tauri::command]
+pub(crate) async fn browser_ext_set(
+    app: AppHandle,
+    id: String,
+    on: bool,
+) -> CmdResult<Vec<browserext::ExtStatus>> {
+    if !cfg!(windows) {
+        return Err(err(
+            "UNSUPPORTED",
+            "Extensions only work in the built-in browser on Windows.",
+        ));
+    }
+    let data = app.state::<Hub>().app_data.clone();
+    let d = data.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        if on {
+            browserext::install(&d, &id)
+        } else {
+            browserext::remove(&d, &id)
+        }
+    })
+    .await
+    .map_err(|e| err("IO", e.to_string()))?
+    .map_err(|e| err("IO", e))?;
+    // Reopen the browser panel so it picks up the change.
+    panels::rebuild(&app, panels::Kind::Browser);
+    Ok(browserext::list(&data))
+}

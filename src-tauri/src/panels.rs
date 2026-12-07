@@ -211,7 +211,36 @@ fn build(
                 );
             }
         });
+    // The built-in browser runs in its own profile so it can load the ad and
+    // tracker blockers (Windows only) without the hub's own window ever seeing them.
+    #[cfg(windows)]
+    let builder = if kind == Kind::Browser {
+        match app.path().app_data_dir() {
+            Ok(data) => {
+                let b = builder
+                    .data_directory(crate::browserext::profile_dir(&data))
+                    .browser_extensions_enabled(true);
+                match crate::browserext::panel_dir(&data) {
+                    Some(ext) => b.extensions_path(ext),
+                    None => b,
+                }
+            }
+            Err(_) => builder,
+        }
+    } else {
+        builder
+    };
     window.add_child(builder, pos, size)
+}
+
+/// Close every copy of a panel so it is rebuilt (with fresh settings) next time it's shown.
+pub fn rebuild(app: &AppHandle, kind: Kind) {
+    let prefix = format!("p-{}-", kind.name());
+    for (lbl, v) in app.webviews() {
+        if lbl.starts_with(&prefix) {
+            let _ = v.close();
+        }
+    }
 }
 
 /// Show a panel at a rectangle (CSS px, relative to the window's content), creating it the first time.
