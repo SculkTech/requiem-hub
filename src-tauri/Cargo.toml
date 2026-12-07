@@ -1,6 +1,6 @@
 [package]
 name = "requiem-hub"
-version = "0.0.34"
+version = "0.0.35"
 description = "Requiem Hub: one place for your games, mod tools and deals"
 edition = "2021"
 rust-version = "1.92"
