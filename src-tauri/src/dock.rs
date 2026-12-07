@@ -472,12 +472,64 @@ pub fn place(slot: &str, rect: Option<(i32, i32, i32, i32)>) {
     }
 }
 
-/// The hub came to the front: lift docked windows back above it.
+/// The hub came to the front: lift docked windows back above it. Done twice (now and
+/// a moment later) because Windows may still be finishing the hub's own activation.
 #[cfg(windows)]
 pub fn bring_to_front() {
-    if let Ok(g) = DOCKS.lock() {
-        g.values().for_each(raise);
+    fn lift() {
+        if let Ok(g) = DOCKS.lock() {
+            g.values().for_each(raise);
+        }
     }
+    lift();
+    std::thread::spawn(|| {
+        std::thread::sleep(std::time::Duration::from_millis(120));
+        lift();
+    });
+}
+
+/// Hub's own window, for the foreground watcher.
+#[cfg(windows)]
+static HUB: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+
+/// Watch which window is in front (a WinEvent hook, which only listens and changes
+/// nothing): whenever the hub becomes the front window, lift docked windows above
+/// it, so a click on the hub doesn't bury them. Must be called on the UI thread.
+#[cfg(windows)]
+pub fn watch_foreground(hub_hwnd: isize) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::Accessibility::{SetWinEventHook, HWINEVENTHOOK};
+    use windows::Win32::UI::WindowsAndMessaging::{EVENT_SYSTEM_FOREGROUND, WINEVENT_OUTOFCONTEXT};
+    unsafe extern "system" fn on_front(
+        _: HWINEVENTHOOK,
+        _: u32,
+        hwnd: HWND,
+        _: i32,
+        _: i32,
+        _: u32,
+        _: u32,
+    ) {
+        let hub = HUB.load(std::sync::atomic::Ordering::Relaxed);
+        if hub != 0 && hwnd.0 as isize == hub {
+            bring_to_front();
+        }
+    }
+    HUB.store(hub_hwnd, std::sync::atomic::Ordering::Relaxed);
+    let hook = unsafe {
+        SetWinEventHook(
+            EVENT_SYSTEM_FOREGROUND,
+            EVENT_SYSTEM_FOREGROUND,
+            None,
+            Some(on_front),
+            0,
+            0,
+            WINEVENT_OUTOFCONTEXT,
+        )
+    };
+    log(format!(
+        "foreground watcher {}",
+        if hook.is_invalid() { "failed" } else { "on" }
+    ));
 }
 
 /// Give a slot's window back (or every slot's, with None).

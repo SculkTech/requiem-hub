@@ -107,6 +107,11 @@ pub fn run() {
                 tauri::LogicalPosition::new(0.0, 0.0),
                 size,
             )?;
+            // Lift docked windows whenever the hub comes to the front.
+            #[cfg(windows)]
+            if let Ok(hwnd) = window.hwnd() {
+                dock::watch_foreground(hwnd.0 as isize);
+            }
             // Keep a docked tool glued to the hub when the hub moves or resizes.
             window.on_window_event({
                 let w = window.clone();
