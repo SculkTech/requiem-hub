@@ -6,17 +6,33 @@ use crate::models::Game;
 use serde::Serialize;
 use std::path::Path;
 
-const AUDIO: [&str; 6] = ["mp3", "flac", "ogg", "wav", "m4a", "opus"];
-const IMAGES: [&str; 3] = ["jpg", "jpeg", "png"];
+pub const AUDIO: [&str; 6] = ["mp3", "flac", "ogg", "wav", "m4a", "opus"];
+pub const IMAGES: [&str; 3] = ["jpg", "jpeg", "png"];
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Track {
     pub title: String,
     pub path: String,
+    /// From the song file's tags (My music only).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub artist: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub album: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub genre: Option<String>,
+    /// The tag's comment / description text.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub comment: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub year: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub number: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub seconds: Option<u32>,
 }
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Soundtrack {
     pub app_id: String,
@@ -26,6 +42,13 @@ pub struct Soundtrack {
     pub tracks: Vec<Track>,
     /// The game it belongs to ("steam:294100"), when one could be matched.
     pub game_id: Option<String>,
+    /// Album artist, year and genre (My music only).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub artist: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub year: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub genre: Option<String>,
 }
 
 /// True when a Steam app is a soundtrack: its files are in steamapps/music, or it's named like one.
@@ -101,9 +124,10 @@ pub fn read(app_id: &str, title: &str, dir: &Path) -> Soundtrack {
             .map(|p| Track {
                 title: track_title(&p.file_stem().unwrap_or_default().to_string_lossy()),
                 path: p.display().to_string(),
+                ..Default::default()
             })
             .collect(),
-        game_id: None,
+        ..Default::default()
     }
 }
 

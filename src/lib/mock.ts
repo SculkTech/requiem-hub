@@ -120,3 +120,52 @@ export const MOCK_SOUNDTRACKS: Soundtrack[] = [
   album("1590500", "Deep Rock Galactic OST", "steam:548430", ["Rock and Stone", "Into the Abyss", "Drop Pod", "Mission Complete"]),
   album("1205470", "Hearts of Iron IV Soundtrack", "steam:394360", ["Overture", "Steel and Thunder", "The Long Front"]),
 ];
+
+const song = (n: number, title: string, artist: string, album: string, year: number, genre: string, seconds: number, comment?: string) => ({
+  title,
+  path: `my/${album}/${n}.mp3`,
+  artist,
+  album,
+  genre,
+  year,
+  number: n,
+  seconds,
+  comment,
+});
+
+export const MOCK_MY_MUSIC = {
+  folders: [
+    { path: "C:\\Users\\you\\Music\\Requiem Hub", kind: "mine" as const, exists: true, songs: 4 },
+    { path: "C:\\Users\\you\\Music\\iTunes\\iTunes Media", kind: "itunes" as const, exists: true, songs: 3 },
+  ],
+  protected: 2,
+  albums: [
+    {
+      appId: "my:1",
+      title: "Brass Age",
+      dir: "",
+      artist: "The Gearwrights",
+      year: 2024,
+      genre: "Rock",
+      tracks: [
+        song(1, "Wind the Spring", "The Gearwrights", "Brass Age", 2024, "Rock", 214, "Recorded live in one take."),
+        song(2, "Teal Eye", "The Gearwrights", "Brass Age", 2024, "Rock", 187),
+        song(3, "Steam Choir", "The Gearwrights", "Brass Age", 2024, "Rock", 243),
+        song(4, "Last Cog", "The Gearwrights", "Brass Age", 2024, "Rock", 301),
+      ],
+    },
+    {
+      appId: "my:2",
+      title: "Night Shift",
+      dir: "",
+      artist: "Low Orbit",
+      year: 2019,
+      genre: "Electronic",
+      tracks: [
+        song(1, "Afterglow", "Low Orbit", "Night Shift", 2019, "Electronic", 256),
+        song(2, "Signal", "Low Orbit", "Night Shift", 2019, "Electronic", 198),
+        song(3, "Drift", "Low Orbit", "Night Shift", 2019, "Electronic", 222),
+      ],
+    },
+  ],
+};

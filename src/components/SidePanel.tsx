@@ -26,6 +26,35 @@ import {
   Images,
 } from "lucide-react";
 import type { TabId } from "../lib/types";
+import { useMusic } from "../lib/music";
+
+/** The hub's mark: a brass gear with the teal eye in the middle. */
+function Mark({ size = 30 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="side-mark">
+      <g fill="var(--color-brass-3)">
+        {Array.from({ length: 8 }, (_, i) => (
+          <rect key={i} x="14" y="1.5" width="4" height="6" rx="1" transform={`rotate(${i * 45} 16 16)`} />
+        ))}
+      </g>
+      <circle cx="16" cy="16" r="10.5" fill="var(--color-brass-2)" stroke="var(--color-brass-4)" strokeWidth="1.2" />
+      <circle cx="16" cy="16" r="6.6" fill="#0f2b2c" />
+      <circle cx="16" cy="16" r="5.2" fill="var(--color-eye-teal, #3fc7b8)" opacity="0.9" />
+      <rect x="15" y="11.5" width="2" height="9" rx="1" fill="#0b1416" />
+    </svg>
+  );
+}
+
+/** Three little bars that bounce while the hub's music player is playing. */
+function Playing() {
+  return (
+    <span className="eq" aria-label="Music playing">
+      <i />
+      <i />
+      <i />
+    </span>
+  );
+}
 
 type Icon = ComponentType<{ size?: number; strokeWidth?: number; className?: string }>;
 
@@ -66,6 +95,7 @@ export function SidePanel(props: {
   platform: string;
 }) {
   const [editing, setEditing] = useState(false);
+  const playing = useMusic().playing;
 
   // A button that is new since you arranged them goes right after the one it follows by default.
   const order = props.order.filter((id, i, a) => NAV_DEFAULT.includes(id) && a.indexOf(id) === i);
@@ -97,21 +127,15 @@ export function SidePanel(props: {
   };
   const toggleHidden = (id: string) => props.onLayout(order, props.hidden.includes(id) ? props.hidden.filter((h) => h !== id) : [...props.hidden, id]);
 
-  const bg = { background: "color-mix(in srgb, var(--color-panel) 96%, transparent)" };
-
   // Folded: a slim rail of icons, so the screen gets the room.
   if (props.collapsed) {
     return (
-      <aside
-        className="screen-in relative z-10 flex h-full w-[56px] shrink-0 flex-col items-center gap-[4px] border-r-2 border-ink py-[10px]"
-        style={bg}
-        aria-label="Main (folded)"
-      >
+      <aside className="side-nav screen-in relative z-10 flex h-full w-[60px] shrink-0 flex-col items-center gap-[4px] py-[10px]" aria-label="Main (folded)">
         <button type="button" className="nav-icon" onClick={props.onCollapse} title="Unfold the side panel">
           <PanelLeftOpen size={18} />
         </button>
-        <div className="pixel my-2 text-[18px] leading-none text-brass-4" style={{ textShadow: "2px 2px 0 var(--color-brass-0)" }} aria-hidden="true">
-          R
+        <div className="my-2">
+          <Mark size={28} />
         </div>
         <nav aria-label="Main" className="flex flex-col items-center gap-[4px]">
           {shown.map((n) => {
@@ -136,25 +160,29 @@ export function SidePanel(props: {
   }
 
   return (
-    <aside className="panel-slide relative z-10 flex h-full w-[232px] shrink-0 flex-col border-r-2 border-ink" style={bg}>
-      <div className="flex items-center gap-2 px-[12px] pt-[12px]">
-        <div className="pixel text-[18px] leading-none text-brass-4" style={{ textShadow: "2px 2px 0 var(--color-brass-0)" }}>
-          Requiem
+    <aside className="side-nav panel-slide relative z-10 flex h-full w-[236px] shrink-0 flex-col">
+      <div className="side-brand flex items-center gap-[10px] px-[14px] pt-[14px] pb-[12px]">
+        <Mark />
+        <div className="min-w-0 leading-none">
+          <div className="pixel text-[17px] text-brass-4" style={{ textShadow: "2px 2px 0 var(--color-brass-0)" }}>
+            Requiem
+          </div>
+          <div className="pixel mt-[5px] text-[9px] tracking-[0.42em] text-steel-3">Game hub</div>
         </div>
-        <div className="pixel text-[10px] tracking-[0.3em] text-bone">Hub</div>
         <button type="button" className="nav-icon ml-auto" onClick={props.onCollapse} title="Fold the side panel away">
           <PanelLeftClose size={18} />
         </button>
       </div>
 
-      <nav aria-label="Main" className="mt-4 flex flex-col gap-[3px] px-[8px]">
+      <nav aria-label="Main" className="mt-2 flex flex-col gap-[2px] px-[10px]">
+        {!editing && <div className="side-section">Menu</div>}
         {shown.map((n, i) => {
           const I = iconOf(n);
           const off = props.hidden.includes(n.id);
           const first = i === 0;
           const last = i === shown.length - 1;
           // A thin line between the screens and the actions, when they're in the default groups.
-          const gap = !editing && n.id === "settings" && i > 0 ? <div className="divider my-2" /> : null;
+          const gap = !editing && n.id === "settings" && i > 0 ? <div className="side-section mt-3">App</div> : null;
           return (
             <div key={n.id}>
               {gap}
@@ -167,8 +195,11 @@ export function SidePanel(props: {
                   onClick={() => !editing && press(n.id)}
                   disabled={editing}
                 >
-                  <I size={18} strokeWidth={1.75} />
+                  <span className="nav-ico">
+                    <I size={17} strokeWidth={1.8} />
+                  </span>
                   <span className="truncate">{n.label}</span>
+                  {n.id === "music" && playing && <Playing />}
                 </button>
                 {editing && (
                   <>
@@ -208,9 +239,10 @@ export function SidePanel(props: {
             </button>
           )}
         </div>
-        <div className="divider mb-2" />
-        <div className="pixel text-[10px] text-steel-3">Requiem Hub {props.version}</div>
-        <div className="pixel text-[10px] text-steel-2">{props.platform}</div>
+        <div className="side-foot">
+          <span className="side-ver">v{props.version}</span>
+          <span className="pixel min-w-0 truncate text-[9px] text-steel-2">{props.platform}</span>
+        </div>
       </div>
     </aside>
   );

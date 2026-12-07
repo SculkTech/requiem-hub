@@ -1750,3 +1750,186 @@ table,
   background: linear-gradient(180deg, color-mix(in srgb, var(--ae-panel) 55%, transparent), color-mix(in srgb, var(--ae-panel) 30%, transparent));
   backdrop-filter: blur(6px);
 }
+/* Music: Apple Music / YouTube Music cards, My music folders, song descriptions. */
+.stream-hero {
+  background: radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--stream) 16%, transparent), transparent 55%), color-mix(in srgb, var(--ae-panel) 80%, transparent);
+}
+.stream-badge {
+  display: flex;
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  color: var(--stream);
+  background: color-mix(in srgb, var(--stream) 15%, transparent);
+}
+.music-folder {
+  display: flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: var(--ae-slot);
+  border: 1px solid var(--ae-line);
+}
+.music-folder:hover {
+  border-color: var(--color-tab-light);
+}
+.music-folder.dim {
+  opacity: 0.6;
+}
+.track-note {
+  margin: 2px 6px 6px 34px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-line;
+  color: var(--color-pale);
+  background: var(--ae-slot);
+  border-left: 2px solid var(--color-brass-3);
+}
+/* ---------- Left side menu (v0.0.31): Steam-like rows, Requiem colours ---------- */
+.side-nav {
+  background:
+    radial-gradient(140% 60% at 0% 0%, color-mix(in srgb, var(--color-tab) 22%, transparent), transparent 60%),
+    linear-gradient(180deg, color-mix(in srgb, var(--color-panel) 97%, transparent), color-mix(in srgb, var(--ae-rim) 92%, transparent));
+  border-right: 1px solid color-mix(in srgb, var(--color-tab-light) 30%, var(--ae-line));
+  box-shadow: 6px 0 24px -12px rgba(0, 0, 0, 0.8);
+}
+.side-brand {
+  border-bottom: 1px solid color-mix(in srgb, var(--ae-line) 70%, transparent);
+}
+.side-mark {
+  flex-shrink: 0;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-eye-teal, #3fc7b8) 35%, transparent));
+}
+.side-section {
+  padding: 8px 10px 4px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--color-steel-2);
+}
+.side-nav .nav-row {
+  position: relative;
+  height: 38px;
+  gap: 10px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border-color: transparent;
+  color: var(--color-pale);
+  transition:
+    background 160ms var(--ease),
+    color 160ms var(--ease),
+    transform 160ms var(--ease);
+}
+.side-nav .nav-ico {
+  display: flex;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  color: var(--color-steel-3);
+  background: color-mix(in srgb, var(--ae-slot) 70%, transparent);
+  transition:
+    color 160ms var(--ease),
+    background 160ms var(--ease),
+    box-shadow 160ms var(--ease);
+}
+.side-nav .nav-row:hover:not(:disabled) {
+  color: var(--color-bone);
+  background: color-mix(in srgb, var(--color-bone) 5%, transparent);
+  border-color: transparent;
+  transform: translateX(2px);
+}
+.side-nav .nav-row:hover:not(:disabled) .nav-ico {
+  color: var(--color-bone);
+}
+.side-nav .nav-row.on {
+  color: var(--color-bone);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--color-tab) 55%, transparent), color-mix(in srgb, var(--color-tab) 12%, transparent));
+  border-color: transparent;
+  box-shadow: none;
+}
+.side-nav .nav-row.on::before {
+  content: "";
+  position: absolute;
+  left: -10px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--color-brass-3);
+  box-shadow: 0 0 10px var(--color-brass-3);
+}
+.side-nav .nav-row.on .nav-ico {
+  color: var(--color-ink);
+  background: var(--color-brass-3);
+  box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--color-brass-3) 80%, transparent);
+}
+.side-nav .nav-icon {
+  border-radius: 8px;
+}
+.side-nav .nav-icon.on {
+  color: var(--color-ink);
+  background: var(--color-brass-3);
+  border-color: transparent;
+  box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--color-brass-3) 80%, transparent);
+}
+.side-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--ae-line) 70%, transparent);
+}
+.side-ver {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  color: var(--color-brass-4);
+  background: color-mix(in srgb, var(--color-brass-3) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-brass-3) 35%, transparent);
+}
+.eq {
+  display: inline-flex;
+  margin-left: auto;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+.eq i {
+  width: 3px;
+  border-radius: 1px;
+  background: var(--color-brass-3);
+  animation: eq 900ms ease-in-out infinite;
+}
+.eq i:nth-child(2) {
+  animation-delay: -300ms;
+}
+.eq i:nth-child(3) {
+  animation-delay: -600ms;
+}
+@keyframes eq {
+  0%,
+  100% {
+    height: 3px;
+  }
+  50% {
+    height: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eq i {
+    animation: none;
+    height: 8px;
+  }
+}

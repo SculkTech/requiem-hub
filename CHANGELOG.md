@@ -10,6 +10,9 @@ Each GitHub release shows its own section from this file.
 - The game panel only opens when you pick a game, and has a close button.
 - **Soundtracks moved to Music**, with search, sort, shuffle (one album or everything) and repeat (all or one song).
 - **Spotify in Music**: see what's playing, play/pause, skip, search, and open Liked songs or your Library (Windows; uses the Spotify app's own media keys).
+- **My music**: drop your own songs in `Music\Requiem Hub` (Open my music folder makes it) or add any folder. Album, artist, year, genre, track number, length, cover and the description/comment are read from the song files. Your iTunes and Apple Music song folders are found by themselves.
+- **Apple Music and YouTube Music** players inside the Music screen (sign in with your own account).
+- **New side menu look**: the gear-and-eye mark, Menu and App sections, icon tiles that turn brass on the open screen, and little bars on Music while a song plays.
 - Market → Deals: if other stores' prices (IsThereAnyDeal) can't load, the page now says why, for example a key that isn't accepted, instead of quietly showing only Steam prices.
 - Release notes on GitHub now always include the list of changes.
 

@@ -1,8 +1,8 @@
 // Thin wrapper over Tauri IPC. When the UI runs in a plain browser (npm run dev without
 // Tauri), it falls back to sample data so the look can be previewed anywhere.
 import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
-import type { AppConfig, BrowserStatus, Detection, LibraryResult, ModInfo, SystemInfo, ToolInfo, WishDeal } from "./types";
-import { MOCK_GAMES, MOCK_SOUNDTRACKS, MOCK_TOOLS } from "./mock";
+import type { AppConfig, BrowserStatus, Detection, LibraryResult, ModInfo, Soundtrack, SystemInfo, ToolInfo, WishDeal } from "./types";
+import { MOCK_GAMES, MOCK_MY_MUSIC, MOCK_SOUNDTRACKS, MOCK_TOOLS } from "./mock";
 
 export const DEFAULT_CONFIG: AppConfig = {
   schema_version: 1,
@@ -151,7 +151,7 @@ export function coverSrc(path?: string | null): string | undefined {
   return inTauri() ? convertFileSrc(path) : path;
 }
 
-export type PanelName = "discord" | "browser" | "steam" | "gog" | "itch" | "spotify" | "community";
+export type PanelName = "discord" | "browser" | "steam" | "gog" | "itch" | "spotify" | "applemusic" | "ytmusic" | "community";
 
 /** Place a mounted web panel over a rectangle (CSS px, relative to this window). */
 export async function panelShow(name: PanelName, r: { x: number; y: number; w: number; h: number }): Promise<void> {
@@ -636,4 +636,32 @@ export async function spotifyControl(action: "playpause" | "next" | "previous"):
 export async function spotifyOpen(what: "search" | "liked" | "library" | "home", query?: string): Promise<void> {
   if (!inTauri()) return;
   return invoke("spotify_open", { what, query });
+}
+
+export interface MusicFolder {
+  path: string;
+  kind: "mine" | "added" | "itunes" | "apple";
+  exists: boolean;
+  songs: number;
+}
+export interface MyMusic {
+  folders: MusicFolder[];
+  albums: Soundtrack[];
+  protected: number;
+}
+export async function myMusicScan(): Promise<MyMusic> {
+  if (!inTauri()) return MOCK_MY_MUSIC;
+  return invoke<MyMusic>("my_music_scan");
+}
+export async function myMusicAddFolder(): Promise<boolean> {
+  if (!inTauri()) return false;
+  return invoke<boolean>("my_music_add_folder");
+}
+export async function myMusicRemoveFolder(path: string): Promise<void> {
+  if (!inTauri()) return;
+  return invoke("my_music_remove_folder", { path });
+}
+export async function myMusicOpenFolder(path?: string): Promise<void> {
+  if (!inTauri()) return;
+  return invoke("my_music_open_folder", { path: path ?? null });
 }

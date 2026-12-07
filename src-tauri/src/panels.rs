@@ -26,6 +26,8 @@ pub enum Kind {
     Gog,
     Itch,
     Spotify,
+    AppleMusic,
+    YtMusic,
     /// Community pages: Steam friends & chat, CurseForge, IsThereAnyDeal.
     Community,
 }
@@ -39,6 +41,8 @@ impl Kind {
             "gog" => Some(Self::Gog),
             "itch" => Some(Self::Itch),
             "spotify" => Some(Self::Spotify),
+            "applemusic" => Some(Self::AppleMusic),
+            "ytmusic" => Some(Self::YtMusic),
             "community" => Some(Self::Community),
             _ => None,
         }
@@ -51,6 +55,8 @@ impl Kind {
             Self::Gog => "gog",
             Self::Itch => "itch",
             Self::Spotify => "spotify",
+            Self::AppleMusic => "applemusic",
+            Self::YtMusic => "ytmusic",
             Self::Community => "community",
         }
     }
@@ -62,6 +68,8 @@ impl Kind {
             Self::Gog => "https://www.gog.com/",
             Self::Itch => "https://itch.io/",
             Self::Spotify => "https://open.spotify.com/",
+            Self::AppleMusic => "https://music.apple.com/",
+            Self::YtMusic => "https://music.youtube.com/",
             Self::Community => "https://steamcommunity.com/chat",
         }
     }
@@ -186,6 +194,8 @@ fn build(
                 | Kind::Gog
                 | Kind::Itch
                 | Kind::Spotify
+                | Kind::AppleMusic
+                | Kind::YtMusic
                 | Kind::Community
                     if web_url_ok(&u) =>
                 {

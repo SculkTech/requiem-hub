@@ -17,6 +17,7 @@ mod market;
 mod minecraft;
 mod models;
 mod modupdates;
+mod mymusic;
 mod panels;
 mod presence;
 mod protondb;
@@ -185,6 +186,10 @@ pub fn run() {
             spotify_now,
             spotify_control,
             spotify_open,
+            my_music_scan,
+            my_music_add_folder,
+            my_music_remove_folder,
+            my_music_open_folder,
             backup_target_pick,
             backup_folder_add,
             backup_folder_remove,

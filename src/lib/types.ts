@@ -47,6 +47,15 @@ export interface ToolInfo {
 export interface Track {
   title: string;
   path: string;
+  /** From the song file's tags (My music only). */
+  artist?: string;
+  album?: string;
+  genre?: string;
+  /** The tag's comment / description. */
+  comment?: string;
+  year?: number;
+  number?: number;
+  seconds?: number;
 }
 
 /** A Steam soundtrack installed in steamapps/music, linked to its game when possible. */
@@ -57,6 +66,10 @@ export interface Soundtrack {
   coverPath?: string | null;
   tracks: Track[];
   gameId?: string | null;
+  /** Album artist, year and genre (My music only). */
+  artist?: string;
+  year?: number;
+  genre?: string;
 }
 
 export interface LibraryResult {
@@ -156,6 +169,7 @@ export interface AppConfig {
   };
   tools: Record<string, ToolCfg>;
   backups: { target: string; folders: { name: string; path: string }[]; keep: number; last_run: number };
+  music?: { folders: string[] };
 }
 
 export interface SystemInfo {

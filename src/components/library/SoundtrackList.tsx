@@ -5,7 +5,9 @@ import { music, useMusic } from "../../lib/music";
 import { coverSrc } from "../../lib/backend";
 
 /** A soundtrack's tracks: click one to play it, or play them all. Music keeps going across screens. */
-export function SoundtrackList({ album, compact }: { album: Soundtrack; compact?: boolean }) {
+const mmss = (s?: number) => (s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "");
+
+export function SoundtrackList({ album, compact, label = "Soundtrack" }: { album: Soundtrack; compact?: boolean; label?: string }) {
   const m = useMusic();
   const [all, setAll] = useState(!compact);
   const mine = m.album?.appId === album.appId;
@@ -14,7 +16,9 @@ export function SoundtrackList({ album, compact }: { album: Soundtrack; compact?
     <section className="flex flex-col gap-1" aria-label={`${album.title} tracks`}>
       <div className="flex items-center gap-2 text-[12px] text-steel-3">
         <Music size={14} aria-hidden="true" />
-        <span className="flex-1 truncate">Soundtrack · {album.tracks.length} tracks</span>
+        <span className="flex-1 truncate">
+          {label} · {album.tracks.length} tracks
+        </span>
         <button type="button" className="nav-icon sm" onClick={() => (mine ? music.toggle() : music.play(album))} aria-label={mine && m.playing ? "Pause" : "Play soundtrack"}>
           {mine && m.playing ? <Pause size={14} /> : <Play size={14} />}
         </button>
@@ -22,10 +26,15 @@ export function SoundtrackList({ album, compact }: { album: Soundtrack; compact?
       <ol className="flex flex-col">
         {tracks.map((t, i) => (
           <li key={t.path}>
-            <button type="button" className={`track-row ${mine && m.index === i ? "on" : ""}`} onClick={() => music.play(album, i)}>
-              <span className="w-5 text-right text-[11px] text-steel-3">{i + 1}</span>
-              <span className="truncate">{t.title}</span>
+            <button type="button" title={t.comment} className={`track-row ${mine && m.index === i ? "on" : ""}`} onClick={() => music.play(album, i)}>
+              <span className="w-5 shrink-0 text-right text-[11px] text-steel-3">{t.number ?? i + 1}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate">{t.title}</span>
+                {t.artist && t.artist !== album.artist && <span className="block truncate text-[11px] text-steel-3">{t.artist}</span>}
+              </span>
+              {t.seconds ? <span className="shrink-0 text-[11px] tabular-nums text-steel-3">{mmss(t.seconds)}</span> : null}
             </button>
+            {mine && m.index === i && t.comment && !compact && <p className="track-note">{t.comment}</p>}
           </li>
         ))}
       </ol>

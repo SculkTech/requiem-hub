@@ -319,6 +319,15 @@ pub struct AppConfig {
     pub library: LibraryCfg,
     pub tools: BTreeMap<String, ToolCfg>,
     pub backups: BackupCfg,
+    pub music: MusicCfg,
+}
+
+/// Music → My music: extra song folders you added (your own "Requiem Hub" music folder,
+/// and iTunes / Apple Music folders, are found by themselves).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(default)]
+pub struct MusicCfg {
+    pub folders: Vec<String>,
 }
 
 /// Save backups: where they go, and extra folders (like a Nolvus install's saves) to copy.
@@ -362,6 +371,7 @@ impl Default for AppConfig {
             library: Default::default(),
             tools: Default::default(),
             backups: Default::default(),
+            music: Default::default(),
         }
     }
 }
@@ -383,6 +393,8 @@ impl AppConfig {
     /// Clamp anything out of range back to a safe value. Returns warnings for the UI.
     pub fn sanitize(&mut self) -> Vec<String> {
         let mut warn = Vec::new();
+        self.music.folders.dedup();
+        self.music.folders.truncate(20);
         if !THEMES.contains(&self.ui.theme.as_str()) {
             warn.push(format!(
                 "ui.theme '{}' is unknown; using requiem",
@@ -561,6 +573,7 @@ pub fn parse(text: &str) -> (AppConfig, Vec<String>) {
         library: section(&table, "library", &mut warn),
         tools: section(&table, "tools", &mut warn),
         backups: section(&table, "backups", &mut warn),
+        music: section(&table, "music", &mut warn),
     };
     warn.extend(cfg.sanitize());
     (cfg, warn)
