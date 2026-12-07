@@ -5,6 +5,8 @@ import { MINECRAFT } from "../lib/types";
 import { PageHeader } from "../components/Slab";
 import { Cover } from "../components/library/art";
 import { PlayedTable } from "../components/stats/PlayedTable";
+import { YearReview } from "../components/stats/YearReview";
+import { GoalsBox } from "../components/stats/GoalsBox";
 
 const STORE: Record<string, string> = {
   steam: "Steam",
@@ -94,7 +96,9 @@ export function Stats({ games, onOpen }: { games: Game[]; onOpen: (gameId: strin
   useEffect(() => {
     let live = true;
     keysStatus()
-      .then((k): Promise<AchievementTotals | "none"> | "none" => (k.steam === "none" || !steamIds ? "none" : steamAchievementTotals(steamIds.split(","))))
+      .then((k): Promise<AchievementTotals | "none"> | "none" =>
+        k.steam === "none" || !steamIds ? "none" : steamAchievementTotals(steamIds.split(","), new Date(new Date().getFullYear(), 0, 1).getTime() / 1000),
+      )
       .then((a) => live && setAch(a))
       .catch(() => live && setAch("none"));
     return () => {
@@ -122,6 +126,9 @@ export function Stats({ games, onOpen }: { games: Game[]; onOpen: (gameId: strin
           />
         )}
       </div>
+
+      <YearReview games={games} achievementsThisYear={ach && ach !== "none" ? ach.sinceCount : null} />
+      <GoalsBox games={games} onOpen={onOpen} />
 
       <div className="grid gap-3 xl:grid-cols-[1fr_1.4fr]">
         <section className="terminal solid flex flex-col gap-3 p-4" aria-label="Playtime by store">

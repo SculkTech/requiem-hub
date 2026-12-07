@@ -25,6 +25,9 @@ ureq = { version = "3.6.0", features = ["json"] }
 keyring = "4.2"
 tauri-plugin-updater = "2.14.1"
 zip = { version = "8", default-features = false, features = ["deflate"] }
+arboard = { version = "3", default-features = false, features = ["image-data", "wayland-data-control"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+trash = "5"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56.0"

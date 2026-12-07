@@ -382,6 +382,7 @@ export interface BackupReport {
   gameBytes: number;
   folders: number;
   folderBytes: number;
+  hubBytes?: number | null;
   warnings: string[];
 }
 /** Settings → Backups. Each returns the updated settings. */
@@ -424,7 +425,7 @@ export async function packUpdate(gameId: string): Promise<[string, string] | nul
 export type NewsItem = { title: string; url: string | null; date: number; feed: string; summary: string };
 export type Achievement = { name: string; description: string; icon: string | null; unlocked: boolean; unlockedAt: number };
 export type Achievements = { total: number; unlocked: number; items: Achievement[] };
-export type Friend = { name: string; avatar: string | null; game: string | null; gameId: string | null; status: string; profile: string | null };
+export type Friend = { name: string; avatar: string | null; game: string | null; gameId: string | null; status: string; profile: string | null; steamid?: string | null };
 
 export async function steamNews(appId: string): Promise<NewsItem[]> {
   if (!inTauri())
@@ -463,19 +464,20 @@ export async function steamAchievements(appId: string): Promise<Achievements> {
 export async function steamFriends(): Promise<Friend[]> {
   if (!inTauri())
     return [
-      { name: "MaliceRising", avatar: null, game: "RimWorld", gameId: "294100", status: "online", profile: null },
-      { name: "DukeOFools", avatar: null, game: "Deep Rock Galactic", gameId: "548430", status: "online", profile: null },
-      { name: "iago1097", avatar: null, game: null, gameId: null, status: "away", profile: null },
+      { name: "MaliceRising", avatar: null, game: "RimWorld", gameId: "294100", status: "online", profile: null, steamid: "1" },
+      { name: "DukeOFools", avatar: null, game: "Deep Rock Galactic", gameId: "548430", status: "online", profile: null, steamid: "2" },
+      { name: "iago1097", avatar: null, game: null, gameId: null, status: "away", profile: null, steamid: "3" },
     ];
   return invoke<Friend[]>("steam_friends");
 }
 /** Your own API keys, kept in the system password store. The page only learns whether each is saved. */
 export type KeyKind = "steam" | "itad" | "curseforge";
 /** Achievements across the Steam games you've played (needs a Steam key). */
-export type AchievementTotals = { unlocked: number; total: number; games: number; perfect: number; byApp: Record<string, [number, number]> };
-export async function steamAchievementTotals(appIds: string[]): Promise<AchievementTotals> {
-  if (!inTauri()) return { unlocked: 412, total: 1386, games: 38, perfect: 3, byApp: { "294100": [57, 70], "548430": [44, 44], "394360": [12, 56] } };
-  return invoke<AchievementTotals>("steam_achievement_totals", { appIds });
+export type AchievementTotals = { unlocked: number; total: number; games: number; perfect: number; byApp: Record<string, [number, number]>; sinceCount: number };
+/** `since`: unix seconds; sinceCount counts achievements unlocked after it (Year in review). */
+export async function steamAchievementTotals(appIds: string[], since?: number): Promise<AchievementTotals> {
+  if (!inTauri()) return { unlocked: 412, total: 1386, games: 38, perfect: 3, byApp: { "294100": [57, 70], "548430": [44, 44], "394360": [12, 56] }, sinceCount: 87 };
+  return invoke<AchievementTotals>("steam_achievement_totals", { appIds, since });
 }
 
 /** Save text (a CSV) where the user picks. False if they cancel. */
@@ -557,4 +559,61 @@ export async function updateCheck(): Promise<UpdateInfo> {
 export async function updateInstall(): Promise<void> {
   if (!inTauri()) return;
   return invoke("update_install");
+}
+
+// ---------- hub data backup, mod snapshots, screenshots, friends, ProtonDB, tile pictures ----------
+export async function hubSettingsBackup(): Promise<number> {
+  if (!inTauri()) return 123_456;
+  return invoke<number>("hub_settings_backup");
+}
+const previewSnaps: Record<string, string[]> = {};
+export async function modSnapshotList(gameId: string): Promise<string[]> {
+  if (!inTauri()) return previewSnaps[gameId] ?? ["2026-12-01_20-14-03"];
+  return invoke<string[]>("mod_snapshot_list", { gameId });
+}
+export async function modSnapshotTake(gameId: string): Promise<string[]> {
+  if (!inTauri()) {
+    const stamp = new Date().toISOString().slice(0, 19).replace("T", "_").replaceAll(":", "-");
+    return (previewSnaps[gameId] = [stamp, ...(previewSnaps[gameId] ?? ["2026-12-01_20-14-03"])].slice(0, 5));
+  }
+  return invoke<string[]>("mod_snapshot_take", { gameId });
+}
+export async function modSnapshotRestore(gameId: string, name: string): Promise<string[]> {
+  if (!inTauri()) return modSnapshotTake(gameId);
+  return invoke<string[]>("mod_snapshot_restore", { gameId, name });
+}
+export async function screenshotCopy(path: string): Promise<void> {
+  if (!inTauri()) return;
+  return invoke("screenshot_copy", { path });
+}
+export async function screenshotDelete(path: string): Promise<void> {
+  if (!inTauri()) return;
+  return invoke("screenshot_delete", { path });
+}
+/** Steam app ids a friend owns. */
+export async function steamOwnedOf(steamid: string): Promise<string[]> {
+  if (!inTauri()) return ["294100", "548430", "553850", "394360"];
+  return invoke<string[]>("steam_owned_of", { steamid });
+}
+export type ProtonTier = "platinum" | "gold" | "silver" | "bronze" | "borked" | "native" | "";
+export async function protondbTiers(appIds: string[]): Promise<Record<string, ProtonTier>> {
+  if (!inTauri()) {
+    const t: ProtonTier[] = ["platinum", "gold", "silver", "native", "borked", ""];
+    return Object.fromEntries(appIds.map((id) => [id, t[Number(id) % t.length]]));
+  }
+  return invoke<Record<string, ProtonTier>>("protondb_tiers", { appIds });
+}
+export type TileKind = "collection" | "folder";
+export async function tileArtPick(kind: TileKind, id: string): Promise<boolean> {
+  if (!inTauri()) return false;
+  return invoke<boolean>("tile_art_pick", { kind, id });
+}
+export async function tileArtClear(kind: TileKind, id: string): Promise<void> {
+  if (!inTauri()) return;
+  return invoke("tile_art_clear", { kind, id });
+}
+/** Picture files for tiles, by "collection:<id>" / "folder:<name>". */
+export async function tileArtGet(keys: string[]): Promise<Record<string, string>> {
+  if (!inTauri() || keys.length === 0) return {};
+  return invoke<Record<string, string>>("tile_art_get", { keys });
 }

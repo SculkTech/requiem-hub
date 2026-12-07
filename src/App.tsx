@@ -30,6 +30,8 @@ import { Music } from "./tabs/Music";
 import { Stats } from "./tabs/Stats";
 import { Gallery } from "./tabs/Gallery";
 import { CouchMode } from "./components/CouchMode";
+import { QuickLaunch } from "./components/QuickLaunch";
+import { PriceAlertCheck } from "./components/PriceAlertCheck";
 import { applyTheme } from "./lib/theme";
 import { updateCheck } from "./lib/backend";
 import { Browser } from "./tabs/Browser";
@@ -71,6 +73,7 @@ export default function App() {
   const [wizard, setWizard] = useState(false);
   // Couch mode: big-screen, controller-driven layout over everything.
   const [couch, setCouch] = useState(false);
+  const [quick, setQuick] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [browserUrl, setBrowserUrl] = useState<string | null>(null);
   // A game to show selected when the Library opens (e.g. clicked in Stats).
@@ -142,7 +145,10 @@ export default function App() {
     // Ctrl+F or / to search, Esc to leave a text box.
     const key = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement;
-      if (e.ctrlKey && e.key.toLowerCase() === "b") {
+      if (e.ctrlKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setQuick((q) => !q);
+      } else if (e.ctrlKey && e.key.toLowerCase() === "b") {
         e.preventDefault();
         setCouch((c) => !c);
       } else if (e.key === "F11") {
@@ -410,6 +416,18 @@ export default function App() {
           onError={showError}
         />
       )}
+      {quick && !couch && (
+        <QuickLaunch
+          games={(library?.games ?? []).filter((g) => g.source !== "r2modman" && !(config.library.hidden ?? []).includes(g.id))}
+          onClose={() => setQuick(false)}
+          onOpen={(id) => {
+            setFocusGame(id);
+            setTab("library");
+          }}
+          onError={showError}
+        />
+      )}
+      {loaded && !wizard && <PriceAlertCheck onAlert={showError} />}
       {wizard && loaded && (
         <Wizard
           config={config}

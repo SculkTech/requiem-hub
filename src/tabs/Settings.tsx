@@ -19,6 +19,7 @@ import {
   backupRun,
   backupTargetPick,
   errorText,
+  hubSettingsBackup,
   type BackupReport,
 } from "../lib/backend";
 import { PageHeader, PlayButton, RowButton, SmallButton, Toggle } from "../components/Slab";
@@ -124,6 +125,7 @@ export function Settings({
               <dl className="grid max-w-md grid-cols-[140px_1fr] gap-y-1 text-[12px]">
                 {[
                   ["Ctrl + 1 to 9", "Open the screens in side panel order"],
+                  ["Ctrl + K", "Quick launch: type a game, Enter plays"],
                   ["Ctrl + F  or  /", "Search the Library or Mods list"],
                   ["Enter", "Play the selected game (Library)"],
                   ["Esc", "Leave a text box"],
@@ -366,6 +368,7 @@ function Backups({ config, onConfig }: { config: AppConfig; onConfig: (c: AppCon
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<BackupReport | null>(null);
   const [problem, setProblem] = useState("");
+  const [hubNote, setHubNote] = useState("");
   const b = config.backups;
   const apply = (p: Promise<AppConfig | null>) => p.then((c) => c && onConfig(c)).catch((e) => setProblem(errorText(e)));
   const run = () => {
@@ -380,8 +383,9 @@ function Backups({ config, onConfig }: { config: AppConfig; onConfig: (c: AppCon
   return (
     <div className="flex max-w-2xl flex-col gap-4 text-[12px]">
       <p className="text-steel-3">
-        One button backs up your game saves (through Ludusavi, which knows where thousands of games keep them) and any extra folders you add below, like a Nolvus profile. Extra
-        folders are kept as dated copies.
+        One button backs up your game saves (through Ludusavi, which knows where thousands of games keep them), any extra folders you add below (like a Nolvus profile), and the
+        hub's own settings, collections, notes, goals and custom pictures. Everything is kept as dated copies. For a cloud copy, pick a folder that OneDrive, Dropbox, Google Drive
+        or Nextcloud syncs.
       </p>
       <div>
         <div className="side-label">Backup folder</div>
@@ -420,11 +424,28 @@ function Backups({ config, onConfig }: { config: AppConfig; onConfig: (c: AppCon
         </PlayButton>
         <span className="text-steel-3">{b.last_run ? `Last backup: ${new Date(b.last_run * 1000).toLocaleString()}` : "No backup yet"}</span>
       </div>
+      <div className="flex items-center gap-3">
+        <SmallButton
+          className="px-4"
+          disabled={busy || !b.target}
+          title="Only the hub's settings, collections, notes, goals and pictures (quick)"
+          onClick={() => {
+            setProblem("");
+            hubSettingsBackup()
+              .then((n) => setHubNote(`Hub settings backed up (${size(n)}) to "Requiem Hub" in your backup folder.`))
+              .catch((e) => setProblem(errorText(e)));
+          }}
+        >
+          Back up hub settings only
+        </SmallButton>
+        {hubNote && <span className="text-ok">{hubNote}</span>}
+      </div>
       {report && (
         <div className="terminal p-3">
           <div className="text-bone">
             {report.games != null ? `${report.games} games' saves (${size(report.gameBytes)})` : "Game saves skipped"}
             {` · ${report.folders} extra folder${report.folders === 1 ? "" : "s"} (${size(report.folderBytes)})`}
+            {report.hubBytes != null ? ` · hub settings (${size(report.hubBytes)})` : ""}
           </div>
           {report.warnings.map((w) => (
             <div key={w} className="text-steel-3">

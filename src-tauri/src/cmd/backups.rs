@@ -82,6 +82,7 @@ pub(crate) async fn backup_run(app: AppHandle) -> CmdResult<backups::BackupRepor
             }
             _ => None,
         });
+    let (config_path, app_data) = (hub.config_path.clone(), hub.app_data.clone());
     let report = tauri::async_runtime::spawn_blocking(move || {
         let mut r = backups::BackupReport::default();
         match ludusavi {
@@ -108,6 +109,10 @@ pub(crate) async fn backup_run(app: AppHandle) -> CmdResult<backups::BackupRepor
                 }
                 Err(e) => r.warnings.push(e),
             }
+        }
+        match hubdata::backup_settings(&config_path, &app_data, &target, cfg.backups.keep, now) {
+            Ok(b) => r.hub_bytes = Some(b),
+            Err(e) => r.warnings.push(format!("Hub settings: {e}")),
         }
         (r, now)
     })

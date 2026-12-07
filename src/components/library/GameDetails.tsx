@@ -10,6 +10,9 @@ import { artClear, artPick, customGameRemove, customGameRename, errorText, gameL
 import { PlayButton, SmallButton } from "../Slab";
 import { Cog } from "lucide-react";
 import { Banner, hasCustomArt, isMc } from "./art";
+import { CollectionChips, GameNotes, GoalBox } from "./GameExtras";
+import { LinuxBadge } from "./LinuxBadge";
+import { SnapshotBox } from "./SnapshotBox";
 
 /** The favorite mark: a brass gear in the corner of a cover. */
 export function FavGear() {
@@ -142,6 +145,11 @@ export function GameDetails({
             <div className="pixel text-[14px] leading-snug text-brass-4">{game.title}</div>
           )}
           {game.subtitle && <div className="text-[12px] text-steel-3">{game.subtitle}</div>}
+          {game.source === "steam" && (
+            <div className="mt-1">
+              <LinuxBadge appId={game.nativeId} />
+            </div>
+          )}
         </div>
         {fav}
       </div>
@@ -238,6 +246,10 @@ export function GameDetails({
       )}
       {game.source === "modrinth" && <PackUpdate gameId={game.id} />}
       {game.source === "curseforge" && <PackUpdate gameId={game.id} app="the CurseForge app" />}
+      <CollectionChips game={game} />
+      <GoalBox game={game} />
+      <GameNotes game={game} />
+      {game.source === "curseforge" && <SnapshotBox game={game} onError={onError} />}
       <LaunchOptions game={game} opts={launch} onSave={onLaunch} os={os} />
       {steamId && <AboutGame appId={steamId} />}
       {steamId && <AchievementsBox appId={steamId} />}

@@ -32,12 +32,12 @@
 
 Grab the newest build from **[Releases](https://github.com/SculkTech/requiem-hub/releases/latest)**.
 
-| System | File |
-|---|---|
-| Windows 10 / 11 | `Requiem Hub_<version>_x64-setup.exe` (or the `.msi`) |
-| Linux, any distro | `.AppImage`: make it executable and run it |
-| Debian / Ubuntu | `.deb` |
-| Fedora / Bazzite | `.rpm` (on Bazzite, the AppImage is the easiest) |
+| System            | File                                                  |
+| ----------------- | ----------------------------------------------------- |
+| Windows 10 / 11   | `Requiem Hub_<version>_x64-setup.exe` (or the `.msi`) |
+| Linux, any distro | `.AppImage`: make it executable and run it            |
+| Debian / Ubuntu   | `.deb`                                                |
+| Fedora / Bazzite  | `.rpm` (on Bazzite, the AppImage is the easiest)      |
 
 > [!NOTE]
 > The installers aren't code-signed yet, so Windows SmartScreen will warn you the first time. Choose **More info → Run anyway**.
@@ -49,24 +49,31 @@ Grab the newest build from **[Releases](https://github.com/SculkTech/requiem-hub
 <td width="50%" valign="top">
 
 ### 🎮 Library
+
 - Every launcher in one grid: **Steam, GOG Galaxy, Heroic (Epic/GOG/Amazon), Lutris, minigalaxy, itch.io**, plus games you add yourself
 - **Minecraft packs** from CurseForge, Prism Launcher and the Modrinth App
 - Real playtime, covers and banners, with your own art if you prefer
 - Steam **achievements**, **news** and **friends now playing**
-- Favourites, folders (drag one game onto another), hidden games and a **Continue playing** row
+- **Grid, Shelves and Collections** views: Steam-style collection tiles with your own pictures, and shelves you add, remove and reorder
+- Favourites, folders (drag one game onto another), **Play next**, hidden games and a **Continue playing** row
+- **Notes** and **play-time goals** per game, a **Linux ready** badge from ProtonDB, and **Surprise me** when you can't decide
 - **Launch options** per game, stored in the hub only, so Steam's files are never touched
 
 </td>
 <td width="50%" valign="top">
 
 ### 🏷 Market
+
 - **Steam, GOG and itch.io stores** built right in
 - **Wishlist deals**: each game shows its Steam price, its GOG price and the cheapest legit store, with the all-time low (prices from [IsThereAnyDeal](https://isthereanydeal.com/))
 - A **Cheaper at …** badge when another store beats Steam
+- **Price alerts**: get told when a wishlist game drops under your price
 
 ### 🧩 Mods
-- **r2modman** profiles with *Start modded*, **Vortex** games and **RimSort**
+
+- **r2modman** profiles with _Start modded_, **Vortex** games and **RimSort**
 - Update alerts for Thunderstore, Modrinth and CurseForge
+- **Last working mod setup**: save an r2modman profile or CurseForge pack's mods and configs, and restore them if an update breaks something
 
 </td>
 </tr>
@@ -74,20 +81,25 @@ Grab the newest build from **[Releases](https://github.com/SculkTech/requiem-hub
 <td valign="top">
 
 ### 🛠 Tools and Browser
+
 - **Snap-dock**: your mod tools, Firefox or Spotify sit inside the hub's screen and pop back out when you undock them
 - Built-in browser and a Discord panel that loads Discord's own web app
 
 ### 📊 Stats and 🖼 Screenshots
-- Total playtime, most played games, playtime by store and your backlog
-- Every Steam screenshot in one gallery
+
+- Total playtime, most played games, playtime by store, your backlog, a **Year in review** and goal progress
+- Every Steam screenshot in one gallery, with a full-screen viewer (copy, delete)
 
 </td>
 <td valign="top">
 
 ### ✨ Comfort
-- **Couch mode** for the TV and a controller (<kbd>Ctrl</kbd>+<kbd>B</kbd> or <kbd>Start</kbd>)
+
+- **Couch mode** for the TV and a controller (<kbd>Ctrl</kbd>+<kbd>B</kbd> or <kbd>Start</kbd>): games, deals and screenshots
+- **Quick launch**: <kbd>Ctrl</kbd>+<kbd>K</kbd>, type a name, Enter plays
+- **Games in common** with any Steam friend
 - **Themes**: Requiem, AE2 terminal, Steam dark, or your own colours
-- **Backups** of saves (through Ludusavi) and any folders to a drive you pick
+- **Backups** of saves (through Ludusavi), any folders, and the hub's own settings, collections and notes to a drive or cloud folder you pick
 - **Discord status** shows "Playing …" while a game runs
 - Pop any screen out to a second monitor, foldable side panel, keyboard shortcuts
 
@@ -111,7 +123,7 @@ Grab the newest build from **[Releases](https://github.com/SculkTech/requiem-hub
 
 ## 🔒 Privacy and API keys
 
-- The hub only **reads** other launchers' data. The two exceptions are turning a Minecraft mod on or off and r2modman's *Start modded*.
+- The hub only **reads** other launchers' data. The exceptions are things you ask for: turning a Minecraft mod on or off, r2modman's _Start modded_, restoring a saved mod setup, and deleting a screenshot (it goes to the Recycle Bin).
 - It collects nothing about you and sends nothing anywhere except the stores and services you use through it.
 - **API keys never live in this repository.** You can add your own key under **Settings**, where it's stored in your system's keyring.
 - Discord runs Discord's own website in a sandboxed panel that has no access to your files. The "Playing …" status goes through the Discord app on your PC. The hub never uses tokens or self-bots.
@@ -154,6 +166,7 @@ __NV_DISABLE_EXPLICIT_SYNC=1 requiem-hub
 WEBKIT_DISABLE_DMABUF_RENDERER=1 requiem-hub
 WEBKIT_DISABLE_COMPOSITING_MODE=1 requiem-hub
 ```
+
 </details>
 
 ## 🙏 Credits

@@ -1,0 +1,181 @@
+//! The hub's own data (collections, notes, goals, price alerts...), backing it up,
+//! mod setup snapshots, screenshot copy/delete, games you share with a friend,
+//! and ProtonDB ratings.
+
+use crate::*;
+use serde_json::{Map, Value};
+
+fn now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or_default()
+}
+
+async fn blocking<T: Send + 'static>(
+    f: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> CmdResult<T> {
+    tauri::async_runtime::spawn_blocking(f)
+        .await
+        .map_err(|e| err("IO", e.to_string()))?
+        .map_err(|e| err("IO", e))
+}
+
+#[tauri::command]
+pub(crate) fn userdata_get(hub: State<'_, Hub>) -> Map<String, Value> {
+    hubdata::load(&hub.app_data)
+}
+
+#[tauri::command]
+pub(crate) fn userdata_set(hub: State<'_, Hub>, key: String, value: Value) -> CmdResult<()> {
+    hubdata::set(&hub.app_data, &key, value).map_err(|e| err("IO", e))
+}
+
+/// Copy the hub's settings, lists, notes and custom art to the backup folder.
+#[tauri::command]
+pub(crate) async fn hub_settings_backup(app: AppHandle) -> CmdResult<u64> {
+    let hub = app.state::<Hub>();
+    let cfg = hub.cfg();
+    let target = PathBuf::from(&cfg.backups.target);
+    if cfg.backups.target.is_empty() || !target.is_dir() {
+        return Err(err(
+            "NOT_FOUND",
+            "Pick a backup folder first (is the backup drive plugged in?).",
+        ));
+    }
+    let (config_path, app_data) = (hub.config_path.clone(), hub.app_data.clone());
+    blocking(move || {
+        hubdata::backup_settings(&config_path, &app_data, &target, cfg.backups.keep, now())
+    })
+    .await
+}
+
+// ---------- mod setup snapshots ----------
+
+fn snapshot_target(hub: &Hub, game_id: &str) -> CmdResult<(&'static str, PathBuf)> {
+    let g = find_any_game(hub, game_id)?;
+    let kind = match g.source {
+        SourceKind::R2modman => "r2modman",
+        SourceKind::Curseforge => "curseforge",
+        _ => {
+            return Err(err(
+                "NOT_FOUND",
+                "Snapshots work for r2modman profiles and CurseForge packs.",
+            ))
+        }
+    };
+    let dir = g
+        .install_dir
+        .ok_or_else(|| err("NOT_FOUND", "The profile folder is missing."))?;
+    Ok((kind, PathBuf::from(dir)))
+}
+
+#[tauri::command]
+pub(crate) fn mod_snapshot_list(hub: State<'_, Hub>, game_id: String) -> Vec<String> {
+    hubdata::snapshot_list(&hub.app_data, &game_id)
+}
+
+#[tauri::command]
+pub(crate) async fn mod_snapshot_take(app: AppHandle, game_id: String) -> CmdResult<Vec<String>> {
+    let hub = app.state::<Hub>();
+    let (kind, dir) = snapshot_target(&hub, &game_id)?;
+    let data = hub.app_data.clone();
+    blocking(move || {
+        hubdata::snapshot_take(&data, &game_id, kind, &dir, now())?;
+        Ok(hubdata::snapshot_list(&data, &game_id))
+    })
+    .await
+}
+
+/// Put a saved mod setup back (what's there now is saved first, so it can be undone).
+#[tauri::command]
+pub(crate) async fn mod_snapshot_restore(
+    app: AppHandle,
+    game_id: String,
+    name: String,
+) -> CmdResult<Vec<String>> {
+    let hub = app.state::<Hub>();
+    let (kind, dir) = snapshot_target(&hub, &game_id)?;
+    let data = hub.app_data.clone();
+    blocking(move || {
+        hubdata::snapshot_restore(&data, &game_id, kind, &dir, &name, now())?;
+        Ok(hubdata::snapshot_list(&data, &game_id))
+    })
+    .await
+}
+
+// ---------- screenshots ----------
+
+/// Put a screenshot on the clipboard as a picture.
+#[tauri::command]
+pub(crate) async fn screenshot_copy(path: String) -> CmdResult<()> {
+    blocking(move || {
+        let (p, _) = screenshots::check(&path).ok_or("Not a Steam screenshot.")?;
+        let img = image::open(&p).map_err(|e| e.to_string())?.into_rgba8();
+        let (w, h) = img.dimensions();
+        let mut cb = arboard::Clipboard::new().map_err(|e| e.to_string())?;
+        cb.set_image(arboard::ImageData {
+            width: w as usize,
+            height: h as usize,
+            bytes: std::borrow::Cow::Owned(img.into_raw()),
+        })
+        .map_err(|e| e.to_string())
+    })
+    .await
+}
+
+/// Send a screenshot (and its thumbnail) to the Recycle Bin / Trash.
+#[tauri::command]
+pub(crate) async fn screenshot_delete(path: String) -> CmdResult<()> {
+    blocking(move || {
+        let (p, thumb) = screenshots::check(&path).ok_or("Not a Steam screenshot.")?;
+        trash::delete(&p).map_err(|e| e.to_string())?;
+        if let Some(t) = thumb {
+            let _ = trash::delete(t);
+        }
+        Ok(())
+    })
+    .await
+}
+
+// ---------- friends and ProtonDB ----------
+
+/// Steam app ids a friend owns (needs their game details to be public).
+#[tauri::command]
+pub(crate) async fn steam_owned_of(steamid: String) -> CmdResult<Vec<String>> {
+    let id: u64 = steamid
+        .parse()
+        .map_err(|_| err("NOT_FOUND", "Not a Steam account."))?;
+    let key = steamweb::key().ok_or_else(|| {
+        err(
+            "NO_KEY",
+            "Add your Steam Web API key in Settings → Library first.",
+        )
+    })?;
+    let games = tauri::async_runtime::spawn_blocking(move || steamweb::owned_games(&key, id))
+        .await
+        .map_err(|e| err("IO", e.to_string()))?
+        .map_err(|e| err("NETWORK", e))?;
+    if games.is_empty() {
+        return Err(err(
+            "NOT_FOUND",
+            "Their game list is private, so the hub can't compare.",
+        ));
+    }
+    Ok(games.into_iter().map(|g| g.appid.to_string()).collect())
+}
+
+/// ProtonDB tiers for Steam games ("" = not rated yet).
+#[tauri::command]
+pub(crate) async fn protondb_tiers(
+    app: AppHandle,
+    app_ids: Vec<String>,
+) -> CmdResult<std::collections::HashMap<String, String>> {
+    let ids: Vec<u64> = app_ids
+        .iter()
+        .filter_map(|a| a.parse().ok())
+        .take(3000)
+        .collect();
+    let cache = app.state::<Hub>().app_data.join("protondb.json");
+    blocking(move || Ok(protondb::tiers(&cache, &ids, now()))).await
+}

@@ -1,20 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Cog } from "lucide-react";
 import { keysStatus, steamFriends, type Friend } from "../../lib/backend";
+import { useUserData } from "../../lib/userdata";
+import { SharedGames } from "./SharedGames";
+import type { Game } from "../../lib/types";
 
-const FAV_KEY = "hub.friendFavorites";
 const friendKey = (f: Friend) => f.profile ?? f.name;
-const loadFavs = (): string[] => {
-  try {
-    const v: unknown = JSON.parse(localStorage.getItem(FAV_KEY) ?? "[]");
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
-  } catch {
-    return [];
-  }
-};
 
 /** Steam friends who are online: favourites first, then players; click one playing a game you own to select it. */
-export function FriendsActivity({ owned, onPick }: { owned: Set<string>; onPick: (gameId: string) => void }) {
+export function FriendsActivity({ owned, games, onPick }: { owned: Set<string>; games: Game[]; onPick: (gameId: string) => void }) {
   const [friends, setFriends] = useState<Friend[] | null>(null);
   useEffect(() => {
     let live = true;
@@ -30,13 +24,10 @@ export function FriendsActivity({ owned, onPick }: { owned: Set<string>; onPick:
       window.clearInterval(id);
     };
   }, []);
-  const [favs, setFavs] = useState<string[]>(loadFavs);
-  const toggleFav = (k: string) =>
-    setFavs((cur) => {
-      const next = cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k];
-      localStorage.setItem(FAV_KEY, JSON.stringify(next));
-      return next;
-    });
+  const [rawFavs, setFavs] = useUserData<string[]>("friendFavorites", []);
+  const favs = useMemo(() => (Array.isArray(rawFavs) ? rawFavs.filter((x) => typeof x === "string") : []), [rawFavs]);
+  const toggleFav = (k: string) => setFavs(favs.includes(k) ? favs.filter((x) => x !== k) : [...favs, k]);
+  const [common, setCommon] = useState<Friend | null>(null);
   // Stable sort keeps the backend's order (players first) inside each group.
   const sorted = useMemo(() => [...(friends ?? [])].sort((a, b) => Number(favs.includes(friendKey(b))) - Number(favs.includes(friendKey(a)))), [friends, favs]);
   if (!friends || friends.length === 0) return null;
@@ -57,9 +48,16 @@ export function FriendsActivity({ owned, onPick }: { owned: Set<string>; onPick:
             <div key={k} className="friend-wrap">
               <button
                 type="button"
-                disabled={!mine}
-                onClick={() => gid && onPick(gid)}
-                title={f.game ? `${f.name} is playing ${f.game}${mine ? " (click to select it)" : ""}` : `${f.name} is ${f.status}`}
+                onClick={() => (mine && gid ? onPick(gid) : f.steamid && setCommon(f))}
+                onContextMenu={(e) => {
+                  if (!f.steamid) return;
+                  e.preventDefault();
+                  setCommon(f);
+                }}
+                title={
+                  (f.game ? `${f.name} is playing ${f.game}${mine ? " (click to select it)" : ""}` : `${f.name} is ${f.status}`) +
+                  (f.steamid ? (mine ? " · right-click: games you both own" : " · click: games you both own") : "")
+                }
                 className="friend-chip"
               >
                 {f.avatar ? (
@@ -87,6 +85,17 @@ export function FriendsActivity({ owned, onPick }: { owned: Set<string>; onPick:
           );
         })}
       </div>
+      {common && common.steamid && (
+        <SharedGames
+          friend={common}
+          games={games}
+          onClose={() => setCommon(null)}
+          onPick={(id) => {
+            setCommon(null);
+            onPick(id);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -15,6 +15,8 @@ pub struct BackupReport {
     pub game_bytes: u64,
     pub folders: u32,
     pub folder_bytes: u64,
+    /// The hub's own settings, collections, notes and pictures (None = failed).
+    pub hub_bytes: Option<u64>,
     pub warnings: Vec<String>,
 }
 
@@ -49,7 +51,7 @@ pub fn inside(inner: &Path, outer: &Path) -> bool {
 }
 
 /// Copy a folder tree; returns bytes copied. Links are skipped, not followed.
-fn copy_tree(from: &Path, to: &Path) -> std::io::Result<u64> {
+pub fn copy_tree(from: &Path, to: &Path) -> std::io::Result<u64> {
     std::fs::create_dir_all(to)?;
     let mut bytes = 0;
     for e in std::fs::read_dir(from)?.flatten() {
@@ -76,9 +78,16 @@ pub fn snapshot(name: &str, src: &Path, target: &Path, keep: u32, now: u64) -> R
     }
     let base = target.join("Folders").join(name);
     let bytes = copy_tree(src, &base.join(stamp(now))).map_err(|e| format!("{name}: {e}"))?;
-    let mut old: Vec<PathBuf> = std::fs::read_dir(&base)
+    prune(&base, keep);
+    Ok(bytes)
+}
+
+/// Keep only the newest `keep` dated folders in `base`.
+pub fn prune(base: &Path, keep: u32) {
+    let mut old: Vec<PathBuf> = std::fs::read_dir(base)
         .map(|rd| {
             rd.flatten()
+                .filter(|e| !e.file_name().to_string_lossy().starts_with('.'))
                 .map(|e| e.path())
                 .filter(|p| p.is_dir())
                 .collect()
@@ -89,7 +98,6 @@ pub fn snapshot(name: &str, src: &Path, target: &Path, keep: u32, now: u64) -> R
     for p in old.into_iter().take(extra) {
         let _ = std::fs::remove_dir_all(p);
     }
-    Ok(bytes)
 }
 
 /// Run `ludusavi backup --force --api --path <dir>` with no console window and read its summary.

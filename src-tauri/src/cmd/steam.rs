@@ -65,6 +65,8 @@ pub(crate) struct AchievementTotals {
     pub perfect: u32,
     /// Steam app id -> [unlocked, total], for games that have achievements.
     pub by_app: std::collections::HashMap<String, [u32; 2]>,
+    /// Unlocked since `since` (the Year in review).
+    pub since_count: u32,
 }
 
 /// Achievements across the Steam games you've played. Each game's count is kept for
@@ -73,7 +75,9 @@ pub(crate) struct AchievementTotals {
 pub(crate) async fn steam_achievement_totals(
     app: AppHandle,
     app_ids: Vec<String>,
+    since: Option<u64>,
 ) -> CmdResult<AchievementTotals> {
+    let since = since.unwrap_or(0);
     let me = my_steamid(&app.state::<Hub>())?;
     let key = api_key()?;
     let ids: Vec<u64> = app_ids
@@ -83,7 +87,8 @@ pub(crate) async fn steam_achievement_totals(
         .collect();
     let cache_path = app.state::<Hub>().app_data.join("achievement_counts.json");
     blocking(move || {
-        type Cache = std::collections::HashMap<u64, (u32, u32, u64)>;
+        // app id -> (unlocked, total, checked at, unlocked since, since)
+        type Cache = std::collections::HashMap<u64, (u32, u32, u64, u32, u64)>;
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
@@ -96,13 +101,16 @@ pub(crate) async fn steam_achievement_totals(
         for id in ids {
             let fresh = cache
                 .get(&id)
-                .filter(|(_, _, at)| now.saturating_sub(*at) < 12 * 3600)
+                .filter(|c| now.saturating_sub(c.2) < 12 * 3600 && c.4 == since)
                 .copied();
-            let (got, all, _) = fresh.unwrap_or_else(|| {
-                let (g, a) = steamweb::achievement_count(&key, me, id).unwrap_or((0, 0));
-                cache.insert(id, (g, a, now));
-                (g, a, now)
+            let (got, all, _, recent, _) = fresh.unwrap_or_else(|| {
+                let (g, a, r) =
+                    steamweb::achievement_count(&key, me, id, since).unwrap_or((0, 0, 0));
+                let c = (g, a, now, r, since);
+                cache.insert(id, c);
+                c
             });
+            t.since_count += recent;
             if all > 0 {
                 t.by_app.insert(id.to_string(), [got, all]);
                 t.unlocked += got;

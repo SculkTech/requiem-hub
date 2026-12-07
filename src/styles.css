@@ -339,19 +339,45 @@ body {
 .stagger > * {
   animation: rise-in 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
-.stagger > *:nth-child(1) { animation-delay: 0ms; }
-.stagger > *:nth-child(2) { animation-delay: 25ms; }
-.stagger > *:nth-child(3) { animation-delay: 50ms; }
-.stagger > *:nth-child(4) { animation-delay: 75ms; }
-.stagger > *:nth-child(5) { animation-delay: 100ms; }
-.stagger > *:nth-child(6) { animation-delay: 125ms; }
-.stagger > *:nth-child(7) { animation-delay: 150ms; }
-.stagger > *:nth-child(8) { animation-delay: 175ms; }
-.stagger > *:nth-child(9) { animation-delay: 200ms; }
-.stagger > *:nth-child(10) { animation-delay: 225ms; }
-.stagger > *:nth-child(11) { animation-delay: 250ms; }
-.stagger > *:nth-child(12) { animation-delay: 275ms; }
-.stagger > *:nth-child(n + 13) { animation-delay: 300ms; }
+.stagger > *:nth-child(1) {
+  animation-delay: 0ms;
+}
+.stagger > *:nth-child(2) {
+  animation-delay: 25ms;
+}
+.stagger > *:nth-child(3) {
+  animation-delay: 50ms;
+}
+.stagger > *:nth-child(4) {
+  animation-delay: 75ms;
+}
+.stagger > *:nth-child(5) {
+  animation-delay: 100ms;
+}
+.stagger > *:nth-child(6) {
+  animation-delay: 125ms;
+}
+.stagger > *:nth-child(7) {
+  animation-delay: 150ms;
+}
+.stagger > *:nth-child(8) {
+  animation-delay: 175ms;
+}
+.stagger > *:nth-child(9) {
+  animation-delay: 200ms;
+}
+.stagger > *:nth-child(10) {
+  animation-delay: 225ms;
+}
+.stagger > *:nth-child(11) {
+  animation-delay: 250ms;
+}
+.stagger > *:nth-child(12) {
+  animation-delay: 275ms;
+}
+.stagger > *:nth-child(n + 13) {
+  animation-delay: 300ms;
+}
 @keyframes rise-in {
   from {
     opacity: 0;
@@ -617,7 +643,10 @@ body {
   border: 1px solid transparent;
   color: var(--color-steel-4, #c9c6d2);
   background: transparent;
-  transition: background 120ms, color 120ms, border-color 120ms;
+  transition:
+    background 120ms,
+    color 120ms,
+    border-color 120ms;
 }
 .nav-icon {
   justify-content: center;
@@ -680,7 +709,9 @@ body {
   color: var(--color-steel-3);
   border: 1px solid var(--ae-rim);
   background: var(--ae-slot);
-  transition: color 120ms, transform 200ms;
+  transition:
+    color 120ms,
+    transform 200ms;
 }
 .fav-toggle:hover {
   color: var(--color-bone);
@@ -1109,7 +1140,9 @@ html[data-theme="custom"] {
   transform: translateY(-50%);
   border-radius: 2px;
   background: color-mix(in srgb, var(--ae-line) 45%, transparent);
-  transition: background 160ms var(--ease), height 160ms var(--ease);
+  transition:
+    background 160ms var(--ease),
+    height 160ms var(--ease);
 }
 .splitter:hover::after,
 .splitter:focus-visible::after,
@@ -1134,7 +1167,9 @@ html[data-theme="custom"] {
   border-radius: 4px;
   color: var(--color-steel-3, #8a84a0);
   opacity: 0;
-  transition: opacity 160ms var(--ease), color 160ms var(--ease);
+  transition:
+    opacity 160ms var(--ease),
+    color 160ms var(--ease);
 }
 .friend-wrap:hover .friend-fav,
 .friend-fav:focus-visible,
@@ -1143,4 +1178,252 @@ html[data-theme="custom"] {
 }
 .friend-fav.on {
   color: var(--color-brass-4, #e2b45a);
+}
+
+/* ---------- v0.0.30 picks: Linux badge, notes, collections, shelves, viewer, quick launch ---------- */
+.linux-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  font-size: 11px;
+  border-radius: var(--r-sm, 4px);
+  border: 1px solid var(--ae-rim);
+  background: var(--ae-slot);
+  color: var(--color-steel-3);
+  width: fit-content;
+}
+.linux-badge.tier-platinum,
+.linux-badge.tier-gold,
+.linux-badge.tier-native {
+  color: #9fe0b0;
+  border-color: color-mix(in srgb, #5fbf7a 60%, transparent);
+}
+.linux-badge.tier-silver,
+.linux-badge.tier-bronze {
+  color: var(--color-brass-4);
+}
+.linux-badge.tier-borked {
+  color: #e08a8a;
+}
+.linux-badge.on-tile {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  font-size: 10px;
+  padding: 0 5px;
+  background: color-mix(in srgb, var(--color-ink) 78%, transparent);
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  font-size: 12px;
+  border-radius: 999px;
+  border: 1px solid var(--ae-rim);
+  background: var(--ae-slot);
+  color: var(--color-steel-3);
+  cursor: pointer;
+  transition:
+    color 0.15s,
+    border-color 0.15s,
+    background 0.15s;
+}
+.chip:hover {
+  color: var(--color-bone);
+}
+.chip.on {
+  color: var(--color-ink);
+  background: var(--color-brass-3);
+  border-color: var(--color-brass-4);
+}
+.coll-tile {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--r-md, 8px);
+  border: 1px solid var(--ae-rim);
+  background: var(--color-well, #15121c);
+  box-shadow: 0 6px 14px -6px rgba(0, 0, 0, 0.7);
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease,
+    outline-color 0.15s;
+  outline: 2px solid transparent;
+}
+.coll-tile:hover,
+.coll-tile:focus-visible {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 22px -8px rgba(0, 0, 0, 0.8);
+  outline-color: var(--color-brass-3);
+}
+.coll-collage {
+  position: absolute;
+  inset: -18%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  transform: rotate(-24deg);
+  opacity: 0.85;
+}
+.coll-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--color-tab) 30%, transparent),
+    color-mix(in srgb, var(--color-brass-2, #8a6a2c) 70%, transparent) 70%,
+    color-mix(in srgb, var(--color-ink) 70%, transparent)
+  );
+}
+.coll-name {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 10px;
+  text-align: center;
+  color: #fff;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+.coll-new {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-style: dashed;
+  color: var(--color-bone);
+  background: color-mix(in srgb, var(--color-ink) 50%, transparent);
+}
+.shelf-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 120px;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 8px;
+  scroll-snap-type: x proximity;
+}
+.shelf-row > * {
+  scroll-snap-align: start;
+}
+.viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  background: rgba(5, 4, 8, 0.94);
+}
+.viewer img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.quick-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  text-align: left;
+  border-radius: var(--r-sm, 4px);
+}
+.quick-row.on {
+  background: color-mix(in srgb, var(--color-brass-3) 22%, transparent);
+  outline: 1px solid var(--color-brass-3);
+}
+.couch-tab {
+  padding: 4px 14px;
+  font-size: 15px;
+  border-radius: 999px;
+  color: var(--color-steel-3);
+  transition:
+    color 160ms var(--ease),
+    background 160ms var(--ease);
+}
+.couch-tab.on {
+  color: var(--color-ink);
+  background: var(--color-brass-3);
+}
+.year-card {
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--color-tab) 22%, transparent), transparent 60%),
+    radial-gradient(120% 140% at 100% 100%, color-mix(in srgb, var(--color-brass-2) 22%, transparent), transparent 60%), color-mix(in srgb, var(--ae-panel) 80%, transparent);
+}
+
+/* ======================================================================
+   Polish layer (v0.0.30): cleaner type and spacing, in the spirit of
+   Steam's client and bazzite.gg, keeping the Requiem colours and shapes.
+   ====================================================================== */
+body {
+  font-feature-settings: "tnum" 1;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+::selection {
+  background: color-mix(in srgb, var(--color-tab) 55%, transparent);
+  color: var(--color-pale);
+}
+/* Section labels: a little more air, with a fading rule after them. */
+.side-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  letter-spacing: 0.12em;
+}
+.side-label::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ae-line) 55%, transparent), transparent);
+}
+/* Title strips: soft gradient, steady height. */
+.terminal-bar {
+  min-height: 44px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ae-panel) 100%, transparent), color-mix(in srgb, var(--ae-panel) 82%, transparent));
+}
+.terminal-bar .pixel {
+  letter-spacing: 0.06em;
+}
+/* Game tiles: names a touch bolder, covers ease up on hover like Steam's library. */
+.slot .text-bone {
+  font-weight: 500;
+}
+.slot img.fade-img,
+.coll-tile img {
+  transition:
+    transform 320ms var(--ease),
+    opacity 300ms var(--ease),
+    filter 240ms var(--ease);
+}
+.slot:hover img.fade-img {
+  transform: scale(1.035);
+}
+.slot {
+  overflow: hidden;
+}
+/* Keyboard focus is always easy to see. */
+.slot:focus-visible,
+.coll-tile:focus-visible,
+.chip:focus-visible,
+.quick-row:focus-visible {
+  outline: 2px solid var(--color-brass-3);
+  outline-offset: 2px;
+}
+/* Top bar of the Library: a little gap between groups. */
+.top-toggles {
+  row-gap: 8px;
+}
+/* Numbers line up in tables and stats. */
+table,
+.pixel {
+  font-variant-numeric: tabular-nums;
 }

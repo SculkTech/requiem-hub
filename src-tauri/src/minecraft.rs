@@ -174,7 +174,15 @@ pub fn modrinth_db(root: &Path) -> HashMap<String, HashMap<String, String>> {
             let _ = fs::copy(&wal, tmp.join("app.db-wal"));
         }
         let conn = Connection::open_with_flags(&copy, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
-        let mut st = conn.prepare("SELECT * FROM profiles")?;
+        // Older Modrinth App versions keep one "profiles" table; newer ones moved to
+        // "instances", with the game version and loader in "instance_content_sets".
+        let mut st = conn.prepare("SELECT * FROM profiles").or_else(|_| {
+            conn.prepare(
+                "SELECT i.*, cs.game_version AS game_version, cs.loader AS mod_loader \
+                 FROM instances i LEFT JOIN instance_content_sets cs \
+                 ON cs.id = i.applied_content_set_id AND cs.instance_id = i.id",
+            )
+        })?;
         let cols: Vec<String> = st.column_names().map(|s| s.to_string()).collect();
         let mut rows = st.query([])?;
         while let Some(r) = rows.next()? {
@@ -447,5 +455,34 @@ mod tests {
         assert!(set_mod(&g, "../evil.jar", true).is_err());
         assert!(set_mod(&g, "a/b.jar", true).is_err());
         assert!(set_mod(&g, "notes.txt", true).is_err());
+    }
+
+    #[test]
+    fn modrinth_db_old_and_new_schema() {
+        let d = tempfile::tempdir().unwrap();
+        let conn = Connection::open(d.path().join("app.db")).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE profiles (path TEXT, name TEXT, game_version TEXT, mod_loader TEXT, submitted_time_played INTEGER, recent_time_played INTEGER);
+             INSERT INTO profiles VALUES ('Pack', 'My Pack', '1.20.1', 'forge', 3600, 60);",
+        )
+        .unwrap();
+        drop(conn);
+        let m = modrinth_db(d.path());
+        assert_eq!(m["Pack"]["submitted_time_played"], "3600");
+
+        let n = tempfile::tempdir().unwrap();
+        let conn = Connection::open(n.path().join("app.db")).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE instances (id TEXT, path TEXT, name TEXT, applied_content_set_id TEXT, last_played INTEGER, submitted_time_played INTEGER, recent_time_played INTEGER);
+             CREATE TABLE instance_content_sets (id TEXT, instance_id TEXT, game_version TEXT, loader TEXT);
+             INSERT INTO instances VALUES ('i1', 'New', 'New Pack', 'c1', 1764900000, 7200, 0);
+             INSERT INTO instance_content_sets VALUES ('c1', 'i1', '1.21.1', 'neoforge');",
+        )
+        .unwrap();
+        drop(conn);
+        let m = modrinth_db(n.path());
+        assert_eq!(m["New"]["submitted_time_played"], "7200");
+        assert_eq!(m["New"]["game_version"], "1.21.1");
+        assert_eq!(m["New"]["mod_loader"], "neoforge");
     }
 }

@@ -5,8 +5,53 @@ import { errorText, marketWishlist } from "../lib/backend";
 
 import { SmallButton } from "../components/Slab";
 import { WebPanelView } from "../components/WebPanelView";
+import { useUserData } from "../lib/userdata";
+import { Bell } from "lucide-react";
+import { alertsHit, priceAmount } from "../lib/prices";
 
-function WishTile({ deal, onOpen }: { deal: WishDeal; onOpen: (url: string) => void }) {
+/** "Tell me when it's under X": set on a deal, checked here and when the hub starts. */
+function AlertRow({ deal, target, onTarget }: { deal: WishDeal; target?: number; onTarget: (v: number | null) => void }) {
+  const [edit, setEdit] = useState<string | null>(null);
+  const now = priceAmount(deal);
+  const hit = target !== undefined && now !== null && now <= target + 0.005;
+  const save = () => {
+    const v = Number((edit ?? "").replace(",", "."));
+    onTarget(edit && v > 0 ? Math.round(v * 100) / 100 : null);
+    setEdit(null);
+  };
+  if (edit !== null)
+    return (
+      <div className="flex items-center gap-1 text-[11px] text-steel-3">
+        Alert at or under
+        <input
+          className="field w-20"
+          autoFocus
+          inputMode="decimal"
+          value={edit}
+          aria-label="Alert price"
+          onChange={(e) => setEdit(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") save();
+            if (e.key === "Escape") setEdit(null);
+          }}
+          onBlur={save}
+        />
+      </div>
+    );
+  return (
+    <button
+      type="button"
+      className={`inline-flex items-center gap-1 text-left text-[11px] ${hit ? "text-ok" : target !== undefined ? "text-brass-4" : "text-steel-3 hover:text-bone"}`}
+      onClick={() => setEdit(target !== undefined ? String(target) : now !== null ? String(Math.floor(now * 0.75)) : "")}
+      title="Get told when this game is at or under a price you pick (empty = no alert)"
+    >
+      <Bell size={12} />
+      {target === undefined ? "Set a price alert" : hit ? `Under your ${target} alert!` : `Alert at ${target} (change)`}
+    </button>
+  );
+}
+
+function WishTile({ deal, onOpen, target, onTarget }: { deal: WishDeal; onOpen: (url: string) => void; target?: number; onTarget: (v: number | null) => void }) {
   const [imgFailed, setImgFailed] = useState(false);
   const c = deal.compare;
   const rows = c ? ([c.steam, c.gog, c.best && c.best.shop !== "Steam" && c.best.shop !== "GOG" ? c.best : null].filter(Boolean) as ShopPrice[]) : [];
@@ -58,6 +103,7 @@ function WishTile({ deal, onOpen }: { deal: WishDeal; onOpen: (url: string) => v
             <span className="ml-auto text-pale">{deal.price ?? "No price yet"}</span>
           </div>
         )}
+        <AlertRow deal={deal} target={target} onTarget={onTarget} />
       </div>
     </div>
   );
@@ -125,7 +171,7 @@ export function Market(props: { suspended: boolean; onError: (m: string) => void
   );
 }
 
-type Sort = "wishlist" | "discount" | "name" | "price";
+type Sort = "wishlist" | "discount" | "name" | "price" | "alerts";
 
 /** Your own Steam wishlist with today's prices. Click a game to open it in the Steam Store tab. */
 function Deals({ onOpen }: { onOpen: (url: string) => void }) {
@@ -134,6 +180,13 @@ function Deals({ onOpen }: { onOpen: (url: string) => void }) {
   const [saleOnly, setSaleOnly] = useState(false);
   const [sort, setSort] = useState<Sort>("wishlist");
   const [tick, setTick] = useState(0);
+  const [alerts, setAlerts] = useUserData<Record<string, number>>("priceAlerts", {});
+  const setAlert = (id: string, v: number | null) => {
+    const next = { ...alerts };
+    if (v === null) delete next[id];
+    else next[id] = v;
+    setAlerts(next);
+  };
 
   useEffect(() => {
     setDeals(null);
@@ -148,11 +201,13 @@ function Deals({ onOpen }: { onOpen: (url: string) => void }) {
 
   const shown = useMemo(() => {
     const list = (deals ?? []).filter((d) => !saleOnly || d.discountPct > 0);
+    if (sort === "alerts") return list.filter((d) => alerts[d.id] !== undefined);
     if (sort === "discount") return [...list].sort((a, b) => b.discountPct - a.discountPct);
     if (sort === "name") return [...list].sort((a, b) => a.title.localeCompare(b.title));
     if (sort === "price") return [...list].sort((a, b) => (a.compare?.best?.amount ?? 1e9) - (b.compare?.best?.amount ?? 1e9));
     return list;
-  }, [deals, saleOnly, sort]);
+  }, [deals, saleOnly, sort, alerts]);
+  const hits = deals ? alertsHit(deals, alerts).length : 0;
   const onSale = deals?.filter((d) => d.discountPct > 0).length ?? 0;
   const compared = deals?.some((d) => d.compare) ?? false;
 
@@ -161,6 +216,7 @@ function Deals({ onOpen }: { onOpen: (url: string) => void }) {
       <div className="flex flex-wrap items-center gap-[8px]">
         <span className="pixel text-[11px] text-brass-4">Your Steam wishlist</span>
         <span className="text-[12px] text-steel-3">{deals ? `${deals.length} games · ${onSale} on sale` : "Loading…"}</span>
+        {hits > 0 && <span className="text-[12px] text-ok">· {hits} under your alert price</span>}
         <SmallButton className="ml-4 w-28" selected={!saleOnly} onClick={() => setSaleOnly(false)}>
           All
         </SmallButton>
@@ -172,6 +228,7 @@ function Deals({ onOpen }: { onOpen: (url: string) => void }) {
           <option value="discount">Biggest discount</option>
           <option value="name">Name</option>
           {compared && <option value="price">Cheapest anywhere</option>}
+          <option value="alerts">With price alerts</option>
         </select>
         <SmallButton className="ml-auto w-28" onClick={() => setTick((t) => t + 1)} disabled={!deals}>
           Refresh
@@ -185,7 +242,7 @@ function Deals({ onOpen }: { onOpen: (url: string) => void }) {
       )}
       <div className="stagger grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-[10px] overflow-x-hidden overflow-y-auto p-1 pr-2">
         {shown.map((d) => (
-          <WishTile key={d.id} deal={d} onOpen={onOpen} />
+          <WishTile key={d.id} deal={d} onOpen={onOpen} target={alerts[d.id]} onTarget={(v) => setAlert(d.id, v)} />
         ))}
         {deals && !problem && shown.length === 0 && (
           <div className="col-span-full p-4 text-[12px] text-steel-3">{deals.length ? "Nothing on your wishlist is on sale right now." : "Your Steam wishlist is empty."}</div>

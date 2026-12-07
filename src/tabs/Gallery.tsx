@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { coverSrc, errorText, screenshotsList, screenshotsOpenFolder, type ShotGroup } from "../lib/backend";
 import { PageHeader, RowButton, SmallButton } from "../components/Slab";
+import { ShotViewer } from "../components/ShotViewer";
 
 const when = (s: number) => new Date(s * 1000).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const name = (g: ShotGroup) => g.title || (Number(g.appId) > 4_000_000_000 ? "Non-Steam game" : `Steam app ${g.appId}`);
@@ -43,22 +44,11 @@ export function Gallery({ onError }: { onError: (m: string) => void }) {
   }, [groups, pick, from, to]);
   const total = (groups ?? []).reduce((n, g) => n + g.shots.length, 0);
 
-  // Arrow keys step through the open picture; Esc closes it.
-  useEffect(() => {
-    if (open === null) return;
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(null);
-      else if (e.key === "ArrowRight") setOpen((i) => (i === null ? i : Math.min(shots.length - 1, i + 1)));
-      else if (e.key === "ArrowLeft") setOpen((i) => (i === null ? i : Math.max(0, i - 1)));
-      else return;
-      e.preventDefault();
-      e.stopPropagation();
-    };
-    window.addEventListener("keydown", key, true);
-    return () => window.removeEventListener("keydown", key, true);
-  }, [open, shots.length]);
-
-  const current = open !== null ? shots[open] : undefined;
+  /** A deleted picture leaves the list (and the viewer moves to the next one). */
+  const removeShot = (path: string) => {
+    setGroups((gs) => (gs ?? []).map((g) => ({ ...g, shots: g.shots.filter((s) => s.path !== path) })).filter((g) => g.shots.length > 0));
+    setOpen((i) => (i === null ? null : shots.length <= 1 ? null : Math.min(i, shots.length - 2)));
+  };
 
   return (
     <div className="flex h-full gap-4">
@@ -138,21 +128,15 @@ export function Gallery({ onError }: { onError: (m: string) => void }) {
           </div>
         </div>
       </div>
-      {current && (
-        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/85 p-8" role="dialog" aria-label="Screenshot" onClick={() => setOpen(null)}>
-          <img src={coverSrc(current.path)} alt="" className="max-h-[85%] max-w-full rounded-md shadow-2xl" />
-          <div className="flex items-center gap-4 text-[12px] text-bone" onClick={(e) => e.stopPropagation()}>
-            <SmallButton disabled={open === 0} onClick={() => setOpen((i) => (i ?? 1) - 1)}>
-              ‹ Newer
-            </SmallButton>
-            <span>
-              {name(current.group)} · {when(current.taken)} · {(open ?? 0) + 1} of {shots.length}
-            </span>
-            <SmallButton disabled={open === shots.length - 1} onClick={() => setOpen((i) => (i ?? 0) + 1)}>
-              Older ›
-            </SmallButton>
-          </div>
-        </div>
+      {open !== null && shots[open] && (
+        <ShotViewer
+          shots={shots.map((s) => ({ path: s.path, taken: s.taken, label: name(s.group) }))}
+          index={open}
+          onIndex={setOpen}
+          onClose={() => setOpen(null)}
+          onDeleted={removeShot}
+          onError={onError}
+        />
       )}
     </div>
   );

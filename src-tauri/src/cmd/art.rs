@@ -67,14 +67,20 @@ pub(crate) async fn art_pick(
     let hub = app.state::<Hub>();
     find_any_game(&hub, &game_id)?;
     let slot = art_slot(&game_id, banner == Some(true));
+    let title = if banner == Some(true) {
+        "Pick a wide banner picture for this game"
+    } else {
+        "Pick a cover picture for this game"
+    };
+    pick_into_slot(&app, &hub, &slot, title)
+}
+
+/// Ask for a picture and copy it in as `slot`. Returns true if one was picked.
+fn pick_into_slot(app: &AppHandle, hub: &Hub, slot: &str, title: &str) -> CmdResult<bool> {
     let Some(picked) = app
         .dialog()
         .file()
-        .set_title(if banner == Some(true) {
-            "Pick a wide banner picture for this game"
-        } else {
-            "Pick a cover picture for this game"
-        })
+        .set_title(title)
         .add_filter("Pictures", &ART_EXT)
         .blocking_pick_file()
     else {
@@ -92,9 +98,9 @@ pub(crate) async fn art_pick(
     if size > 25 * 1024 * 1024 {
         return Err(err("IO", "That picture is over 25 MB. Pick a smaller one."));
     }
-    let dir = art_dir(&hub);
+    let dir = art_dir(hub);
     std::fs::create_dir_all(&dir).map_err(|e| err("IO", e.to_string()))?;
-    art_remove(&dir, &slot);
+    art_remove(&dir, slot);
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis())
@@ -113,4 +119,54 @@ pub(crate) fn art_clear(
 ) -> CmdResult<()> {
     art_remove(&art_dir(&hub), &art_slot(&game_id, banner == Some(true)));
     Ok(())
+}
+
+// ---------- pictures for collections and folders ----------
+
+/// Slot for a collection's or folder's picture ("tile__collection__<id>").
+fn tile_slot(kind: &str, id: &str) -> CmdResult<String> {
+    if !matches!(kind, "collection" | "folder") || id.is_empty() || id.len() > 100 {
+        return Err(err(
+            "NOT_FOUND",
+            "Pictures can be set for collections and folders.",
+        ));
+    }
+    Ok(format!("tile__{kind}__{}", art_key(id)))
+}
+
+/// Pick a picture for a collection or folder tile.
+#[tauri::command]
+pub(crate) async fn tile_art_pick(app: AppHandle, kind: String, id: String) -> CmdResult<bool> {
+    let slot = tile_slot(&kind, &id)?;
+    let hub = app.state::<Hub>();
+    let ok = pick_into_slot(&app, &hub, &slot, "Pick a picture for this collection")?;
+    let _ = app
+        .asset_protocol_scope()
+        .allow_directory(art_dir(&hub), false);
+    Ok(ok)
+}
+
+#[tauri::command]
+pub(crate) fn tile_art_clear(hub: State<'_, Hub>, kind: String, id: String) -> CmdResult<()> {
+    art_remove(&art_dir(&hub), &tile_slot(&kind, &id)?);
+    Ok(())
+}
+
+/// The picture file for each of these tiles ("collection:<id>" or "folder:<name>"), if set.
+#[tauri::command]
+pub(crate) fn tile_art_get(
+    app: AppHandle,
+    hub: State<'_, Hub>,
+    keys: Vec<String>,
+) -> std::collections::HashMap<String, String> {
+    let dir = art_dir(&hub);
+    let _ = app.asset_protocol_scope().allow_directory(&dir, false);
+    keys.into_iter()
+        .take(500)
+        .filter_map(|k| {
+            let (kind, id) = k.split_once(':')?;
+            let p = art_file(&dir, &tile_slot(kind, id).ok()?)?;
+            Some((k, p.display().to_string()))
+        })
+        .collect()
 }

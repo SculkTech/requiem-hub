@@ -1,6 +1,7 @@
-//! Your Steam screenshots (read-only): Steam keeps them in
+//! Your Steam screenshots: Steam keeps them in
 //! userdata/<account>/760/remote/<appid>/screenshots, with small copies in a
-//! thumbnails folder next to them.
+//! thumbnails folder next to them. The hub only reads them, except that you can
+//! send one to the Recycle Bin from the viewer.
 
 use serde::Serialize;
 use std::fs;
@@ -114,5 +115,47 @@ mod tests {
         assert_eq!(g[0].app_id, "294100");
         assert_eq!(g[0].shots.len(), 1);
         assert!(g[0].shots[0].thumb.is_some());
+    }
+}
+
+/// A real Steam screenshot file (no tricks like `..`), plus its thumbnail if there is one.
+pub fn check(path: &str) -> Option<(PathBuf, Option<PathBuf>)> {
+    let p = fs::canonicalize(path).ok()?;
+    if !p.is_file() || !is_image(&p) {
+        return None;
+    }
+    let dir = p.parent()?;
+    let app = dir.parent()?;
+    let remote = app.parent()?;
+    let ok = dir.file_name()? == "screenshots"
+        && app
+            .file_name()?
+            .to_str()?
+            .bytes()
+            .all(|b| b.is_ascii_digit())
+        && remote.file_name()? == "remote"
+        && remote.parent()?.file_name()? == "760";
+    if !ok {
+        return None;
+    }
+    let thumb = dir.join("thumbnails").join(p.file_name()?);
+    Some((p.clone(), thumb.is_file().then_some(thumb)))
+}
+
+#[cfg(test)]
+mod check_tests {
+    #[test]
+    fn only_steam_screenshots_pass() {
+        let t = tempfile::tempdir().unwrap();
+        let dir = t.path().join("userdata/1/760/remote/570/screenshots");
+        std::fs::create_dir_all(dir.join("thumbnails")).unwrap();
+        std::fs::write(dir.join("a.jpg"), "x").unwrap();
+        std::fs::write(dir.join("thumbnails/a.jpg"), "x").unwrap();
+        std::fs::write(t.path().join("b.jpg"), "x").unwrap();
+        let (_, thumb) = super::check(dir.join("a.jpg").to_str().unwrap()).unwrap();
+        assert!(thumb.is_some());
+        assert!(super::check(t.path().join("b.jpg").to_str().unwrap()).is_none());
+        let sneaky = dir.join("../../../../../../b.jpg");
+        assert!(super::check(sneaky.to_str().unwrap()).is_none());
     }
 }

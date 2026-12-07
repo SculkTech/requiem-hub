@@ -8,6 +8,7 @@ mod dock;
 mod firefox;
 mod gog;
 mod heroic;
+mod hubdata;
 mod itad;
 mod itch;
 mod launchopts;
@@ -18,6 +19,7 @@ mod models;
 mod modupdates;
 mod panels;
 mod presence;
+mod protondb;
 mod r2modman;
 mod rimworld;
 mod screenshots;
@@ -209,7 +211,20 @@ pub fn run() {
             keys_status,
             key_set,
             dock_place,
-            dock_undock
+            dock_undock,
+            userdata_get,
+            userdata_set,
+            hub_settings_backup,
+            mod_snapshot_list,
+            mod_snapshot_take,
+            mod_snapshot_restore,
+            screenshot_copy,
+            screenshot_delete,
+            steam_owned_of,
+            protondb_tiers,
+            tile_art_pick,
+            tile_art_clear,
+            tile_art_get
         ])
         .build(tauri::generate_context!())
         .expect("error while building Requiem Hub")

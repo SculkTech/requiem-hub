@@ -9,7 +9,14 @@ import { FavGear, GameDetails } from "../components/library/GameDetails";
 import { SoundtrackList, SoundtrackTile } from "../components/library/SoundtrackList";
 import { FriendsActivity } from "../components/library/FriendsActivity";
 import { Splitter, useDetailsWidth } from "../components/library/Splitter";
-import { coverSrc, customGameAdd } from "../lib/backend";
+import { coverSrc, customGameAdd, tileArtClear, tileArtGet, tileArtPick, type TileKind } from "../lib/backend";
+import { DEFAULT_SHELVES, PLAY_NEXT, useUserData, type Collection, type Shelf, type ShelfSource } from "../lib/userdata";
+import { CollectionsView, type CollView } from "../components/library/CollectionsView";
+import { ShelvesView, type ShelfOption } from "../components/library/ShelvesView";
+import { LinuxBadge } from "../components/library/LinuxBadge";
+import { Dices } from "lucide-react";
+
+type View = "grid" | "shelves" | "collections";
 
 type Filter = "all" | "favorites" | "hidden" | "soundtracks" | "steam" | "gog" | "itch" | "heroic" | "lutris" | "minecraft" | "standalone";
 const SOURCES: { id: Filter; label: string }[] = [
@@ -57,6 +64,38 @@ export function Library(props: {
   const [sort, setSort] = useState<Sort>("recent");
   const [installedOnly, setInstalledOnly] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(props.initialSelected ?? null);
+  const [view, setView] = useUserData<View>("libraryView", "grid");
+  const [collections, setCollections] = useUserData<Collection[]>("collections", []);
+  const [shelves, setShelves] = useUserData<Shelf[]>("shelves", DEFAULT_SHELVES);
+  const [playNext] = useUserData<string[]>("playNext", []);
+  /** An open collection (its id, or "favorites" / PLAY_NEXT). */
+  const [coll, setColl] = useState<string | null>(null);
+  const [collName, setCollName] = useState<string | null>(null);
+  const [suggest, setSuggest] = useState<string | null>(null);
+  // Your pictures for collection and folder tiles.
+  const [art, setArt] = useState<Record<string, string>>({});
+  const [artTick, setArtTick] = useState(0);
+  const artKeys = useMemo(
+    () => [...collections.map((c) => `collection:${c.id}`), "collection:favorites", `collection:${PLAY_NEXT}`, ...props.folders.map((f) => `folder:${f.name}`)].join("\n"),
+    [collections, props.folders],
+  );
+  useEffect(() => {
+    let live = true;
+    tileArtGet(artKeys.split("\n").filter(Boolean))
+      .then((a) => live && setArt(a))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [artKeys, artTick]);
+  const pickArt = (kind: TileKind, id: string) =>
+    tileArtPick(kind, id)
+      .then((ok) => ok && setArtTick((n) => n + 1))
+      .catch((e) => props.onError(errorText(e)));
+  const clearArt = (kind: TileKind, id: string) =>
+    tileArtClear(kind, id)
+      .then(() => setArtTick((n) => n + 1))
+      .catch((e) => props.onError(errorText(e)));
 
   // r2modman profiles live in the Mods screen, not here.
   const all = useMemo(() => (props.result?.games ?? []).filter((g) => g.source !== "r2modman"), [props.result]);
@@ -73,19 +112,34 @@ export function Library(props: {
   const everywhere = searching || filter === "favorites" || filter === "hidden";
   const toggleHidden = (id: string) => props.onHidden(hid.has(id) ? props.hidden.filter((h) => h !== id) : [...props.hidden, id]);
   const toggleFav = (id: string) => props.onFavorites(fav.has(id) ? props.favorites.filter((f) => f !== id) : [...props.favorites, id]);
+  const byId = useMemo(() => new Map(all.map((g) => [g.id, g])), [all]);
+  const pick = (ids: string[]) => ids.map((id) => byId.get(id)).filter((g): g is Game => !!g && !hid.has(g.id));
+  const collViews: CollView[] = useMemo(
+    () => [
+      { id: "favorites", name: "Favorites", games: pick(props.favorites), builtin: true },
+      { id: PLAY_NEXT, name: "Play next", games: pick(playNext), builtin: true },
+      ...collections.map((c) => ({ id: c.id, name: c.name, games: pick(c.games) })),
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [byId, hid, props.favorites, playNext, collections],
+  );
+  const openColl = coll ? collViews.find((c) => c.id === coll) : undefined;
   const games = useMemo(() => {
     const q = query.toLowerCase();
     const inFolder = folder ? new Set(props.folders.find((f) => f.name === folder)?.games ?? []) : null;
-    const list = all.filter((g) => shows(g) && (inFolder ? inFolder.has(g.id) : everywhere || !filedAway.has(g.id)) && g.title.toLowerCase().includes(q));
+    const inColl = openColl ? new Set(openColl.games.map((g) => g.id)) : null;
+    const list = all.filter(
+      (g) => shows(g) && (inColl ? inColl.has(g.id) : inFolder ? inFolder.has(g.id) : everywhere || !filedAway.has(g.id)) && g.title.toLowerCase().includes(q),
+    );
     const by: Record<Sort, (a: Game, b: Game) => number> = {
       recent: (a, b) => (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0) || a.title.localeCompare(b.title),
       name: (a, b) => a.title.localeCompare(b.title),
       hours: (a, b) => (b.playtimeMinutes ?? 0) - (a.playtimeMinutes ?? 0),
     };
     return [...list].sort(by[sort]);
-  }, [all, filter, query, sort, installedOnly, folder, props.folders, filedAway, everywhere, fav, hid]);
+  }, [all, filter, query, sort, installedOnly, folder, props.folders, filedAway, everywhere, fav, hid, openColl]);
   const folderTiles =
-    folder || everywhere
+    folder || everywhere || openColl
       ? []
       : props.folders
           .map((f) => ({
@@ -147,15 +201,72 @@ export function Library(props: {
   const album = listening ? (shownAlbums.find((a) => a.appId === albumId) ?? shownAlbums[0]) : undefined;
   // "Continue playing": the last few games you played, on the main screen only.
   const recent =
-    filter === "all" && !folder && !searching
+    filter === "all" && !folder && !openColl && !searching
       ? all
           .filter((g) => g.lastPlayed && !hid.has(g.id))
           .sort((a, b) => (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0))
           .slice(0, 4)
       : [];
   const ownedIds = useMemo(() => new Set(all.map((g) => g.id)), [all]);
-  const selected = listening ? undefined : (all.find((g) => g.id === selectedId) ?? games[0]);
+  // On the Collections page the game panel only opens for a game you pick from the list.
+  const onCollectionsPage = view === "collections" && !coll;
+  const selected = listening ? undefined : (all.find((g) => g.id === selectedId) ?? (onCollectionsPage ? undefined : games[0]));
   const pinned = props.tools.filter((t) => t.pinned && t.detected);
+  const shelfOptions: ShelfOption[] = useMemo(() => {
+    const visible = all.filter((g) => !hid.has(g.id));
+    const inAny = new Set(collections.flatMap((c) => c.games));
+    return [
+      {
+        src: "recent" as ShelfSource,
+        name: "Recent games",
+        games: visible
+          .filter((g) => g.lastPlayed)
+          .sort((a, b) => (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0))
+          .slice(0, 30),
+      },
+      { src: "playnext" as ShelfSource, name: "Play next", games: pick(playNext) },
+      { src: "favorites" as ShelfSource, name: "Favorites", games: pick(props.favorites) },
+      { src: "all" as ShelfSource, name: "All games", games: visible },
+      { src: "installed" as ShelfSource, name: "Installed", games: visible.filter((g) => g.installed) },
+      { src: "uncategorized" as ShelfSource, name: "Uncategorized", games: visible.filter((g) => !inAny.has(g.id)) },
+      ...collections.map((c) => ({ src: `c:${c.id}` as ShelfSource, name: c.name, games: pick(c.games) })),
+      ...props.folders.map((f) => ({ src: `f:${f.name}` as ShelfSource, name: `Folder: ${f.name}`, games: pick(f.games) })),
+    ];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [all, hid, collections, playNext, props.favorites, props.folders, byId]);
+  const playable = (g: Game) => g.installed || g.launch.type === "uri";
+
+  /** "What should I play?": a random installed game from what's on screen (or the whole library). */
+  const surprise = () => {
+    const pool = (games.length ? games : all).filter((g) => g.installed && !hid.has(g.id) && g.id !== suggest);
+    const pickFrom = pool.length ? pool : all.filter((g) => !hid.has(g.id));
+    if (!pickFrom.length) return;
+    const g = pickFrom[Math.floor(Math.random() * pickFrom.length)];
+    setSelectedId(g.id);
+    setSuggest(g.id);
+    window.setTimeout(() => document.querySelector(`[data-game="${CSS.escape(g.id)}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 50);
+  };
+  const suggested = suggest ? byId.get(suggest) : undefined;
+
+  // ----- collections -----
+  const openCollection = (id: string | null) => {
+    setSelectedId(null);
+    setFolder(null);
+    setColl(id);
+    setCollName(null);
+  };
+  const renameColl = () => {
+    if (collName === null || !openColl || openColl.builtin) return setCollName(null);
+    const name = collName.trim().slice(0, 48);
+    if (name) setCollections(collections.map((c) => (c.id === openColl.id ? { ...c, name } : c)));
+    setCollName(null);
+  };
+  const deleteColl = (id: string) => {
+    setCollections(collections.filter((c) => c.id !== id));
+    setShelves(shelves.filter((s) => s.src !== `c:${id}`));
+    clearArt("collection", id);
+    openCollection(null);
+  };
 
   const run = (p: Promise<void>) => p.catch((e) => props.onError(errorText(e)));
 
@@ -222,12 +333,67 @@ export function Library(props: {
               <SmallButton className="w-24" onClick={() => setNaming({ old: folder, text: folder })}>
                 Rename
               </SmallButton>
+              <SmallButton className="px-4" onClick={() => pickArt("folder", folder)} title="Use your own picture for this folder's tile">
+                Change picture
+              </SmallButton>
+              {art[`folder:${folder}`] && (
+                <SmallButton className="px-4" onClick={() => clearArt("folder", folder)}>
+                  Reset picture
+                </SmallButton>
+              )}
               <SmallButton className="w-24" onClick={() => deleteFolder(folder)} title="Delete this folder (the games go back to the main screen)">
                 Delete
               </SmallButton>
               <span className="text-[11px] text-steel-3">Drag a game onto Back to take it out.</span>
             </>
           )}
+        </div>
+      )}
+
+      {openColl && (
+        <div className="flex flex-wrap items-center gap-[8px]">
+          <SmallButton className="w-24" onClick={() => openCollection(null)} title="Back">
+            ◀ Back
+          </SmallButton>
+          {collName !== null ? (
+            <input
+              className="field w-56"
+              autoFocus
+              maxLength={48}
+              value={collName}
+              aria-label="Collection name"
+              onFocus={(e) => e.target.select()}
+              onChange={(e) => setCollName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") renameColl();
+                if (e.key === "Escape") setCollName(null);
+              }}
+              onBlur={renameColl}
+            />
+          ) : (
+            <span className="pixel px-2 text-[13px] text-brass-4">
+              {openColl.name} <span className="text-steel-3">({openColl.games.length})</span>
+            </span>
+          )}
+          {!openColl.builtin && collName === null && (
+            <SmallButton className="w-24" onClick={() => setCollName(openColl.name)}>
+              Rename
+            </SmallButton>
+          )}
+          <SmallButton className="px-4" onClick={() => pickArt("collection", openColl.id)} title="Use your own picture for this collection's tile">
+            Change picture
+          </SmallButton>
+          {art[`collection:${openColl.id}`] && (
+            <SmallButton className="px-4" onClick={() => clearArt("collection", openColl.id)}>
+              Reset picture
+            </SmallButton>
+          )}
+          {!openColl.builtin && (
+            <SmallButton className="w-24" onClick={() => deleteColl(openColl.id)} title="Delete this collection (the games stay in your library)">
+              Delete
+            </SmallButton>
+          )}
+          <span className="text-[11px] text-steel-3">Add games with the Collections chips on a game's panel.</span>
         </div>
       )}
 
@@ -250,6 +416,20 @@ export function Library(props: {
 
       {/* Top bar: only stores you actually have games from, then sort and library actions. */}
       <nav className="top-toggles flex flex-wrap items-center gap-[6px]" aria-label="Library filters">
+        {(["grid", "shelves", "collections"] as const).map((v) => (
+          <SmallButton
+            key={v}
+            className="px-4"
+            selected={view === v && !openColl}
+            onClick={() => {
+              openCollection(null);
+              setView(v);
+            }}
+          >
+            {{ grid: "Grid", shelves: "Shelves", collections: "Collections" }[v]}
+          </SmallButton>
+        ))}
+        <span className="mx-1 h-6 w-px bg-[var(--ae-line)] opacity-40" aria-hidden="true" />
         {SOURCES.filter((s) => s.id === "all" || (s.id === "soundtracks" ? albums.length > 0 : all.some((g) => inFilter(s.id, g)))).map((s) => (
           <SmallButton key={s.id} className="px-4" selected={filter === s.id} onClick={() => setFilter(s.id)}>
             {s.label}
@@ -265,6 +445,11 @@ export function Library(props: {
           Installed
         </SmallButton>
         <span className="ml-auto" />
+        <SmallButton className="px-4" onClick={surprise} title="What should I play? Picks a random installed game">
+          <span className="inline-flex items-center gap-1.5">
+            <Dices size={15} /> Surprise me
+          </span>
+        </SmallButton>
         <SmallButton
           className="px-4"
           title="Add any game or program on this computer"
@@ -289,12 +474,50 @@ export function Library(props: {
         </SmallButton>
       </nav>
 
+      {suggested && (
+        <div className="pop-in flex flex-wrap items-center gap-[8px] text-[13px] text-bone">
+          <Dices size={16} className="text-brass-4" />
+          How about <span className="text-brass-4">{suggested.title}</span>?
+          <SmallButton className="px-4" disabled={!playable(suggested)} onClick={() => run(gameLaunch(suggested.id))}>
+            Play it
+          </SmallButton>
+          <SmallButton className="px-4" onClick={surprise}>
+            Another
+          </SmallButton>
+          <button type="button" className="text-[11px] text-steel-3 hover:text-bone" onClick={() => setSuggest(null)}>
+            Dismiss
+          </button>
+        </div>
+      )}
+
       <div className="flex min-h-0 flex-1 gap-3">
-        <div className="terminal flex min-h-0 min-w-0 flex-1 flex-col">
+        {!openColl && view === "collections" && (
+          <CollectionsView
+            views={collViews}
+            art={art}
+            collections={collections}
+            onCollections={setCollections}
+            onOpen={openCollection}
+            onSelectGame={setSelectedId}
+            selectedId={selected?.id}
+          />
+        )}
+        {!openColl && view === "shelves" && (
+          <ShelvesView
+            shelves={shelves}
+            onShelves={setShelves}
+            options={shelfOptions}
+            favorites={fav}
+            selectedId={selected?.id}
+            onSelect={setSelectedId}
+            onPlay={(g) => playable(g) && run(gameLaunch(g.id))}
+          />
+        )}
+        <div className={`terminal min-h-0 min-w-0 flex-1 flex-col ${!openColl && view !== "grid" ? "hidden" : "flex"}`}>
           <div className="terminal-bar">
             <span className="pixel text-[12px]">
-              {folder ?? "Library"}
-              {all.length ? ` · ${folder ? games.length : all.length}` : ""}
+              {openColl?.name ?? folder ?? "Library"}
+              {all.length ? ` · ${folder || openColl ? games.length : all.length}` : ""}
             </span>
             <input
               data-search
@@ -306,13 +529,20 @@ export function Library(props: {
             />
           </div>
           <div
-            key={`${filter}-${sort}-${installedOnly}-${folder}`}
+            key={`${filter}-${sort}-${installedOnly}-${folder}-${coll}`}
             className="stagger grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-[8px] overflow-y-auto p-1 pr-2"
           >
             {folderTiles.map(({ f, games: inside }) => (
-              <FolderTile key={`folder:${f.name}`} folder={f} games={inside} onOpen={() => pickFolder(f.name)} onDropGame={(id) => dropInto(f.name, id)} />
+              <FolderTile
+                key={`folder:${f.name}`}
+                folder={f}
+                games={inside}
+                image={art[`folder:${f.name}`]}
+                onOpen={() => pickFolder(f.name)}
+                onDropGame={(id) => dropInto(f.name, id)}
+              />
             ))}
-            {filter === "all" && !folder && !searching && <FriendsActivity owned={ownedIds} onPick={setSelectedId} />}
+            {filter === "all" && !folder && !openColl && !searching && <FriendsActivity owned={ownedIds} games={all} onPick={setSelectedId} />}
             {recent.length > 0 && (
               <div className="col-span-full mb-1">
                 <div className="side-label">Continue playing</div>
@@ -341,6 +571,7 @@ export function Library(props: {
                 key={g.id}
                 type="button"
                 title={g.title}
+                data-game={g.id}
                 draggable
                 onDragStart={(e) => {
                   e.dataTransfer.setData(DRAG, g.id);
@@ -348,7 +579,7 @@ export function Library(props: {
                 }}
                 onDragOver={(e) => {
                   // Main screen only: dropping a game on another one makes a folder.
-                  if (folder || searching || !e.dataTransfer.types.includes(DRAG)) return;
+                  if (folder || openColl || searching || !e.dataTransfer.types.includes(DRAG)) return;
                   e.preventDefault();
                   setDropOn(g.id);
                 }}
@@ -370,19 +601,22 @@ export function Library(props: {
                 <div className={`relative ${g.installed ? "" : "opacity-45 grayscale"}`}>
                   <Cover game={g} />
                   {fav.has(g.id) && <FavGear />}
+                  {g.source === "steam" && <LinuxBadge appId={g.nativeId} tile />}
                 </div>
                 <div className="truncate px-2 py-1.5 text-[12px] text-bone">{g.title}</div>
               </button>
             ))}
             {props.result && !props.loading && games.length === 0 && folderTiles.length === 0 && shownAlbums.length === 0 && (
               <div className="col-span-full p-4 text-steel-3">
-                {folder && all.length
-                  ? "This folder is empty. Go back and drag games onto it."
-                  : all.length
-                    ? folderTiles.length
-                      ? ""
-                      : "No games match."
-                    : "No games found. Check Settings → Library if Steam is somewhere unusual."}
+                {openColl && all.length
+                  ? "No games in this collection yet. Use the Collections chips on a game's panel to add some."
+                  : folder && all.length
+                    ? "This folder is empty. Go back and drag games onto it."
+                    : all.length
+                      ? folderTiles.length
+                        ? ""
+                        : "No games match."
+                      : "No games found. Check Settings → Library if Steam is somewhere unusual."}
               </div>
             )}
             {props.loading && all.length === 0 && <div className="pixel col-span-full p-4 text-[11px] text-steel-3">Reading your games…</div>}

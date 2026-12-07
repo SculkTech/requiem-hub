@@ -4,23 +4,13 @@ import type { Game, ModInfo, ToolInfo } from "../lib/types";
 import { dockLaunch, errorText, gameLaunch, modsList, r2modmanUpdates, toolLaunch, type ModUpdate } from "../lib/backend";
 import { PageHeader, PlayButton, SmallButton } from "../components/Slab";
 import { DockHost } from "../components/PanelHost";
+import { useUserData } from "../lib/userdata";
+import { SnapshotBox } from "../components/library/SnapshotBox";
 
 type Manager = "r2modman" | "vortex" | "rimsort";
 const MANAGERS: Manager[] = ["r2modman", "vortex", "rimsort"];
 const NAME: Record<Manager, string> = { r2modman: "r2modman", vortex: "Vortex", rimsort: "RimSort" };
 const RIMWORLD = "steam:294100";
-
-/** Your own names for profiles: kept in the hub only, r2modman's folders are never renamed. */
-const NAMES_KEY = "hub.profileNames";
-function loadNames(): Record<string, string> {
-  try {
-    const v: unknown = JSON.parse(localStorage.getItem(NAMES_KEY) ?? "{}");
-    if (!v || typeof v !== "object" || Array.isArray(v)) return {};
-    return Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === "string"));
-  } catch {
-    return {};
-  }
-}
 
 /**
  * MODS: games modded with a mod manager (r2modman profiles, Vortex games), kept out of
@@ -33,7 +23,8 @@ export function Mods(props: { games: Game[]; tools: ToolInfo[]; canDock: boolean
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [showList, setShowList] = useState(false);
-  const [names, setNames] = useState<Record<string, string>>(loadNames);
+  // Your own names for profiles: kept in the hub only, r2modman's folders are never renamed.
+  const [names, setNames] = useUserData<Record<string, string>>("profileNames", {});
   const [renaming, setRenaming] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const nameOf = (g: Game) => names[g.id] || g.title;
@@ -45,7 +36,6 @@ export function Mods(props: { games: Game[]; tools: ToolInfo[]; canDock: boolean
     if (t && t !== original) next[id] = t;
     else delete next[id];
     setNames(next);
-    localStorage.setItem(NAMES_KEY, JSON.stringify(next));
     setRenaming(null);
   };
   const { dock, start, undock } = useDock("mods", canDock, NAME[manager], onError);
@@ -229,6 +219,7 @@ export function Mods(props: { games: Game[]; tools: ToolInfo[]; canDock: boolean
                   }[manager]
                 }
               </p>
+              {manager === "r2modman" && <SnapshotBox game={selected} onError={onError} />}
               {manager !== "vortex" && <ProfileMods game={selected} onError={onError} />}
             </>
           )}

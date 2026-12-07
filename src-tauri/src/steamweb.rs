@@ -168,7 +168,13 @@ pub fn achievements(key: &str, steamid: u64, appid: u64) -> Result<Achievements,
 
 /// (unlocked, total) achievements in one game from your profile alone (no names).
 /// None when the game has no achievements.
-pub fn achievement_count(key: &str, steamid: u64, appid: u64) -> Option<(u32, u32)> {
+/// (unlocked, total, unlocked at or after `since` unix seconds).
+pub fn achievement_count(
+    key: &str,
+    steamid: u64,
+    appid: u64,
+    since: u64,
+) -> Option<(u32, u32, u32)> {
     let mine = get(
         "https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/",
         &[
@@ -178,16 +184,20 @@ pub fn achievement_count(key: &str, steamid: u64, appid: u64) -> Option<(u32, u3
         ],
     )
     .ok()?;
-    count_achieved(&mine)
+    count_achieved(&mine, since)
 }
 
-fn count_achieved(mine: &Value) -> Option<(u32, u32)> {
+fn count_achieved(mine: &Value, since: u64) -> Option<(u32, u32, u32)> {
     let a = mine.pointer("/playerstats/achievements")?.as_array()?;
-    let got = a
+    let got: Vec<&Value> = a
         .iter()
         .filter(|x| x.get("achieved").and_then(Value::as_i64) == Some(1))
+        .collect();
+    let recent = got
+        .iter()
+        .filter(|x| x.get("unlocktime").and_then(Value::as_u64).unwrap_or(0) >= since)
         .count();
-    (!a.is_empty()).then_some((got as u32, a.len() as u32))
+    (!a.is_empty()).then_some((got.len() as u32, a.len() as u32, recent as u32))
 }
 
 fn parse_achievements(schema: &Value, mine: &Value) -> Achievements {
@@ -257,6 +267,8 @@ pub struct Friend {
     /// online, away, busy, snooze, offline...
     pub status: String,
     pub profile: Option<String>,
+    /// SteamID64, to look up the games you both own.
+    pub steamid: Option<String>,
 }
 
 /// One game you own on Steam, with its play time across all your PCs.
@@ -366,6 +378,7 @@ fn parse_summaries(v: &Value) -> Vec<Friend> {
                         game_id: s("gameid"),
                         status: status.into(),
                         profile: s("profileurl").and_then(|u| https(&u)),
+                        steamid: s("steamid").filter(|id| id.bytes().all(|b| b.is_ascii_digit())),
                     }
                 })
                 .collect()
@@ -380,10 +393,10 @@ mod tests {
     #[test]
     fn counts_achievements() {
         let v = serde_json::json!({"playerstats":{"achievements":[
-            {"apiname":"a","achieved":1},{"apiname":"b","achieved":0},{"apiname":"c","achieved":1}]}});
-        assert_eq!(count_achieved(&v), Some((2, 3)));
+            {"apiname":"a","achieved":1,"unlocktime":100},{"apiname":"b","achieved":0},{"apiname":"c","achieved":1,"unlocktime":900}]}});
+        assert_eq!(count_achieved(&v, 500), Some((2, 3, 1)));
         assert_eq!(
-            count_achieved(&serde_json::json!({"playerstats":{"error":"no stats"}})),
+            count_achieved(&serde_json::json!({"playerstats":{"error":"no stats"}}), 0),
             None
         );
     }
