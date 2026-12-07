@@ -81,10 +81,3 @@ export const MOCK_DEALS: Deal[] = [
   deal("Baldur's Gate 3", "1086940", "baldurs_gate_iii", 5999, 4799, 4799),
 ];
 
-export const SPLASHES = [
-  "Now with 100% more brass!",
-  "The eye is watching your backlog.",
-  "Penguin approved.",
-  "1000 hours of RimWorld and counting.",
-  "Gears turn, mods load.",
-];

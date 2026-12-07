@@ -306,14 +306,6 @@ body {
     transform: translateX(0);
   }
 }
-.splash {
-  animation: splash-pulse 1.6s ease-in-out infinite;
-}
-@keyframes splash-pulse {
-  50% {
-    filter: brightness(0.82);
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   *,

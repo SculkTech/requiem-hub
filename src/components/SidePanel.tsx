@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType } from "react";
+import { useState, type ComponentType } from "react";
 import {
   Check,
   ChevronDown,
@@ -26,7 +26,6 @@ import {
   Images,
 } from "lucide-react";
 import type { TabId } from "../lib/types";
-import { SPLASHES } from "../lib/mock";
 
 type Icon = ComponentType<{ size?: number; strokeWidth?: number; className?: string }>;
 
@@ -66,12 +65,7 @@ export function SidePanel(props: {
   version: string;
   platform: string;
 }) {
-  const [splash, setSplash] = useState(() => Math.floor(Math.random() * SPLASHES.length));
   const [editing, setEditing] = useState(false);
-  useEffect(() => {
-    const id = window.setInterval(() => setSplash((s) => (s + 1) % SPLASHES.length), 20_000);
-    return () => window.clearInterval(id);
-  }, []);
 
   // A button that is new since you arranged them goes right after the one it follows by default.
   const order = props.order.filter((id, i, a) => NAV_DEFAULT.includes(id) && a.indexOf(id) === i);
@@ -151,9 +145,6 @@ export function SidePanel(props: {
         <button type="button" className="nav-icon ml-auto" onClick={props.onCollapse} title="Fold the side panel away">
           <PanelLeftClose size={18} />
         </button>
-      </div>
-      <div className="splash pixel mt-1 truncate px-3 text-[10px] text-splash" title={SPLASHES[splash]}>
-        {SPLASHES[splash]}
       </div>
 
       <nav aria-label="Main" className="mt-4 flex flex-col gap-[3px] px-[8px]">
