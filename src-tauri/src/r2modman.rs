@@ -299,6 +299,10 @@ mod tests {
     fn known_games_load() {
         let g = known_games();
         assert!(g.len() > 300);
+        // The game, not its dedicated server (they share a folder name).
+        assert_eq!(g["RiskOfRain2"].1, "632360");
+        assert_eq!(g["Valheim"].1, "892970");
+        assert!(!g.values().any(|(n, _, _)| n.contains("Dedicated Server")));
         assert_eq!(g["LethalCompany"].1, "1966720");
     }
 
