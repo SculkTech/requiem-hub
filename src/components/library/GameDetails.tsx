@@ -51,6 +51,7 @@ const since = (secs?: number | null) => {
 
 /** The right-hand panel for one game: facts, launch choice, art, folders and PLAY. Key it by game id so "Launch via" resets. */
 export function GameDetails({
+  width,
   game,
   tools,
   folders,
@@ -67,6 +68,7 @@ export function GameDetails({
   onLaunch,
   os,
 }: {
+  width: number;
   game: Game;
   tools: ToolInfo[];
   folders: Folder[];
@@ -108,7 +110,7 @@ export function GameDetails({
 
   // Steam-style order: art, name, PLAY right away, then facts, about, music and extras.
   return (
-    <section key={game.id} className="screen-in terminal solid flex w-[340px] shrink-0 flex-col gap-3 overflow-y-auto p-3" aria-label="Game details">
+    <section key={game.id} className="screen-in terminal solid flex shrink-0 flex-col gap-3 overflow-y-auto p-3 [&>*]:shrink-0" style={{ width }} aria-label="Game details">
       <Banner game={game} />
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">

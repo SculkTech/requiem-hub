@@ -77,6 +77,12 @@ fn read_instance(dir: &Path) -> Option<Game> {
         .get("lastPlayed")
         .and_then(Value::as_str)
         .and_then(iso_to_unix);
+    // CurseForge counts play time in milliseconds ("timePlayed").
+    let minutes = v
+        .get("timePlayed")
+        .and_then(Value::as_u64)
+        .map(|ms| ms / 60_000)
+        .filter(|m| *m > 0);
     // Cover: the pack's own picture if CurseForge saved one, else the pack's online thumbnail.
     let local_img = v
         .get("profileImagePath")
@@ -101,7 +107,7 @@ fn read_instance(dir: &Path) -> Option<Game> {
         native_id: folder,
         installed: true,
         install_dir: Some(dir.display().to_string()),
-        playtime_minutes: None,
+        playtime_minutes: minutes,
         last_played: last,
         cover_path: local_img.map(|p| p.display().to_string()),
         header_path: None,
@@ -152,7 +158,7 @@ mod tests {
         fs::write(
             a.join("minecraftinstance.json"),
             r#"{"name":"Requiem of Gears","gameVersion":"1.21.1","baseModLoader":{"name":"neoforge-21.1.77"},
-               "lastPlayed":"2026-12-05T21:14:03.123Z","installedModpack":{"thumbnailUrl":"https://media.forgecdn.net/avatars/1/2/x.png"}}"#,
+               "lastPlayed":"2026-12-05T21:14:03.123Z","timePlayed":129396690,"installedModpack":{"thumbnailUrl":"https://media.forgecdn.net/avatars/1/2/x.png"}}"#,
         )
         .unwrap();
         fs::create_dir_all(t.path().join("Broken")).unwrap();
@@ -164,6 +170,7 @@ mod tests {
         let g = &games[0];
         assert_eq!(g.id, "curseforge:Requiem of Gears");
         assert_eq!(g.subtitle.as_deref(), Some("1.21.1 · neoforge-21.1.77"));
+        assert_eq!(g.playtime_minutes, Some(2156)); // about 35.9 hours
         assert!(g
             .cover_url
             .as_deref()

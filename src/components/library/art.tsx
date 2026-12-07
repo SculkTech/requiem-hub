@@ -87,7 +87,7 @@ export function Banner({ game }: { game: Game }) {
   const hero = heroes[h];
   if (!hero && !cover) return <Cover game={game} wide />;
   return (
-    <div className="relative aspect-[16/10] w-full overflow-hidden bg-well">
+    <div className="relative aspect-[16/10] max-h-[300px] w-full overflow-hidden bg-well">
       {hero ? (
         <img src={hero} alt="" aria-hidden="true" onError={() => setH((n) => n + 1)} className="absolute inset-0 h-full w-full object-cover" />
       ) : (

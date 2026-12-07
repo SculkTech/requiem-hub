@@ -1088,3 +1088,59 @@ html[data-theme="custom"] {
   box-shadow: inset 0 0 0 1px var(--color-brass-3);
   color: var(--color-brass-4);
 }
+
+/* Drag bar between the library and the details panel. */
+.splitter {
+  flex: none;
+  width: 8px;
+  margin: 0 -6px;
+  cursor: col-resize;
+  position: relative;
+  z-index: 2;
+  touch-action: none;
+}
+.splitter::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 2px;
+  height: 48px;
+  transform: translateY(-50%);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ae-line) 45%, transparent);
+  transition: background 160ms var(--ease), height 160ms var(--ease);
+}
+.splitter:hover::after,
+.splitter:focus-visible::after,
+.splitter.dragging::after {
+  height: 96px;
+  background: var(--color-brass-4, #e2b45a);
+}
+.splitter.dragging {
+  cursor: col-resize;
+}
+
+/* Favourite friends: a small gear toggle on each chip. */
+.friend-wrap {
+  position: relative;
+  flex: none;
+}
+.friend-fav {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  padding: 2px;
+  border-radius: 4px;
+  color: var(--color-steel-3, #8a84a0);
+  opacity: 0;
+  transition: opacity 160ms var(--ease), color 160ms var(--ease);
+}
+.friend-wrap:hover .friend-fav,
+.friend-fav:focus-visible,
+.friend-fav.on {
+  opacity: 1;
+}
+.friend-fav.on {
+  color: var(--color-brass-4, #e2b45a);
+}

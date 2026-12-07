@@ -135,7 +135,7 @@ export function Stats({ games }: { games: Game[] }) {
         </table>
       </details>
       <p className="text-[11px] text-steel-3">
-        Playtime comes from each launcher's own records (Steam, GOG Galaxy, Prism, Modrinth). Launchers that don't record it, like CurseForge and itch.io, count as zero.
+        Playtime comes from each launcher's own records (Steam, GOG Galaxy, CurseForge, Prism, Modrinth). Launchers that don't record it, like itch.io, count as zero.
       </p>
     </div>
   );

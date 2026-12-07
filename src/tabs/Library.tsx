@@ -8,6 +8,7 @@ import { DRAG, FolderTile } from "../components/library/FolderTile";
 import { FavGear, GameDetails } from "../components/library/GameDetails";
 import { SoundtrackList, SoundtrackTile } from "../components/library/SoundtrackList";
 import { FriendsActivity } from "../components/library/FriendsActivity";
+import { Splitter, useDetailsWidth } from "../components/library/Splitter";
 import { coverSrc, customGameAdd } from "../lib/backend";
 
 type Filter = "all" | "favorites" | "hidden" | "soundtracks" | "steam" | "gog" | "itch" | "heroic" | "lutris" | "minecraft" | "standalone";
@@ -43,6 +44,7 @@ export function Library(props: {
   onHidden: (ids: string[]) => void;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
+  const [width, setWidth] = useDetailsWidth();
   const [folder, setFolder] = useState<string | null>(null);
   const [naming, setNaming] = useState<{
     old: string | null;
@@ -385,9 +387,11 @@ export function Library(props: {
           </div>
         </div>
 
+        {(selected || album) && <Splitter width={width} onWidth={setWidth} />}
         {selected && (
           <GameDetails
             key={selected.id}
+            width={width}
             game={selected}
             tools={props.tools}
             folders={props.folders}
@@ -406,7 +410,7 @@ export function Library(props: {
           />
         )}
         {album && (
-          <section key={album.appId} className="screen-in terminal solid flex w-[340px] shrink-0 flex-col gap-3 overflow-y-auto p-3" aria-label="Soundtrack">
+          <section key={album.appId} className="screen-in terminal solid flex shrink-0 flex-col gap-3 overflow-y-auto p-3 [&>*]:shrink-0" style={{ width }} aria-label="Soundtrack">
             {album.coverPath && <img src={coverSrc(album.coverPath)} alt="" className="aspect-square w-full border border-[var(--ae-rim)] object-cover" />}
             <div className="pixel text-[14px] leading-snug text-brass-4">{album.title}</div>
             {album.gameId && (
