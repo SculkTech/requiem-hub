@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { AppConfig, LibraryResult, SystemInfo, TabId, ToolInfo } from "./lib/types";
 import {
   DEFAULT_CONFIG,
@@ -33,6 +33,8 @@ import { CouchMode } from "./components/CouchMode";
 import { QuickLaunch } from "./components/QuickLaunch";
 import { PriceAlertCheck } from "./components/PriceAlertCheck";
 import { applyTheme } from "./lib/theme";
+import { recordPlaytime } from "./lib/playlog";
+import { startPadNav } from "./lib/padnav";
 import { updateCheck } from "./lib/backend";
 import { Browser } from "./tabs/Browser";
 import { Community } from "./tabs/Community";
@@ -91,7 +93,10 @@ export default function App() {
   const scan = useCallback(() => {
     setScanning(true);
     libraryScan()
-      .then(setLibrary)
+      .then((r) => {
+        setLibrary(r);
+        recordPlaytime(r.games).catch(() => {});
+      })
       .catch((e) => showError(errorText(e)))
       .finally(() => setScanning(false));
   }, [showError]);
@@ -176,27 +181,22 @@ export default function App() {
     return () => window.removeEventListener("keydown", key);
   }, [toggleFullscreen, config.ui.nav_order, config.ui.nav_hidden]);
 
-  // A controller's Start button opens couch mode (only watched while a controller is plugged in).
+  // Controller: move around the whole hub, LB/RB switch screens, Start opens couch mode.
+  const navRef = useRef({ tab, order: config.ui.nav_order, hidden: config.ui.nav_hidden, paused: wizard });
+  navRef.current = { tab, order: config.ui.nav_order, hidden: config.ui.nav_hidden, paused: wizard };
   useEffect(() => {
     if (couch) return;
-    let raf = 0;
-    let down = true; // ignore a Start that's already held when this starts
-    const tick = () => {
-      const pad = [...(navigator.getGamepads?.() ?? [])].find((p) => p && p.connected);
-      const start = !!pad?.buttons[9]?.pressed;
-      if (start && !down) setCouch(true);
-      down = start;
-      raf = pad ? requestAnimationFrame(tick) : 0;
-    };
-    const begin = () => {
-      if (!raf) raf = requestAnimationFrame(tick);
-    };
-    window.addEventListener("gamepadconnected", begin);
-    if ([...(navigator.getGamepads?.() ?? [])].some((p) => p?.connected)) begin();
-    return () => {
-      window.removeEventListener("gamepadconnected", begin);
-      cancelAnimationFrame(raf);
-    };
+    return startPadNav({
+      onStart: () => setCouch(true),
+      paused: () => navRef.current.paused,
+      onTab: (delta) => {
+        const { tab: now, order, hidden } = navRef.current;
+        const tabs = (order ?? []).filter((id) => !(hidden ?? []).includes(id) && SCREENS.includes(id as TabId)) as TabId[];
+        if (!tabs.length) return;
+        const i = tabs.indexOf(now);
+        setTab(tabs[(i + delta + tabs.length) % tabs.length]);
+      },
+    });
   }, [couch]);
 
   // Links clicked in Discord (or elsewhere) open in the Browser tab, inside the hub.
@@ -279,7 +279,15 @@ export default function App() {
       )}
       {tab === "market" && <Market suspended={wizard || couch} onError={showError} />}
       {tab === "mods" && <Mods games={library?.games ?? []} tools={tools} canDock={sys.os === "windows"} suspended={wizard || couch} onError={showError} />}
-      {tab === "gallery" && <Gallery onError={showError} />}
+      {tab === "gallery" && (
+        <Gallery
+          onError={showError}
+          onDiscord={(note) => {
+            showError(note);
+            if (!config.discord.drawer) patch({ ...config, discord: { ...config.discord, drawer: true } });
+          }}
+        />
+      )}
       {tab === "stats" && (
         <Stats
           games={(library?.games ?? []).filter((g) => g.source !== "r2modman")}

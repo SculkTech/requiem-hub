@@ -57,8 +57,8 @@ Grab the newest build from **[Releases](https://github.com/SculkTech/requiem-hub
 - A **Steam-style Home**: What's New from your games, Recent Games, and shelves you add, remove and sort
 - A **left list** with folding collections, a launcher picker (All, Steam, GOG, Heroic, Minecraft packs…) and drag-to-file
 - **Collections** page with your own pictures; Minecraft packs get their own collection automatically
-- Favourites, folders, **Play next** and hidden games
-- **Notes** and **play-time goals** per game, a **Linux ready** badge from ProtonDB, and **Surprise me** when you can't decide
+- Favourites, folders, **tags**, **Play next** and hidden games
+- **Notes** and **play-time goals** per game, a **Linux ready** badge from ProtonDB, and **Surprise me** (with filters) when you can't decide
 - **Launch options** per game, stored in the hub only, so Steam's files are never touched
 
 </td>
@@ -70,6 +70,7 @@ Grab the newest build from **[Releases](https://github.com/SculkTech/requiem-hub
 - **Wishlist deals**: each game shows its Steam price, its GOG price and the cheapest legit store, with the all-time low (prices from [IsThereAnyDeal](https://isthereanydeal.com/))
 - A **Cheaper at …** badge when another store beats Steam
 - **Price alerts**: get told when a wishlist game drops under your price
+- **Price history**: a graph of the cheapest price over the last 2 years
 
 ### 🧩 Mods
 
@@ -90,19 +91,20 @@ Grab the newest build from **[Releases](https://github.com/SculkTech/requiem-hub
 
 ### 📊 Stats and 🖼 Screenshots
 
-- Total playtime, most played games, playtime by store, your backlog, a **Year in review** and goal progress
-- Every Steam screenshot in one gallery, with a full-screen viewer (copy, delete)
+- Total playtime, most played games, playtime by store, your backlog, **weekly and monthly playtime charts**, a **Year in review** and goal progress
+- Every Steam screenshot in one gallery, grouped by game, with a full-screen viewer (copy, delete, share to Discord)
 
 </td>
 <td valign="top">
 
 ### ✨ Comfort
 
+- **Controller navigation** across the whole hub
 - **Couch mode** for the TV and a controller (<kbd>Ctrl</kbd>+<kbd>B</kbd> or <kbd>Start</kbd>): games, deals and screenshots
 - **Quick launch**: <kbd>Ctrl</kbd>+<kbd>K</kbd>, type a name, Enter plays
 - **Games in common** with any Steam friend
 - **Themes and looks**: Requiem, AE2 terminal, Steam dark, or your own colours; your own background picture or video, Wallpaper Engine wallpapers, a see-through window, fonts, size, corners, glass, compact mode, cover size and shareable theme files
-- **Backups** of saves (through Ludusavi), any folders, and the hub's own settings, collections and notes to a drive or cloud folder you pick
+- **Backups** of saves (through Ludusavi), any folders, and the hub's own settings, collections and notes to a drive or cloud folder you pick, and restore the settings later
 - **Discord status** shows "Playing …" while a game runs
 - Pop any screen out to a second monitor, foldable side panel, keyboard shortcuts
 

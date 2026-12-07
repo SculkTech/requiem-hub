@@ -3,6 +3,7 @@ import type { Game } from "../../lib/types";
 import { screenshotsList } from "../../lib/backend";
 import { loadUserData, getUserData, setUserData } from "../../lib/userdata";
 import { Cover } from "../library/art";
+import { usePlayLog, yearFacts } from "./PlayTimeCharts";
 
 /** Play time per game when the hub first saw this year, so hours "this year" can be worked out. */
 type Baseline = { year: number; at: number; minutes: Record<string, number> };
@@ -17,6 +18,7 @@ export function YearReview({ games, achievementsThisYear }: { games: Game[]; ach
   const start = new Date(year, 0, 1).getTime() / 1000;
   const [base, setBase] = useState<Baseline | null>(null);
   const [shots, setShots] = useState<number | null>(null);
+  const facts = yearFacts(usePlayLog(), year);
 
   // Keep a baseline per year: the first time the hub sees a new year, it notes everyone's totals.
   useEffect(() => {
@@ -71,6 +73,13 @@ export function YearReview({ games, achievementsThisYear }: { games: Game[]; ach
         <Fact label={`Hours ${sinceLabel}`} value={base ? hrs(tracked) : "…"} />
         <Fact label="Achievements" value={achievementsThisYear === null ? "–" : achievementsThisYear.toLocaleString()} />
         <Fact label="Screenshots" value={shots === null ? "–" : shots.toLocaleString()} />
+        {facts && facts.days > 0 && (
+          <>
+            <Fact label="Days you played" value={facts.days.toLocaleString()} />
+            <Fact label="Longest streak" value={`${facts.streak} day${facts.streak === 1 ? "" : "s"}`} />
+            <Fact label="Busiest month" value={facts.busiest} />
+          </>
+        )}
       </div>
       {top.length > 0 ? (
         <div className="flex gap-3 overflow-x-auto pb-1">

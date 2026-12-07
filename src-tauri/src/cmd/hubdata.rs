@@ -50,6 +50,34 @@ pub(crate) async fn hub_settings_backup(app: AppHandle) -> CmdResult<u64> {
     .await
 }
 
+/// Hub settings backups in the backup folder, newest first.
+#[tauri::command]
+pub(crate) fn hub_settings_backups(hub: State<'_, Hub>) -> CmdResult<Vec<String>> {
+    let cfg = hub.cfg();
+    if cfg.backups.target.is_empty() {
+        return Ok(vec![]);
+    }
+    Ok(hubdata::list_settings_backups(&PathBuf::from(
+        &cfg.backups.target,
+    )))
+}
+
+/// Put a hub settings backup back, then load its settings (the page reloads itself after).
+#[tauri::command]
+pub(crate) async fn hub_settings_restore(app: AppHandle, name: String) -> CmdResult<()> {
+    let hub = app.state::<Hub>();
+    let target = PathBuf::from(&hub.cfg().backups.target);
+    let (config_path, app_data) = (hub.config_path.clone(), hub.app_data.clone());
+    let cp = config_path.clone();
+    blocking(move || hubdata::restore_settings(&target, &name, &cp, &app_data)).await?;
+    let (cfg, _) = config::load(&config_path);
+    allow_background(&app, &cfg.ui.look);
+    if let Ok(mut c) = hub.config.lock() {
+        *c = cfg;
+    }
+    Ok(())
+}
+
 // ---------- mod setup snapshots ----------
 
 fn snapshot_target(hub: &Hub, game_id: &str) -> CmdResult<(&'static str, PathBuf)> {

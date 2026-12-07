@@ -20,6 +20,8 @@ import {
   backupTargetPick,
   errorText,
   hubSettingsBackup,
+  hubSettingsBackups,
+  hubSettingsRestore,
   type BackupReport,
 } from "../lib/backend";
 import { PageHeader, PlayButton, RowButton, SmallButton, Toggle } from "../components/Slab";
@@ -439,6 +441,7 @@ function Backups({ config, onConfig }: { config: AppConfig; onConfig: (c: AppCon
         </SmallButton>
         {hubNote && <span className="text-ok">{hubNote}</span>}
       </div>
+      {b.target && <RestoreHub onError={setProblem} />}
       {report && (
         <div className="terminal p-3">
           <div className="text-bone">
@@ -650,5 +653,64 @@ function MusicTabs() {
       ))}
       <p className="mt-2 text-[12px] text-steel-3">My music and Steam soundtracks always stay. This takes effect right away.</p>
     </>
+  );
+}
+
+/** Put a hub settings backup back (settings, collections, tags, notes, pictures). Asks twice, then reloads. */
+function RestoreHub({ onError }: { onError: (m: string) => void }) {
+  const [list, setList] = useState<string[]>([]);
+  const [pick, setPick] = useState("");
+  const [sure, setSure] = useState(false);
+  useEffect(() => {
+    hubSettingsBackups()
+      .then((l) => {
+        setList(l);
+        setPick(l[0] ?? "");
+      })
+      .catch(() => {});
+  }, []);
+  if (!list.length) return null;
+  const nice = (n: string) => n.replace(/^(\d{4}-\d{2}-\d{2})_(\d{2})-(\d{2}).*$/, "$1 at $2:$3");
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <span>Restore hub settings from</span>
+      <select
+        className="field w-56"
+        value={pick}
+        onChange={(e) => {
+          setPick(e.target.value);
+          setSure(false);
+        }}
+        aria-label="Backup to restore"
+      >
+        {list.map((n) => (
+          <option key={n} value={n}>
+            {nice(n)}
+          </option>
+        ))}
+      </select>
+      {!sure ? (
+        <SmallButton className="px-4" onClick={() => setSure(true)} title="Put back settings, collections, tags, notes, goals and pictures from this backup">
+          Restore…
+        </SmallButton>
+      ) : (
+        <>
+          <SmallButton
+            className="px-4"
+            onClick={() =>
+              hubSettingsRestore(pick)
+                .then(() => window.location.reload())
+                .catch((e) => onError(errorText(e)))
+            }
+          >
+            Yes, replace my settings
+          </SmallButton>
+          <SmallButton className="px-4" onClick={() => setSure(false)}>
+            Cancel
+          </SmallButton>
+          <span className="text-[12px] text-steel-3">Your current settings are kept in the hub's data folder under "before-restore".</span>
+        </>
+      )}
+    </div>
   );
 }

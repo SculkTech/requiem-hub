@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Copy, Maximize, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Copy, Maximize, Share2, Trash2, X } from "lucide-react";
 import { coverSrc, errorText, screenshotCopy, screenshotDelete, windowFullscreen } from "../lib/backend";
 import { SmallButton } from "./Slab";
 
@@ -18,6 +18,7 @@ export function ShotViewer({
   onClose,
   onDeleted,
   onError,
+  onShare,
 }: {
   shots: ViewShot[];
   index: number;
@@ -25,6 +26,8 @@ export function ShotViewer({
   onClose: () => void;
   onDeleted?: (path: string) => void;
   onError: (m: string) => void;
+  /** Open Discord in the hub (the picture is copied first, ready to paste). */
+  onShare?: () => void;
 }) {
   const [confirm, setConfirm] = useState(false);
   const [note, setNote] = useState("");
@@ -37,6 +40,15 @@ export function ShotViewer({
     cur &&
     screenshotCopy(cur.path)
       .then(() => setNote("Copied. Paste it anywhere (Ctrl+V)."))
+      .catch((e) => onError(errorText(e)));
+  const share = () =>
+    cur &&
+    onShare &&
+    screenshotCopy(cur.path)
+      .then(() => {
+        onShare();
+        onClose();
+      })
       .catch((e) => onError(errorText(e)));
   const del = () => {
     if (!cur || !onDeleted) return;
@@ -86,6 +98,13 @@ export function ShotViewer({
               <Copy size={14} /> Copy
             </span>
           </SmallButton>
+          {onShare && (
+            <SmallButton className="px-3" onClick={share} title="Copy the picture and open Discord, then paste it into any chat with Ctrl+V">
+              <span className="inline-flex items-center gap-1.5">
+                <Share2 size={14} /> Share to Discord
+              </span>
+            </SmallButton>
+          )}
           {onDeleted && (
             <SmallButton className="px-3" onClick={del} title="Send it to the Recycle Bin (Delete)">
               <span className={`inline-flex items-center gap-1.5 ${confirm ? "text-[#f0a0a0]" : ""}`}>

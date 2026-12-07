@@ -7,7 +7,8 @@ const when = (s: number) => new Date(s * 1000).toLocaleString(undefined, { day: 
 const name = (g: ShotGroup) => g.title || (Number(g.appId) > 4_000_000_000 ? "Non-Steam game" : `Steam app ${g.appId}`);
 
 /** Every Steam screenshot you've taken, by game, newest first. */
-export function Gallery({ onError }: { onError: (m: string) => void }) {
+export function Gallery({ onError, onDiscord }: { onError: (m: string) => void; onDiscord: (note: string) => void }) {
+  const [order, setOrder] = useState<"newest" | "most" | "name">("newest");
   const [groups, setGroups] = useState<ShotGroup[] | null>(null);
   const [pick, setPick] = useState<string>("all");
   const [open, setOpen] = useState<number | null>(null);
@@ -21,7 +22,10 @@ export function Gallery({ onError }: { onError: (m: string) => void }) {
     setTo("");
   };
   const q = query.trim().toLowerCase();
-  const listed = (groups ?? []).filter((g) => !q || name(g).toLowerCase().includes(q));
+  const newest = (g: ShotGroup) => g.shots.reduce((m, s) => Math.max(m, s.taken), 0);
+  const listed = (groups ?? [])
+    .filter((g) => !q || name(g).toLowerCase().includes(q))
+    .sort((a, b) => (order === "most" ? b.shots.length - a.shots.length : order === "name" ? name(a).localeCompare(name(b)) : newest(b) - newest(a)));
 
   useEffect(() => {
     screenshotsList()
@@ -32,6 +36,8 @@ export function Gallery({ onError }: { onError: (m: string) => void }) {
       });
   }, [onError]);
 
+  // In All games, sorting by count or name groups the pictures under each game.
+  const rank = useMemo(() => new Map(listed.map((g, i) => [g.appId, i])), [listed]);
   const shots = useMemo(() => {
     const gs = (groups ?? []).filter((g) => pick === "all" || g.appId === pick);
     // Local midnight at the start of "from" and the end of "to".
@@ -40,8 +46,8 @@ export function Gallery({ onError }: { onError: (m: string) => void }) {
     return gs
       .flatMap((g) => g.shots.map((s) => ({ ...s, group: g })))
       .filter((s) => s.taken >= lo && s.taken <= hi)
-      .sort((a, b) => b.taken - a.taken);
-  }, [groups, pick, from, to]);
+      .sort((a, b) => (pick === "all" && order !== "newest" ? (rank.get(a.group.appId) ?? 0) - (rank.get(b.group.appId) ?? 0) : 0) || b.taken - a.taken);
+  }, [groups, pick, from, to, order, rank]);
   const total = (groups ?? []).reduce((n, g) => n + g.shots.length, 0);
 
   /** A deleted picture leaves the list (and the viewer moves to the next one). */
@@ -54,6 +60,11 @@ export function Gallery({ onError }: { onError: (m: string) => void }) {
     <div className="flex h-full gap-4">
       <div className="flex w-[220px] shrink-0 flex-col gap-[4px] overflow-y-auto">
         <input className="field mb-1 w-full" placeholder="Search games…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search screenshot games" />
+        <select className="field mb-1 w-full" value={order} onChange={(e) => setOrder(e.target.value as typeof order)} aria-label="Sort games">
+          <option value="newest">Newest screenshot first</option>
+          <option value="most">Most screenshots first</option>
+          <option value="name">A to Z</option>
+        </select>
         <RowButton arrow={false} selected={pick === "all"} onClick={() => choose("all")}>
           <span className="flex w-full justify-between gap-3">
             <span>All games</span>
@@ -107,7 +118,12 @@ export function Gallery({ onError }: { onError: (m: string) => void }) {
           {groups !== null && total > 0 && shots.length === 0 && <p className="text-[12px] text-steel-3">No screenshots between those dates.</p>}
           {groups !== null && total === 0 && <p className="text-[12px] text-steel-3">No Steam screenshots yet. Press F12 in a Steam game to take one, and it will show up here.</p>}
           <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-[8px]">
-            {shots.map((s, i) => (
+            {shots.map((s, i) => [
+              pick === "all" && order !== "newest" && (i === 0 || shots[i - 1].group.appId !== s.group.appId) && (
+                <div key={`h-${s.group.appId}`} className="side-label col-span-full mt-2">
+                  {name(s.group)}
+                </div>
+              ),
               <button key={s.path} type="button" className="slot overflow-hidden text-left" onClick={() => setOpen(i)} title={`${name(s.group)} · ${when(s.taken)}`}>
                 <img
                   src={coverSrc(s.thumb ?? s.path)}
@@ -122,9 +138,9 @@ export function Gallery({ onError }: { onError: (m: string) => void }) {
                   }}
                   className="fade-img block aspect-video w-full bg-well object-cover"
                 />
-                {pick === "all" && <div className="truncate px-2 py-1 text-[11px] text-steel-3">{name(s.group)}</div>}
-              </button>
-            ))}
+                {pick === "all" && order === "newest" && <div className="truncate px-2 py-1 text-[11px] text-steel-3">{name(s.group)}</div>}
+              </button>,
+            ])}
           </div>
         </div>
       </div>
@@ -136,6 +152,7 @@ export function Gallery({ onError }: { onError: (m: string) => void }) {
           onClose={() => setOpen(null)}
           onDeleted={removeShot}
           onError={onError}
+          onShare={() => onDiscord("Screenshot copied. Click a Discord chat and press Ctrl+V to send it.")}
         />
       )}
     </div>

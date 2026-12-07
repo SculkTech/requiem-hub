@@ -64,6 +64,30 @@ pub(crate) async fn market_wishlist(app: AppHandle) -> CmdResult<Vec<market::Dea
     .map_err(|e| err("NETWORK", e))
 }
 
+/// Cheapest legit price over the last two years for a Steam game (IsThereAnyDeal).
+#[tauri::command]
+pub(crate) async fn price_history(app: AppHandle, app_id: String) -> CmdResult<itad::PriceHistory> {
+    let id: u64 = app_id
+        .parse()
+        .map_err(|_| err("NOT_FOUND", "Price history works for Steam games."))?;
+    let region = app.state::<Hub>().cfg().market.region;
+    let key = secrets::get("itad").ok_or_else(|| {
+        err(
+            "NOT_FOUND",
+            "Add your IsThereAnyDeal key in Settings → Market to see price history.",
+        )
+    })?;
+    let since = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or_default()
+        - 2 * 365 * 86_400;
+    tauri::async_runtime::spawn_blocking(move || itad::history(&key, id, &region, since))
+        .await
+        .map_err(|e| err("IO", e.to_string()))?
+        .map_err(|e| err("NETWORK", e))
+}
+
 /// About a Steam game (description, genres, screenshots) for the Library's details panel.
 #[tauri::command]
 pub(crate) async fn steam_app_info(app: AppHandle, app_id: String) -> CmdResult<market::AppInfo> {

@@ -7,6 +7,7 @@ import { Cover } from "../components/library/art";
 import { PlayedTable } from "../components/stats/PlayedTable";
 import { YearReview } from "../components/stats/YearReview";
 import { GoalsBox } from "../components/stats/GoalsBox";
+import { PlayTimeCharts } from "../components/stats/PlayTimeCharts";
 
 const STORE: Record<string, string> = {
   steam: "Steam",
@@ -128,6 +129,7 @@ export function Stats({ games, onOpen }: { games: Game[]; onOpen: (gameId: strin
       </div>
 
       <YearReview games={games} achievementsThisYear={ach && ach !== "none" ? ach.sinceCount : null} />
+      <PlayTimeCharts />
       <GoalsBox games={games} onOpen={onOpen} />
 
       <div className="grid gap-3 xl:grid-cols-[1fr_1.4fr]">

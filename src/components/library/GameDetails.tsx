@@ -1,3 +1,4 @@
+import { TagEditor } from "./Tags";
 import { useState } from "react";
 import type { Folder, Game, LaunchOpts, Soundtrack, ToolInfo } from "../../lib/types";
 import { SoundtrackList } from "./SoundtrackList";
@@ -65,6 +66,9 @@ export function GameDetails({
   favorite,
   onFavorite,
   soundtrack,
+  tags,
+  allTags,
+  onTag,
   hidden,
   onHide,
   launch,
@@ -82,6 +86,9 @@ export function GameDetails({
   favorite: boolean;
   onFavorite: () => void;
   soundtrack?: Soundtrack;
+  tags: string[];
+  allTags: string[];
+  onTag: (tag: string, on: boolean) => void;
   hidden: boolean;
   onHide: () => void;
   launch?: LaunchOpts;
@@ -192,6 +199,7 @@ export function GameDetails({
           </div>
         ))}
       </dl>
+      <TagEditor tags={tags} known={allTags} onTag={onTag} />
       <div className="grid grid-cols-2 gap-[6px]">
         {game.installDir && <SmallButton onClick={() => run(gameOpenFolder(game.id))}>Open folder</SmallButton>}
         {steamId && (

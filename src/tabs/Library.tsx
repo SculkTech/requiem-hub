@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Dices, X } from "lucide-react";
+import { ChevronDown, Dices, X } from "lucide-react";
 import type { Folder, Game, LaunchOpts, LibraryResult, ToolInfo } from "../lib/types";
 import { customGameAdd, errorText, gameLaunch, tileArtClear, tileArtGet, tileArtPick, toolLaunch, type TileKind } from "../lib/backend";
 import { DEFAULT_SHELVES, PLAY_NEXT, useUserData, type Collection, type Shelf, type ShelfSource } from "../lib/userdata";
@@ -14,6 +14,7 @@ import { CollectionsView, type CollView } from "../components/library/Collection
 import { HomeView, type ShelfOption } from "../components/library/HomeView";
 import { LibrarySidebar, type Group, type SourceOpt } from "../components/library/LibrarySidebar";
 import { GameTile } from "../components/library/GameTile";
+import { allTags, SURPRISE_DEFAULT, SurpriseFilters, surpriseFits, withTag, type SurpriseFilter } from "../components/library/Tags";
 
 /** Which launcher's games show (the dropdown under Home). */
 const SOURCES: { id: string; label: string; match: (g: Game) => boolean }[] = [
@@ -74,6 +75,10 @@ export function Library(props: {
   const [shelves, setShelves] = useUserData<Shelf[]>("shelves", DEFAULT_SHELVES);
   const [playNext, setPlayNext] = useUserData<string[]>("playNext", []);
   const [suggest, setSuggest] = useState<string | null>(null);
+  /** Your own labels per game ("co-op", "modded"…), hub-side only. */
+  const [tags, setTags] = useUserData<Record<string, string[]>>("tags", {});
+  const [surpriseBy, setSurpriseBy] = useUserData<SurpriseFilter>("surpriseFilter", SURPRISE_DEFAULT);
+  const [surpriseOpen, setSurpriseOpen] = useState(false);
 
   const fav = useMemo(() => new Set(props.favorites), [props.favorites]);
   const hid = useMemo(() => new Set(props.hidden), [props.hidden]);
@@ -98,11 +103,12 @@ export function Library(props: {
       { id: "minecraft", name: "Minecraft", games: sortName(all.filter(isMc)), kind: "builtin" as const },
       ...collections.map((c) => ({ id: `c:${c.id}`, name: c.name, games: sortName(pick(c.games)), kind: "collection" as const })),
       ...props.folders.map((f) => ({ id: `f:${f.name}`, name: f.name, games: sortName(pick(f.games)), kind: "folder" as const })),
+      ...allTags(tags).map((t) => ({ id: `t:${t}`, name: t, games: sortName(all.filter((g) => tags[g.id]?.includes(t))), kind: "tag" as const })),
       { id: "uncat", name: "Uncategorized", games: sortName(all.filter((g) => !filed.has(g.id) && !isMc(g))), kind: "builtin" as const },
       { id: "all", name: "All games", games: sortName(all), kind: "builtin" as const },
     ].filter((g) => g.id !== "minecraft" || g.games.length > 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [all, byId, collections, props.folders, props.favorites, playNext]);
+  }, [all, byId, collections, props.folders, props.favorites, playNext, tags]);
   const openGroup = group ? groups.find((g) => g.id === group) : undefined;
   const shelfToGroup = (s: ShelfSource) =>
     s === "favorites" ? "fav" : s === "playnext" ? "playnext" : s === "uncategorized" ? "uncat" : s === "installed" || s === "recent" ? "all" : s;
@@ -130,7 +136,7 @@ export function Library(props: {
   // ----- pictures for collection and folder tiles -----
   const [artFiles, setArtFiles] = useState<Record<string, string>>({});
   const [artTick, setArtTick] = useState(0);
-  const artKeys = useMemo(() => groups.filter((g) => g.id !== "all" && g.id !== "uncat").map((g) => artKeyOf(g.id)), [groups]);
+  const artKeys = useMemo(() => groups.filter((g) => g.id !== "all" && g.id !== "uncat" && g.kind !== "tag").map((g) => artKeyOf(g.id)), [groups]);
   useEffect(() => {
     let live = true;
     tileArtGet(artKeys)
@@ -156,6 +162,7 @@ export function Library(props: {
     if (groupId === "fav") !fav.has(gameId) && props.onFavorites([...props.favorites, gameId]);
     else if (groupId === "playnext") !playNext.includes(gameId) && setPlayNext([...playNext, gameId]);
     else if (groupId.startsWith("c:")) setCollections(collections.map((c) => (`c:${c.id}` === groupId && !c.games.includes(gameId) ? { ...c, games: [...c.games, gameId] } : c)));
+    else if (groupId.startsWith("t:")) setTags(withTag(tags, gameId, groupId.slice(2), true));
     else if (groupId.startsWith("f:"))
       // A game lives in one folder at a time, like on a phone.
       props.onFolders(
@@ -169,6 +176,7 @@ export function Library(props: {
     else if (groupId === "playnext") setPlayNext(playNext.filter((g) => g !== gameId));
     else if (groupId.startsWith("c:")) setCollections(collections.map((c) => (`c:${c.id}` === groupId ? { ...c, games: c.games.filter((g) => g !== gameId) } : c)));
     else if (groupId.startsWith("f:")) props.onFolders(props.folders.map((f) => (`f:${f.name}` === groupId ? { ...f, games: f.games.filter((g) => g !== gameId) } : f)));
+    else if (groupId.startsWith("t:")) setTags(withTag(tags, gameId, groupId.slice(2), false));
   };
   const rename = (groupId: string, text: string) => {
     const name = text.trim().slice(0, 48);
@@ -233,12 +241,16 @@ export function Library(props: {
   const ownedIds = useMemo(() => new Set(everything.map((g) => g.id)), [everything]);
   const pinned = props.tools.filter((t) => t.pinned && t.detected);
 
-  /** "What should I play?": a random installed game from what's showing. */
+  /** "What should I play?": a random game matching your Surprise me filters. */
   const surprise = () => {
-    const base = page === "group" || searching ? gridGames : all;
-    const pool = base.filter((g) => g.installed && g.id !== suggest);
-    const from = pool.length ? pool : base;
-    if (!from.length) return;
+    const base = surpriseBy.showing && (page === "group" || searching) ? gridGames : all;
+    const fits = surpriseFits(surpriseBy, tags);
+    const pool = base.filter((g) => fits(g) && g.id !== suggest);
+    const from = pool.length ? pool : base.filter(fits);
+    if (!from.length) {
+      setSuggest(null);
+      return props.onError("No game matches your Surprise me filters. Loosen them with the arrow next to Surprise me.");
+    }
     const g = from[Math.floor(Math.random() * from.length)];
     setSelectedId(g.id);
     setSuggest(g.id);
@@ -264,8 +276,10 @@ export function Library(props: {
     return () => window.removeEventListener("keydown", key);
   }, [selected, props]);
 
-  const collViews: CollView[] = groups.filter((g) => g.id !== "all" && g.id !== "uncat").map((g) => ({ id: g.id, name: g.name, games: g.games, builtin: g.kind === "builtin" }));
-  const editable = openGroup && openGroup.kind !== "builtin";
+  const collViews: CollView[] = groups
+    .filter((g) => g.id !== "all" && g.id !== "uncat")
+    .map((g) => ({ id: g.id, name: g.name, games: g.games, builtin: g.kind === "builtin" || g.kind === "tag" }));
+  const editable = openGroup && openGroup.kind !== "builtin" && openGroup.kind !== "tag";
 
   return (
     <div className="flex h-full flex-col gap-3">
@@ -281,11 +295,17 @@ export function Library(props: {
           </>
         )}
         <span className="ml-auto" />
-        <SmallButton className="px-4" onClick={surprise} title="What should I play? Picks a random installed game">
-          <span className="inline-flex items-center gap-1.5">
-            <Dices size={15} /> Surprise me
-          </span>
-        </SmallButton>
+        <span className="relative inline-flex">
+          <SmallButton className="px-4" onClick={surprise} title="What should I play? Picks a random game that fits your filters">
+            <span className="inline-flex items-center gap-1.5">
+              <Dices size={15} /> Surprise me
+            </span>
+          </SmallButton>
+          <SmallButton className="px-2" onClick={() => setSurpriseOpen(!surpriseOpen)} title="Surprise me filters" aria-expanded={surpriseOpen} aria-label="Surprise me filters">
+            <ChevronDown size={14} />
+          </SmallButton>
+          {surpriseOpen && <SurpriseFilters value={surpriseBy} tags={allTags(tags)} onChange={setSurpriseBy} onClose={() => setSurpriseOpen(false)} />}
+        </span>
         <SmallButton
           className="px-4"
           title="Add any game or program on this computer"
@@ -403,7 +423,7 @@ export function Library(props: {
                       Rename
                     </SmallButton>
                   )}
-                  {openGroup.id !== "all" && openGroup.id !== "uncat" && (
+                  {openGroup.id !== "all" && openGroup.id !== "uncat" && openGroup.kind !== "tag" && (
                     <SmallButton className="px-3" onClick={() => pickArt(openGroup.id)} title="Use your own picture for this tile on the Collections page">
                       Picture
                     </SmallButton>
@@ -433,7 +453,7 @@ export function Library(props: {
               {gridGames.map((g) => (
                 <div key={g.id} className="relative">
                   <GameTile game={g} fav={fav.has(g.id)} selected={g.id === selected?.id} onSelect={() => setSelectedId(g.id)} onPlay={() => play(g)} />
-                  {!searching && openGroup && (editable || group === "fav" || group === "playnext") && (
+                  {!searching && openGroup && (editable || openGroup.kind === "tag" || group === "fav" || group === "playnext") && (
                     <button
                       type="button"
                       className="tile-remove"
@@ -481,6 +501,9 @@ export function Library(props: {
               onMods={() => setModsFor(selected)}
               favorite={fav.has(selected.id)}
               onFavorite={() => toggleFav(selected.id)}
+              tags={tags[selected.id] ?? []}
+              allTags={allTags(tags)}
+              onTag={(t, on) => setTags(withTag(tags, selected.id, t, on))}
               hidden={hid.has(selected.id)}
               onHide={() => toggleHidden(selected.id)}
               soundtrack={props.result?.soundtracks?.find((a) => a.gameId === selected.id)}

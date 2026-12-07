@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 
 import type { ShopPrice, Store, WishDeal } from "../lib/types";
-import { errorText, itadStatus, marketWishlist } from "../lib/backend";
+import { errorText, itadStatus, marketWishlist, priceHistory, type PriceHistory } from "../lib/backend";
+import { StepChart } from "../components/Charts";
 
 import { SmallButton } from "../components/Slab";
 import { WebPanelView } from "../components/WebPanelView";
@@ -51,7 +52,19 @@ function AlertRow({ deal, target, onTarget }: { deal: WishDeal; target?: number;
   );
 }
 
-function WishTile({ deal, onOpen, target, onTarget }: { deal: WishDeal; onOpen: (url: string) => void; target?: number; onTarget: (v: number | null) => void }) {
+function WishTile({
+  deal,
+  onOpen,
+  target,
+  onTarget,
+  onHistory,
+}: {
+  deal: WishDeal;
+  onOpen: (url: string) => void;
+  target?: number;
+  onTarget: (v: number | null) => void;
+  onHistory: () => void;
+}) {
   const [imgFailed, setImgFailed] = useState(false);
   const c = deal.compare;
   const rows = c ? ([c.steam, c.gog, c.best && c.best.shop !== "Steam" && c.best.shop !== "GOG" ? c.best : null].filter(Boolean) as ShopPrice[]) : [];
@@ -89,10 +102,15 @@ function WishTile({ deal, onOpen, target, onTarget }: { deal: WishDeal; onOpen: 
               </button>
             ))}
             {c.allTimeLow && (
-              <div className="flex justify-between px-2 text-[11px] text-steel-3">
-                <span>All-time low</span>
+              <button
+                type="button"
+                className="flex justify-between px-2 text-[11px] text-steel-3 hover:text-bone"
+                onClick={onHistory}
+                title="See how the price changed over the last two years"
+              >
+                <span>All-time low · price history</span>
                 <span>{c.allTimeLow.price}</span>
-              </div>
+              </button>
             )}
           </div>
         ) : (
@@ -182,6 +200,7 @@ function Deals({ onOpen }: { onOpen: (url: string) => void }) {
   const [sort, setSort] = useState<Sort>("wishlist");
   const [tick, setTick] = useState(0);
   const [alerts, setAlerts] = useUserData<Record<string, number>>("priceAlerts", {});
+  const [historyFor, setHistoryFor] = useState<WishDeal | null>(null);
   const setAlert = (id: string, v: number | null) => {
     const next = { ...alerts };
     if (v === null) delete next[id];
@@ -253,7 +272,7 @@ function Deals({ onOpen }: { onOpen: (url: string) => void }) {
       )}
       <div className="stagger grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-[10px] overflow-x-hidden overflow-y-auto p-1 pr-2">
         {shown.map((d) => (
-          <WishTile key={d.id} deal={d} onOpen={onOpen} target={alerts[d.id]} onTarget={(v) => setAlert(d.id, v)} />
+          <WishTile key={d.id} deal={d} onOpen={onOpen} target={alerts[d.id]} onTarget={(v) => setAlert(d.id, v)} onHistory={() => setHistoryFor(d)} />
         ))}
         {deals && !problem && shown.length === 0 && (
           <div className="col-span-full p-4 text-[12px] text-steel-3">{deals.length ? "Nothing on your wishlist is on sale right now." : "Your Steam wishlist is empty."}</div>
@@ -264,7 +283,58 @@ function Deals({ onOpen }: { onOpen: (url: string) => void }) {
           ? "Prices from IsThereAnyDeal: Steam, GOG and the cheapest legit store, with the lowest price ever seen. "
           : "Add your free IsThereAnyDeal key in Settings → Market to compare Steam with GOG and other stores. "}
       </p>
+      {historyFor && <PriceHistoryDialog deal={historyFor} target={alerts[historyFor.id]} onClose={() => setHistoryFor(null)} />}
       <p className="text-[11px] text-steel-3">GOG keeps your GOG wishlist private to its own site: open GOG Store → Wishlist to see it there.</p>
+    </div>
+  );
+}
+
+/** Cheapest legit price over the last two years (IsThereAnyDeal), with your alert price if set. */
+function PriceHistoryDialog({ deal, target, onClose }: { deal: WishDeal; target?: number; onClose: () => void }) {
+  const [data, setData] = useState<PriceHistory | null>(null);
+  const [problem, setProblem] = useState("");
+  useEffect(() => {
+    priceHistory(deal.id.replace(/^steam:/, ""))
+      .then(setData)
+      .catch((e) => setProblem(errorText(e)));
+  }, [deal.id]);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  const fmt = (v: number) => {
+    const c = data?.currency ?? "USD";
+    try {
+      return new Intl.NumberFormat(undefined, { style: "currency", currency: c, maximumFractionDigits: v >= 100 ? 0 : 2 }).format(v);
+    } catch {
+      return v.toFixed(2);
+    }
+  };
+  const now = Date.now() / 1000;
+  return (
+    <div className="modal-back" onClick={onClose}>
+      <div className="terminal solid w-[min(760px,92vw)] p-4" role="dialog" aria-label={`Price history: ${deal.title}`} onClick={(e) => e.stopPropagation()}>
+        <div className="mb-3 flex items-center gap-2">
+          <span className="text-[15px] text-bone">{deal.title}</span>
+          <SmallButton className="ml-auto px-3" onClick={onClose}>
+            Close
+          </SmallButton>
+        </div>
+        {problem && <p className="text-[12px] text-steel-3">{problem}</p>}
+        {!problem && !data && <p className="text-[12px] text-steel-3">Loading price history…</p>}
+        {data && data.points.length === 0 && <p className="text-[12px] text-steel-3">IsThereAnyDeal has no price changes for this game in the last two years.</p>}
+        {data && data.points.length > 0 && (
+          <StepChart
+            title="Cheapest legit store price"
+            note={`last 2 years${target !== undefined ? ` · your alert at ${fmt(target)}` : ""}`}
+            points={data.points.map((p) => ({ t: p.t, v: p.amount, label: p.cut > 0 ? `${p.shop}, -${p.cut}%` : p.shop }))}
+            end={now}
+            fmt={fmt}
+          />
+        )}
+        <p className="mt-2 text-[11px] text-steel-3">From IsThereAnyDeal, which tracks official stores only (no key resellers).</p>
+      </div>
     </div>
   );
 }

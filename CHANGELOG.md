@@ -5,6 +5,13 @@ Each GitHub release shows its own section from this file.
 ## v0.0.34
 
 - **See-through window fixed on Windows**: Mica, Acrylic and Clear now show behind the whole hub, not only the title bar, and switch on and off right away without restarting. The side menu follows "How solid panels are" too.
+- **Tags**: give games your own tags in the game details (like "co-op" or "short"). Each tag shows up as a group in the Library list.
+- **Surprise me filters**: the arrow next to Surprise me lets you pick installed only, never played, barely played or not played in 6 months, and a tag.
+- **Price history**: on a Deals wishlist tile, "price history" shows the cheapest price over the last 2 years (from IsThereAnyDeal) with the lowest point marked.
+- **Playtime charts**: Stats now has weekly and monthly playtime charts, and Wrapped adds days played, longest streak and busiest month. The hub counts this from now on, because stores don't keep a day-by-day history.
+- **Screenshots by game**: sort games by most pictures or by name, and the All view groups pictures under each game. "Share to Discord" copies the picture and opens the Discord panel so you can paste it into a chat.
+- **Controller navigation**: move around the whole hub with the D-pad or left stick, A to press, B to go back, LB/RB to switch screens, right stick to scroll, Start for couch mode.
+- **Restore a settings backup** (Settings → Backups): put back your hub settings and collections from a backup. Your current settings are kept in a "before-restore" folder first.
 
 ## v0.0.33
 

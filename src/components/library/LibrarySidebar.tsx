@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { ChevronDown, ChevronRight, Download, Folder, Home, LayoutGrid, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, Download, Folder, Home, LayoutGrid, Search, Tag } from "lucide-react";
 import type { Game } from "../../lib/types";
 import { DRAG } from "./FolderTile";
 
 /** A group in the left list: a collection, folder, or built-in list. */
-export type Group = { id: string; name: string; games: Game[]; kind: "builtin" | "collection" | "folder" };
+export type Group = { id: string; name: string; games: Game[]; kind: "builtin" | "collection" | "folder" | "tag" };
 export type SourceOpt = { id: string; label: string; count: number };
 
 /**
@@ -118,6 +118,7 @@ export function LibrarySidebar(props: {
                 </button>
                 <button type="button" className="min-w-0 flex-1 truncate text-left" onClick={() => props.onOpenGroup(g.id)} title={`Open ${g.name}`}>
                   {g.kind === "folder" && <Folder size={12} className="mr-1 inline text-steel-3" />}
+                  {g.kind === "tag" && <Tag size={12} className="mr-1 inline text-steel-3" />}
                   {g.name}
                   <span className="ml-1 text-steel-3">
                     ({installed}/{g.games.length})

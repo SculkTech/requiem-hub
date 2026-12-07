@@ -586,6 +586,13 @@ export async function updateInstall(): Promise<void> {
 }
 
 // ---------- hub data backup, mod snapshots, screenshots, friends, ProtonDB, tile pictures ----------
+export async function hubSettingsBackups(): Promise<string[]> {
+  if (!inTauri()) return ["2026-12-07_09-30-00", "2026-12-01_21-10-44"];
+  return invoke<string[]>("hub_settings_backups");
+}
+export async function hubSettingsRestore(name: string): Promise<void> {
+  if (inTauri()) await invoke("hub_settings_restore", { name });
+}
 export async function hubSettingsBackup(): Promise<number> {
   if (!inTauri()) return 123_456;
   return invoke<number>("hub_settings_backup");
@@ -722,4 +729,26 @@ export async function themeExport(text: string): Promise<boolean> {
 export async function themeImport(): Promise<string | null> {
   if (!inTauri()) return null;
   return invoke("theme_import");
+}
+
+export type PriceHistory = { currency: string; points: { t: number; amount: number; shop: string; cut: number }[] };
+export async function priceHistory(appId: string): Promise<PriceHistory> {
+  if (!inTauri()) {
+    const day = 86400;
+    const start = Date.now() / 1000 - 700 * day;
+    const steps: [number, number, string, number][] = [
+      [0, 39.99, "Steam", 0],
+      [80, 19.99, "Steam", 50],
+      [95, 39.99, "Steam", 0],
+      [200, 27.99, "GOG", 30],
+      [214, 39.99, "Steam", 0],
+      [360, 15.99, "Fanatical", 60],
+      [372, 39.99, "Steam", 0],
+      [520, 19.99, "Steam", 50],
+      [534, 29.99, "Steam", 25],
+      [640, 23.99, "GOG", 40],
+    ];
+    return { currency: "USD", points: steps.map(([d, amount, shop, cut]) => ({ t: start + d * day, amount, shop, cut })) };
+  }
+  return invoke("price_history", { appId });
 }

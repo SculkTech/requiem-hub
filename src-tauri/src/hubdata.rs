@@ -76,6 +76,69 @@ pub fn backup_settings(
     Ok(bytes)
 }
 
+/// Hub settings backups in `<target>/Requiem Hub/`, newest first.
+pub fn list_settings_backups(target: &Path) -> Vec<String> {
+    let mut out: Vec<String> = fs::read_dir(target.join("Requiem Hub"))
+        .map(|rd| {
+            rd.flatten()
+                .filter(|e| {
+                    e.path().join("userdata.json").is_file()
+                        || e.path().join("config.toml").is_file()
+                })
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect()
+        })
+        .unwrap_or_default();
+    out.sort();
+    out.reverse();
+    out
+}
+
+/// Put a settings backup back: config.toml, userdata.json and your pictures. What's there
+/// now is first copied to `<app_data>/before-restore` so a wrong pick can be undone by hand.
+pub fn restore_settings(
+    target: &Path,
+    name: &str,
+    config_path: &Path,
+    app_data: &Path,
+) -> Result<(), String> {
+    if name.is_empty()
+        || !name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+    {
+        return Err("That backup name isn't valid.".into());
+    }
+    let from = target.join("Requiem Hub").join(name);
+    if !from.is_dir() {
+        return Err("That backup isn't there any more (is the drive plugged in?).".into());
+    }
+    let safe = app_data.join("before-restore");
+    let _ = fs::remove_dir_all(&safe);
+    fs::create_dir_all(&safe).map_err(|e| e.to_string())?;
+    for f in [config_path.to_path_buf(), path(app_data)] {
+        if f.is_file() {
+            fs::copy(&f, safe.join(f.file_name().unwrap_or_default()))
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    let art = app_data.join("art");
+    if art.is_dir() {
+        crate::backups::copy_tree(&art, &safe.join("art")).map_err(|e| e.to_string())?;
+    }
+    if from.join("config.toml").is_file() {
+        fs::copy(from.join("config.toml"), config_path).map_err(|e| e.to_string())?;
+    }
+    if from.join("userdata.json").is_file() {
+        fs::copy(from.join("userdata.json"), path(app_data)).map_err(|e| e.to_string())?;
+    }
+    if from.join("art").is_dir() {
+        let _ = fs::remove_dir_all(&art);
+        crate::backups::copy_tree(&from.join("art"), &art).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 // ---------- mod setup snapshots ----------
 
 /// What a snapshot holds for each kind of profile (folders/files relative to the profile).
@@ -246,6 +309,37 @@ pub fn snapshot_restore(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn restores_a_settings_backup_and_keeps_the_old_one() {
+        let base = std::env::temp_dir().join(format!("rh-restore-{}", std::process::id()));
+        let (data, target) = (base.join("data"), base.join("drive"));
+        fs::create_dir_all(data.join("art")).unwrap();
+        let cfg = base.join("config.toml");
+        fs::write(&cfg, "old = 1").unwrap();
+        fs::write(path(&data), r#"{"tags":{}}"#).unwrap();
+        fs::write(data.join("art").join("old.png"), b"o").unwrap();
+        let b = target.join("Requiem Hub").join("2026-12-07_10-00-00");
+        fs::create_dir_all(b.join("art")).unwrap();
+        fs::write(b.join("config.toml"), "new = 1").unwrap();
+        fs::write(b.join("userdata.json"), r#"{"tags":{"a":["co-op"]}}"#).unwrap();
+        fs::write(b.join("art").join("new.png"), b"n").unwrap();
+        assert_eq!(
+            list_settings_backups(&target),
+            vec!["2026-12-07_10-00-00".to_string()]
+        );
+        assert!(restore_settings(&target, "../x", &cfg, &data).is_err());
+        restore_settings(&target, "2026-12-07_10-00-00", &cfg, &data).unwrap();
+        assert_eq!(fs::read_to_string(&cfg).unwrap(), "new = 1");
+        assert!(load(&data).contains_key("tags"));
+        assert!(data.join("art/new.png").is_file() && !data.join("art/old.png").exists());
+        assert_eq!(
+            fs::read_to_string(data.join("before-restore/config.toml")).unwrap(),
+            "old = 1"
+        );
+        assert!(data.join("before-restore/art/old.png").is_file());
+        fs::remove_dir_all(&base).ok();
+    }
 
     #[test]
     fn store_set_and_remove() {
