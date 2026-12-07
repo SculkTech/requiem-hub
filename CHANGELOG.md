@@ -2,6 +2,10 @@
 
 Each GitHub release shows its own section from this file.
 
+## v0.0.35
+
+- **Safer store links**: Deals decides which store a link opens in from its real web address, not from text anywhere in it. The check workflow now only gets read access.
+
 ## v0.0.34
 
 - **File clashes** in Mods: for Vortex games, which mod's files replace another's (from Vortex's own deployment list); for r2modman profiles, mods that carry the same .dll.
