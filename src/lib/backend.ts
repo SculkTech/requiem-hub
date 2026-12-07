@@ -67,7 +67,7 @@ export async function configSet(cfg: AppConfig): Promise<AppConfig> {
 }
 
 export async function systemInfo(): Promise<SystemInfo> {
-  if (!inTauri()) return { os: "preview", sessionType: "unknown", appVersion: "0.0.27", configPath: "(browser preview: nothing saved)", regionGuess: "US" };
+  if (!inTauri()) return { os: "preview", sessionType: "unknown", appVersion: "0.0.28", configPath: "(browser preview: nothing saved)", regionGuess: "US" };
   return invoke<SystemInfo>("system_info");
 }
 

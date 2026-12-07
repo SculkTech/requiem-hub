@@ -10,6 +10,17 @@ export function Gallery({ onError }: { onError: (m: string) => void }) {
   const [groups, setGroups] = useState<ShotGroup[] | null>(null);
   const [pick, setPick] = useState<string>("all");
   const [open, setOpen] = useState<number | null>(null);
+  const [query, setQuery] = useState("");
+  // Date range for one game's pictures ("YYYY-MM-DD", empty = no limit).
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const choose = (id: string) => {
+    setPick(id);
+    setFrom("");
+    setTo("");
+  };
+  const q = query.trim().toLowerCase();
+  const listed = (groups ?? []).filter((g) => !q || name(g).toLowerCase().includes(q));
 
   useEffect(() => {
     screenshotsList()
@@ -22,8 +33,14 @@ export function Gallery({ onError }: { onError: (m: string) => void }) {
 
   const shots = useMemo(() => {
     const gs = (groups ?? []).filter((g) => pick === "all" || g.appId === pick);
-    return gs.flatMap((g) => g.shots.map((s) => ({ ...s, group: g }))).sort((a, b) => b.taken - a.taken);
-  }, [groups, pick]);
+    // Local midnight at the start of "from" and the end of "to".
+    const lo = pick !== "all" && from ? new Date(`${from}T00:00:00`).getTime() / 1000 : -Infinity;
+    const hi = pick !== "all" && to ? new Date(`${to}T23:59:59`).getTime() / 1000 : Infinity;
+    return gs
+      .flatMap((g) => g.shots.map((s) => ({ ...s, group: g })))
+      .filter((s) => s.taken >= lo && s.taken <= hi)
+      .sort((a, b) => b.taken - a.taken);
+  }, [groups, pick, from, to]);
   const total = (groups ?? []).reduce((n, g) => n + g.shots.length, 0);
 
   // Arrow keys step through the open picture; Esc closes it.
@@ -46,14 +63,16 @@ export function Gallery({ onError }: { onError: (m: string) => void }) {
   return (
     <div className="flex h-full gap-4">
       <div className="flex w-[220px] shrink-0 flex-col gap-[4px] overflow-y-auto">
-        <RowButton arrow={false} selected={pick === "all"} onClick={() => setPick("all")}>
+        <input className="field mb-1 w-full" placeholder="Search games…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search screenshot games" />
+        <RowButton arrow={false} selected={pick === "all"} onClick={() => choose("all")}>
           <span className="flex w-full justify-between gap-3">
             <span>All games</span>
             <span className="text-steel-3">{total}</span>
           </span>
         </RowButton>
-        {(groups ?? []).map((g) => (
-          <RowButton key={g.appId} arrow={false} selected={pick === g.appId} onClick={() => setPick(g.appId)}>
+        {listed.length === 0 && q && <p className="px-2 py-1 text-[12px] text-steel-3">No games match.</p>}
+        {listed.map((g) => (
+          <RowButton key={g.appId} arrow={false} selected={pick === g.appId} onClick={() => choose(g.appId)}>
             <span className="flex w-full justify-between gap-2">
               <span className="truncate">{name(g)}</span>
               <span className="shrink-0 text-steel-3">{g.shots.length}</span>
@@ -64,8 +83,30 @@ export function Gallery({ onError }: { onError: (m: string) => void }) {
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <PageHeader
           right={
-            pick !== "all" && groups?.find((g) => g.appId === pick)?.dir ? (
-              <SmallButton onClick={() => screenshotsOpenFolder(groups.find((g) => g.appId === pick)!.dir).catch((e) => onError(errorText(e)))}>Open folder</SmallButton>
+            pick !== "all" ? (
+              <div className="flex items-center gap-2 text-[12px] text-steel-3">
+                <label className="flex items-center gap-1">
+                  From
+                  <input type="date" className="field w-36" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} aria-label="From date" />
+                </label>
+                <label className="flex items-center gap-1">
+                  to
+                  <input type="date" className="field w-36" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} aria-label="To date" />
+                </label>
+                {(from || to) && (
+                  <SmallButton
+                    onClick={() => {
+                      setFrom("");
+                      setTo("");
+                    }}
+                  >
+                    All dates
+                  </SmallButton>
+                )}
+                {groups?.find((g) => g.appId === pick)?.dir && (
+                  <SmallButton onClick={() => screenshotsOpenFolder(groups.find((g) => g.appId === pick)!.dir).catch((e) => onError(errorText(e)))}>Open folder</SmallButton>
+                )}
+              </div>
             ) : undefined
           }
         >
@@ -73,6 +114,7 @@ export function Gallery({ onError }: { onError: (m: string) => void }) {
         </PageHeader>
         <div className="terminal flex-1 overflow-y-auto p-3">
           {groups === null && <p className="text-[12px] text-steel-3">Looking for screenshots…</p>}
+          {groups !== null && total > 0 && shots.length === 0 && <p className="text-[12px] text-steel-3">No screenshots between those dates.</p>}
           {groups !== null && total === 0 && <p className="text-[12px] text-steel-3">No Steam screenshots yet. Press F12 in a Steam game to take one, and it will show up here.</p>}
           <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-[8px]">
             {shots.map((s, i) => (
