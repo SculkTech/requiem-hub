@@ -4,6 +4,7 @@ Each GitHub release shows its own section from this file.
 
 ## v0.0.37
 
+- **Albums never merge on their own**: songs only form one album when both the album name and the artist match, so two bands' "Arcadia" stay apart. Join albums yourself with Edit album → merge.
 - **Donut Shop theme**: orange, hot pink and lilac with cream stripes and sprinkles, and the side menu logo turns into a frosted donut with a rounded title font. Inspired by a holiday donut box (no real logos or artwork).
 
 ## v0.0.36
