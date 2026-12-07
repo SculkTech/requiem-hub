@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { applyTheme, THEMES } from "../lib/theme";
+import { applyTheme, DEFAULT_COLORS, THEMES } from "../lib/theme";
 import type { AppConfig, SystemInfo } from "../lib/types";
 import {
   browserExtList,
@@ -23,6 +23,9 @@ import {
   hubSettingsBackups,
   hubSettingsRestore,
   type BackupReport,
+  autostartGet,
+  autostartSet,
+  hubSettingsRestorePick,
 } from "../lib/backend";
 import { PageHeader, PlayButton, RowButton, SmallButton, Toggle } from "../components/Slab";
 import { useUserData } from "../lib/userdata";
@@ -40,8 +43,6 @@ const CATS: { id: Cat; label: string }[] = [
   { id: "discord", label: "Discord" },
   { id: "about", label: "About" },
 ];
-
-const DEFAULT_COLORS = { background: "#0d0a14", panel: "#42434b", accent: "#8e6ad6", action: "#d0a044", text: "#d6d0bd" };
 
 export function Settings({
   config,
@@ -105,6 +106,10 @@ export function Settings({
           {cat === "general" && (
             <>
               <p className="mb-2 text-[12px] text-steel-3">Background, animations, fonts and the rest of the look are in Appearance.</p>
+              <AutoStart />
+              {sys.portable && (
+                <p className="mt-2 text-[12px] text-steel-3">Portable copy: settings and data are in the &quot;Requiem Hub Data&quot; folder next to the program.</p>
+              )}
               <div className="mt-4 w-48">
                 <SmallButton className="w-full" onClick={onRunWizard}>
                   Run setup again
@@ -443,6 +448,20 @@ function Backups({ config, onConfig }: { config: AppConfig; onConfig: (c: AppCon
         {hubNote && <span className="text-ok">{hubNote}</span>}
       </div>
       {b.target && <RestoreHub onError={setProblem} />}
+      <div className="flex flex-wrap items-center gap-3">
+        <SmallButton
+          className="px-4"
+          onClick={() =>
+            hubSettingsRestorePick()
+              .then((done) => done && window.location.reload())
+              .catch((e) => setProblem(errorText(e)))
+          }
+          title="For a backup on another drive or from another computer (Windows or Linux)"
+        >
+          Restore from another folder…
+        </SmallButton>
+        <span className="text-[12px] text-steel-3">Your current settings are kept in a &quot;before-restore&quot; folder first.</span>
+      </div>
       {report && (
         <div className="terminal p-3">
           <div className="text-bone">
@@ -665,6 +684,32 @@ function MusicTabs() {
 }
 
 /** Put a hub settings backup back (settings, collections, tags, notes, pictures). Asks twice, then reloads. */
+/** Start the hub with the computer (Windows: your Run list; Linux: autostart folder). */
+function AutoStart() {
+  const [on, setOn] = useState<boolean | null>(null);
+  const [note, setNote] = useState("");
+  useEffect(() => {
+    autostartGet()
+      .then(setOn)
+      .catch(() => setOn(false));
+  }, []);
+  if (on === null) return null;
+  return (
+    <>
+      <Toggle
+        label="Start Requiem Hub when the computer starts"
+        checked={on}
+        onChange={(v) =>
+          autostartSet(v)
+            .then(setOn)
+            .catch((e) => setNote(errorText(e)))
+        }
+      />
+      {note && <div className="text-[11px] text-steel-3">{note}</div>}
+    </>
+  );
+}
+
 function RestoreHub({ onError }: { onError: (m: string) => void }) {
   const [list, setList] = useState<string[]>([]);
   const [pick, setPick] = useState("");

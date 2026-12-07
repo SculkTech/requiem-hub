@@ -22,6 +22,7 @@ mod models;
 mod modupdates;
 mod mymusic;
 mod panels;
+mod portable;
 mod presence;
 mod protondb;
 mod r2modman;
@@ -91,6 +92,9 @@ fn err(code: &'static str, message: impl Into<String>) -> CmdError {
 }
 
 fn app_dirs(app: &tauri::App) -> tauri::Result<(PathBuf, PathBuf)> {
+    if let Some(root) = portable::root() {
+        return Ok((root.join("config"), root.join("data")));
+    }
     Ok((app.path().app_config_dir()?, app.path().app_data_dir()?))
 }
 
@@ -127,12 +131,15 @@ pub fn run() {
                 .inner_size()?
                 .to_logical::<f64>(window.scale_factor()?);
             window.add_child(
-                tauri::WebviewBuilder::new("main", tauri::WebviewUrl::App(Default::default()))
-                    .transparent(clear)
-                    .background_color(cmd::window_fill(clear))
-                    .auto_resize()
-                    // Let the page handle drag and drop (games onto folders).
-                    .disable_drag_drop_handler(),
+                portable::with_data_dir(tauri::WebviewBuilder::new(
+                    "main",
+                    tauri::WebviewUrl::App(Default::default()),
+                ))
+                .transparent(clear)
+                .background_color(cmd::window_fill(clear))
+                .auto_resize()
+                // Let the page handle drag and drop (games onto folders).
+                .disable_drag_drop_handler(),
                 tauri::LogicalPosition::new(0.0, 0.0),
                 size,
             )?;
@@ -257,6 +264,9 @@ pub fn run() {
             mod_snapshot_restore,
             steam_collections,
             mod_check,
+            autostart_get,
+            autostart_set,
+            hub_settings_restore_pick,
             gog_wishlist,
             deal_bundles,
             mo2_list,

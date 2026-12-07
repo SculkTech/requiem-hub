@@ -187,6 +187,8 @@ export interface SystemInfo {
   appVersion: string;
   configPath: string;
   regionGuess: string;
+  /** Running from a folder with portable.txt. */
+  portable?: boolean;
 }
 
 export type TabId = "stats" | "gallery" | "library" | "market" | "mods" | "tools" | "music" | "browser" | "community" | "settings";

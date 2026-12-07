@@ -48,6 +48,9 @@ export function applyTheme(ui: AppConfig["ui"]) {
   }
 }
 
+/** The Requiem colours, the starting point for "Custom". */
+export const DEFAULT_COLORS = { background: "#0d0a14", panel: "#42434b", accent: "#8e6ad6", action: "#d0a044", text: "#d6d0bd" };
+
 export const THEMES: { id: string; label: string; hint: string }[] = [
   { id: "requiem", label: "Requiem", hint: "Graphite, purple tabs and brass (the default)." },
   { id: "ae2", label: "AE2", hint: "Blackout terminal: near-black slate with ME-blue highlights." },

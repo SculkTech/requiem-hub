@@ -110,6 +110,7 @@ Grab the newest build from **[Releases](https://github.com/SculkTech/requiem-hub
 - **Quick launch**: <kbd>Ctrl</kbd>+<kbd>K</kbd>, type a name, Enter plays
 - **Games in common** with any Steam friend
 - **Themes and looks**: Requiem, AE2 terminal, Steam dark, or your own colours; your own background picture or video, Wallpaper Engine wallpapers, a see-through window, fonts, size, corners, glass, compact mode, cover size and shareable theme files
+- **Portable version** (runs from a USB stick), **start with the computer**, and a first-run setup that picks your look, screens and tools
 - **Backups** of saves (through Ludusavi), any folders, and the hub's own settings, collections and notes to a drive or cloud folder you pick, and restore the settings later
 - **Discord status** shows "Playing …" while a game runs
 - Pop any screen out to a second monitor, foldable side panel, keyboard shortcuts

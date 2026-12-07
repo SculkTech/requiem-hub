@@ -49,6 +49,8 @@ pub(crate) struct SystemInfo {
     app_version: String,
     config_path: String,
     region_guess: String,
+    /// Running from a folder with portable.txt (USB stick / other drive).
+    portable: bool,
 }
 
 #[tauri::command]
@@ -59,7 +61,75 @@ pub(crate) fn system_info(app: AppHandle, hub: State<'_, Hub>) -> SystemInfo {
         app_version: app.package_info().version.to_string(),
         config_path: hub.config_path.display().to_string(),
         region_guess: region_guess(),
+        portable: portable::root().is_some(),
     }
+}
+
+// ---------- start with the computer ----------
+// Windows: a "Requiem Hub" value under HKCU\...\Run. Linux: ~/.config/autostart/requiem-hub.desktop.
+// A portable copy can do this too (it points at wherever the program is now).
+
+#[cfg(windows)]
+fn run_key() -> std::io::Result<winreg::RegKey> {
+    winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER).open_subkey_with_flags(
+        r"Software\Microsoft\Windows\CurrentVersion\Run",
+        winreg::enums::KEY_READ | winreg::enums::KEY_WRITE,
+    )
+}
+
+#[cfg(not(windows))]
+fn autostart_file(app: &AppHandle) -> Option<PathBuf> {
+    app.path()
+        .config_dir()
+        .ok()
+        .map(|d| d.join("autostart/requiem-hub.desktop"))
+}
+
+#[tauri::command]
+pub(crate) fn autostart_get(#[allow(unused)] app: AppHandle) -> bool {
+    #[cfg(windows)]
+    return run_key()
+        .and_then(|k| k.get_value::<String, _>("Requiem Hub"))
+        .is_ok();
+    #[cfg(not(windows))]
+    autostart_file(&app).is_some_and(|f| f.is_file())
+}
+
+#[tauri::command]
+pub(crate) fn autostart_set(#[allow(unused)] app: AppHandle, on: bool) -> CmdResult<bool> {
+    let exe = std::env::current_exe().map_err(|e| err("IO", e.to_string()))?;
+    #[cfg(windows)]
+    {
+        let k = run_key().map_err(|e| err("IO", e.to_string()))?;
+        let r = if on {
+            k.set_value("Requiem Hub", &format!("\"{}\"", exe.display()))
+        } else {
+            k.delete_value("Requiem Hub").or(Ok(()))
+        };
+        r.map_err(|e| err("IO", e.to_string()))?;
+    }
+    #[cfg(not(windows))]
+    {
+        let f = autostart_file(&app).ok_or_else(|| err("IO", "No config folder."))?;
+        // An AppImage runs from a temporary mount; start the .AppImage file itself.
+        let exe = std::env::var_os("APPIMAGE")
+            .map(PathBuf::from)
+            .unwrap_or(exe);
+        let r = if on {
+            std::fs::create_dir_all(f.parent().unwrap_or(&f))
+                .and_then(|_| std::fs::write(&f, format!("[Desktop Entry]\nType=Application\nName=Requiem Hub\nExec=\"{}\"\nX-GNOME-Autostart-enabled=true\n", exe.display())))
+        } else {
+            std::fs::remove_file(&f).or_else(|e| {
+                if e.kind() == std::io::ErrorKind::NotFound {
+                    Ok(())
+                } else {
+                    Err(e)
+                }
+            })
+        };
+        r.map_err(|e| err("IO", e.to_string()))?;
+    }
+    Ok(autostart_get(app))
 }
 
 // ---------- first-run wizard ----------

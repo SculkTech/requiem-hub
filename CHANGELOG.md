@@ -18,6 +18,12 @@ Each GitHub release shows its own section from this file.
 - **Mod update checks**: Minecraft packs get a "Check mods" button that asks Modrinth for newer versions, missing required mods and clashing mods. Mod Organizer setups check Nexus Mods (add your own Nexus key in Settings → Library).
 - **Proton or Wine per game** (Linux): Windows games you added can run with any Proton or Wine build (system, Lutris or Bottles), each in its own prefix.
 - **Import Steam collections**: copy your Steam collections into the hub (Library → Collections → Import from Steam). Steam's own files are only read.
+- **Setup and installer**:
+  - First-run setup now lets you pick the theme, accent colour and background, choose which screens to show, and bring your settings back from a backup (also from another computer, Windows or Linux; folders and programs that don't exist there are found again).
+  - **Start with the computer** (setup, or Settings → General).
+  - **Portable version**: a zip that runs from a USB stick or any folder. Everything stays in a "Requiem Hub Data" folder next to it.
+  - The Windows installer has the Requiem look, offers a desktop shortcut, adds a Start menu entry, and its uninstaller asks whether to delete your hub data (unticked = kept).
+  - Settings → Backups → "Restore from another folder…" for backups on another drive.
 - **Deals, much more**:
   - **GOG wishlist**: "Add GOG wishlist" reads it through the GOG Store tab's sign-in (sign in there first). Games on both wishlists show once.
   - **Lowest ever** badge when today's best price matches the all-time low.

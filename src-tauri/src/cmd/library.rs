@@ -489,9 +489,8 @@ fn proton_prefix(app: &AppHandle, game_id: &str) -> CmdResult<std::path::PathBuf
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
         .collect();
     let dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| err("IO", e.to_string()))?
+        .state::<Hub>()
+        .app_data
         .join("proton-prefixes")
         .join(safe);
     std::fs::create_dir_all(&dir).map_err(|e| err("IO", e.to_string()))?;

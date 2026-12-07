@@ -109,7 +109,36 @@ pub fn restore_settings(
     {
         return Err("That backup name isn't valid.".into());
     }
-    let from = target.join("Requiem Hub").join(name);
+    restore_from(
+        &target.join("Requiem Hub").join(name),
+        config_path,
+        app_data,
+    )
+}
+
+/// The newest hub backup in a folder you picked: the backup itself, its "Requiem Hub"
+/// folder, or the drive/folder that holds that.
+pub fn find_backup(picked: &Path) -> Option<PathBuf> {
+    let is_backup = |d: &Path| d.join("userdata.json").is_file() || d.join("config.toml").is_file();
+    if is_backup(picked) {
+        return Some(picked.to_path_buf());
+    }
+    [picked.join("Requiem Hub"), picked.to_path_buf()]
+        .into_iter()
+        .find_map(|base| {
+            let mut v: Vec<PathBuf> = fs::read_dir(&base)
+                .ok()?
+                .flatten()
+                .map(|e| e.path())
+                .filter(|p| is_backup(p))
+                .collect();
+            v.sort();
+            v.pop()
+        })
+}
+
+/// Put back the backup in `from` (see `restore_settings`).
+pub fn restore_from(from: &Path, config_path: &Path, app_data: &Path) -> Result<(), String> {
     if !from.is_dir() {
         return Err("That backup isn't there any more (is the drive plugged in?).".into());
     }
@@ -126,6 +155,10 @@ pub fn restore_settings(
     if art.is_dir() {
         crate::backups::copy_tree(&art, &safe.join("art")).map_err(|e| e.to_string())?;
     }
+    if let Some(dir) = config_path.parent() {
+        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    fs::create_dir_all(app_data).map_err(|e| e.to_string())?;
     if from.join("config.toml").is_file() {
         fs::copy(from.join("config.toml"), config_path).map_err(|e| e.to_string())?;
     }
@@ -412,6 +445,24 @@ pub fn profile_delete(app_data: &Path, game_id: &str, name: &str) -> Result<(), 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_the_newest_backup_from_any_level() {
+        let t = tempfile::tempdir().unwrap();
+        for n in ["2026-01-01_10-00-00", "2026-12-01_10-00-00"] {
+            let d = t.path().join("Requiem Hub").join(n);
+            fs::create_dir_all(&d).unwrap();
+            fs::write(d.join("userdata.json"), "{}").unwrap();
+        }
+        let newest = t.path().join("Requiem Hub/2026-12-01_10-00-00");
+        assert_eq!(find_backup(t.path()), Some(newest.clone()));
+        assert_eq!(
+            find_backup(&t.path().join("Requiem Hub")),
+            Some(newest.clone())
+        );
+        assert_eq!(find_backup(&newest), Some(newest));
+        assert_eq!(find_backup(&t.path().join("nope")), None);
+    }
 
     #[test]
     fn restores_a_settings_backup_and_keeps_the_old_one() {

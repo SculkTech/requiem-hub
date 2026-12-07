@@ -168,65 +168,66 @@ fn build(
     let (nav_app, win_app, load_app) = (app.clone(), app.clone(), app.clone());
     let win_label = lbl.clone();
     let (nav_window, new_window) = (window.label().to_string(), window.label().to_string());
-    let builder = WebviewBuilder::new(&lbl, WebviewUrl::External(url))
-        .on_navigation(move |u| {
-            // steam:// links (Install, Play) go to the Steam app.
-            if u.scheme() == "steam" {
-                open_outside(&nav_app, u);
-                return false;
-            }
-            match kind {
-                Kind::Discord => {
-                    let ok = discord_host_ok(u) || matches!(u.scheme(), "about" | "blob");
-                    if !ok {
-                        open_inside(&nav_app, &nav_window, u); // links posted in chat
-                    }
-                    ok
+    let builder =
+        crate::portable::with_data_dir(WebviewBuilder::new(&lbl, WebviewUrl::External(url)))
+            .on_navigation(move |u| {
+                // steam:// links (Install, Play) go to the Steam app.
+                if u.scheme() == "steam" {
+                    open_outside(&nav_app, u);
+                    return false;
                 }
-                _ => web_url_ok(u),
-            }
-        })
-        .on_new_window(move |u, _features| {
-            match kind {
-                // "Open in new tab" stays in the same panel.
-                Kind::Browser
-                | Kind::Steam
-                | Kind::Gog
-                | Kind::Itch
-                | Kind::Spotify
-                | Kind::AppleMusic
-                | Kind::YtMusic
-                | Kind::Community
-                    if web_url_ok(&u) =>
-                {
-                    if let Some(w) = win_app.get_webview(&win_label) {
-                        let _ = w.navigate(u);
+                match kind {
+                    Kind::Discord => {
+                        let ok = discord_host_ok(u) || matches!(u.scheme(), "about" | "blob");
+                        if !ok {
+                            open_inside(&nav_app, &nav_window, u); // links posted in chat
+                        }
+                        ok
                     }
+                    _ => web_url_ok(u),
                 }
-                _ => open_inside(&win_app, &new_window, &u),
-            }
-            NewWindowResponse::Deny
-        })
-        .on_page_load(move |w, payload| {
-            if matches!(
-                payload.event(),
-                PageLoadEvent::Finished | PageLoadEvent::Started
-            ) {
-                let _ = load_app.emit(
-                    "panel:url",
-                    UrlEvent {
-                        label: w.label().to_string(),
-                        url: payload.url().to_string(),
-                    },
-                );
-            }
-        });
+            })
+            .on_new_window(move |u, _features| {
+                match kind {
+                    // "Open in new tab" stays in the same panel.
+                    Kind::Browser
+                    | Kind::Steam
+                    | Kind::Gog
+                    | Kind::Itch
+                    | Kind::Spotify
+                    | Kind::AppleMusic
+                    | Kind::YtMusic
+                    | Kind::Community
+                        if web_url_ok(&u) =>
+                    {
+                        if let Some(w) = win_app.get_webview(&win_label) {
+                            let _ = w.navigate(u);
+                        }
+                    }
+                    _ => open_inside(&win_app, &new_window, &u),
+                }
+                NewWindowResponse::Deny
+            })
+            .on_page_load(move |w, payload| {
+                if matches!(
+                    payload.event(),
+                    PageLoadEvent::Finished | PageLoadEvent::Started
+                ) {
+                    let _ = load_app.emit(
+                        "panel:url",
+                        UrlEvent {
+                            label: w.label().to_string(),
+                            url: payload.url().to_string(),
+                        },
+                    );
+                }
+            });
     // The built-in browser runs in its own profile so it can load the ad and
     // tracker blockers (Windows only) without the hub's own window ever seeing them.
     #[cfg(windows)]
     let builder = if kind == Kind::Browser {
-        match app.path().app_data_dir() {
-            Ok(data) => {
+        match app.try_state::<crate::Hub>().map(|h| h.app_data.clone()) {
+            Some(data) => {
                 let b = builder
                     .data_directory(crate::browserext::profile_dir(&data))
                     .browser_extensions_enabled(true);
@@ -235,7 +236,7 @@ fn build(
                     None => b,
                 }
             }
-            Err(_) => builder,
+            None => builder,
         }
     } else {
         builder

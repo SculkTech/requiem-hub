@@ -650,6 +650,19 @@ export async function hubSettingsBackups(): Promise<string[]> {
   if (!inTauri()) return ["2026-12-07_09-30-00", "2026-12-01_21-10-44"];
   return invoke<string[]>("hub_settings_backups");
 }
+/** Pick a backup folder (another drive or computer) and restore its newest hub backup. False = cancelled. */
+export async function hubSettingsRestorePick(): Promise<boolean> {
+  if (!inTauri()) return false;
+  return invoke<boolean>("hub_settings_restore_pick");
+}
+export async function autostartGet(): Promise<boolean> {
+  if (!inTauri()) return false;
+  return invoke<boolean>("autostart_get");
+}
+export async function autostartSet(on: boolean): Promise<boolean> {
+  if (!inTauri()) return on;
+  return invoke<boolean>("autostart_set", { on });
+}
 export async function hubSettingsRestore(name: string): Promise<void> {
   if (inTauri()) await invoke("hub_settings_restore", { name });
 }

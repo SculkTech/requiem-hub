@@ -500,6 +500,30 @@ const NAV_TABS: [&str; 10] = [
 ];
 
 impl AppConfig {
+    /// After restoring settings from another computer (e.g. Windows -> Linux): forget
+    /// folders and programs that don't exist here, so the hub finds them again itself.
+    pub fn drop_missing_paths(&mut self) {
+        let gone = |s: &str| !s.trim().is_empty() && !std::path::Path::new(s).exists();
+        let lib = &mut self.library;
+        for p in [
+            &mut lib.steam.root_override,
+            &mut lib.curseforge.instances_dir,
+            &mut lib.r2modman.data_dir,
+            &mut self.backups.target,
+        ] {
+            if gone(p) {
+                p.clear();
+            }
+        }
+        for t in self.tools.values_mut() {
+            if gone(&t.exe) {
+                t.exe.clear();
+            }
+        }
+        self.music.folders.retain(|f| !gone(f));
+        self.modorganizer.added.retain(|f| !gone(f));
+    }
+
     /// Clamp anything out of range back to a safe value. Returns warnings for the UI.
     pub fn sanitize(&mut self) -> Vec<String> {
         let mut warn = Vec::new();

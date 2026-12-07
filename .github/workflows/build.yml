@@ -78,6 +78,19 @@ jobs:
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
+      - name: Portable zip (Windows)
+        if: matrix.platform == 'windows-latest'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $v = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).version
+          $dir = "RequiemHub-portable"
+          New-Item -ItemType Directory $dir | Out-Null
+          Copy-Item "src-tauri/target/release/requiem-hub.exe" "$dir/Requiem Hub.exe"
+          Set-Content "$dir/portable.txt" "This file makes Requiem Hub keep everything in the 'Requiem Hub Data' folder next to it. Delete it to use the normal install folders."
+          Compress-Archive -Path "$dir/*" -DestinationPath "src-tauri/target/release/RequiemHub_${v}_portable_x64.zip"
+          gh release upload "v$v" "src-tauri/target/release/RequiemHub_${v}_portable_x64.zip" --clobber
       - name: Upload installers
         uses: actions/upload-artifact@v6
         with:
@@ -88,3 +101,4 @@ jobs:
             src-tauri/target/release/bundle/deb/*.deb
             src-tauri/target/release/bundle/rpm/*.rpm
             src-tauri/target/release/bundle/appimage/*.AppImage
+            src-tauri/target/release/*_portable_x64.zip

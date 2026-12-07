@@ -441,6 +441,7 @@ export default function App() {
       {wizard && loaded && (
         <Wizard
           config={config}
+          portable={sys.portable}
           onDone={(c) => {
             setConfig(c);
             setWizard(false);

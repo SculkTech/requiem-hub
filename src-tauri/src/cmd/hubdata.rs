@@ -65,16 +65,45 @@ pub(crate) fn hub_settings_backups(hub: State<'_, Hub>) -> CmdResult<Vec<String>
 /// Put a hub settings backup back, then load its settings (the page reloads itself after).
 #[tauri::command]
 pub(crate) async fn hub_settings_restore(app: AppHandle, name: String) -> CmdResult<()> {
+    let target = PathBuf::from(&app.state::<Hub>().cfg().backups.target);
+    restore(&app, move |cp, data| {
+        hubdata::restore_settings(&target, &name, cp, data)
+    })
+    .await
+}
+
+/// Pick a backup folder (another drive, or a copy from another computer) and restore its
+/// newest hub backup. Returns false if you cancelled.
+#[tauri::command]
+pub(crate) async fn hub_settings_restore_pick(app: AppHandle) -> CmdResult<bool> {
+    use tauri_plugin_dialog::DialogExt;
+    let Some(dir) = app
+        .dialog()
+        .file()
+        .set_title("Pick your Requiem Hub backup folder")
+        .blocking_pick_folder()
+        .and_then(|p| p.into_path().ok())
+    else {
+        return Ok(false);
+    };
+    let from = hubdata::find_backup(&dir).ok_or_else(|| err("NOT_FOUND", "No Requiem Hub backup in that folder. Pick the folder you backed up to (it has a \"Requiem Hub\" folder inside)."))?;
+    restore(&app, move |cp, data| hubdata::restore_from(&from, cp, data))
+        .await
+        .map(|_| true)
+}
+
+async fn restore(
+    app: &AppHandle,
+    f: impl FnOnce(&std::path::Path, &std::path::Path) -> Result<(), String> + Send + 'static,
+) -> CmdResult<()> {
     let hub = app.state::<Hub>();
-    let target = PathBuf::from(&hub.cfg().backups.target);
     let (config_path, app_data) = (hub.config_path.clone(), hub.app_data.clone());
     let cp = config_path.clone();
-    blocking(move || hubdata::restore_settings(&target, &name, &cp, &app_data)).await?;
-    let (cfg, _) = config::load(&config_path);
-    allow_background(&app, &cfg.ui.look);
-    if let Ok(mut c) = hub.config.lock() {
-        *c = cfg;
-    }
+    blocking(move || f(&cp, &app_data)).await?;
+    let (mut cfg, _) = config::load(&config_path);
+    cfg.drop_missing_paths();
+    hub.update(|c| *c = cfg.clone())?;
+    allow_background(app, &cfg.ui.look);
     Ok(())
 }
 
