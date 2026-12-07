@@ -23,6 +23,7 @@ import {
   Users,
   Wrench,
   BarChart3,
+  Images,
 } from "lucide-react";
 import type { TabId } from "../lib/types";
 import { SPLASHES } from "../lib/mock";
@@ -37,6 +38,7 @@ export const NAV_ITEMS: { id: string; label: string; icon: Icon; tab?: TabId; hi
   { id: "tools", label: "Tools", icon: Wrench, tab: "tools" },
   { id: "music", label: "Music", icon: Music, tab: "music" },
   { id: "stats", label: "Stats", icon: BarChart3, tab: "stats" },
+  { id: "gallery", label: "Screenshots", icon: Images, tab: "gallery" },
   { id: "browser", label: "Browser", icon: Globe, tab: "browser" },
   { id: "community", label: "Community", icon: Users, tab: "community" },
   { id: "settings", label: "Settings", icon: Settings, tab: "settings" },

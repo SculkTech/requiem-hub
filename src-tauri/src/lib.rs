@@ -6,7 +6,9 @@ mod dbcopy;
 mod dock;
 mod firefox;
 mod gog;
+mod heroic;
 mod itch;
+mod launchopts;
 mod market;
 mod minecraft;
 mod models;
@@ -14,8 +16,10 @@ mod modupdates;
 mod panels;
 mod r2modman;
 mod rimworld;
+mod screenshots;
 mod soundtracks;
 mod steam;
+mod steamweb;
 mod tools;
 mod vdf;
 mod vortex;
@@ -80,6 +84,7 @@ fn app_dirs(app: &tauri::App) -> tauri::Result<(PathBuf, PathBuf)> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let (config_dir, app_data) = app_dirs(app)?;
@@ -184,6 +189,16 @@ pub fn run() {
             art_clear,
             dock_poll,
             dock_log,
+            screenshots_list,
+            screenshots_open_folder,
+            proton_list,
+            update_check,
+            update_install,
+            steam_news,
+            steam_achievements,
+            steam_friends,
+            steam_key_status,
+            steam_key_set,
             dock_place,
             dock_undock
         ])

@@ -1,6 +1,6 @@
 // Shared shapes, mirroring spec §10.1. Rust has the same structs (serde camelCase).
 
-export type SourceKind = "steam" | "gog" | "curseforge" | "prism" | "modrinth" | "r2modman" | "itch" | "standalone" | "modtool";
+export type SourceKind = "steam" | "gog" | "curseforge" | "prism" | "modrinth" | "r2modman" | "itch" | "heroic" | "standalone" | "modtool";
 
 /** Modpack sources (they get the Mods list). */
 export const MINECRAFT: SourceKind[] = ["curseforge", "prism", "modrinth"];
@@ -120,23 +120,38 @@ export interface Deal {
 export type BrowserMode = "builtin" | "external" | "docked" | "disabled";
 
 /** Subset of config.toml the UI uses right now (spec §9.2). */
+export type LaunchOpts = { args: string; env: string; proton: string };
+export type ThemeColors = { background: string; panel: string; accent: string; action: string; text: string };
+
 export interface AppConfig {
   schema_version: number;
   first_run_completed: boolean;
   browser: { mode: BrowserMode; firefox_path: string; custom_path: string; profile_dir: string; apply_user_chrome: boolean; close_with_hub: boolean };
   market: { enabled: boolean; source: "itad" | "direct"; region: string; allow_direct_endpoints: boolean; default_subview: "unified" | "steam" | "gog" };
   discord: { drawer: boolean; rich_presence: boolean; show_game_name: boolean };
-  ui: { theme: string; reduce_motion: boolean; animated_background: boolean; nav_default: TabId; discord_width: number; sidebar_collapsed: boolean; nav_order: string[]; nav_hidden: string[] };
+  ui: {
+    theme: string;
+    reduce_motion: boolean;
+    animated_background: boolean;
+    nav_default: TabId;
+    discord_width: number;
+    sidebar_collapsed: boolean;
+    nav_order: string[];
+    nav_hidden: string[];
+    custom_colors: ThemeColors;
+  };
   library: {
     steam: { enabled: boolean; root_override: string; userdata_id: string };
     gog: { enabled: boolean };
     curseforge: { enabled: boolean; instances_dir: string };
     r2modman: { enabled: boolean; data_dir: string };
     itch: { enabled: boolean };
+    heroic: { enabled: boolean };
     folders: Folder[];
     favorites: string[];
     hidden: string[];
     custom: { id: string; title: string; exe: string }[];
+    launch: Record<string, LaunchOpts>;
   };
   tools: Record<string, ToolCfg>;
   backups: { target: string; folders: { name: string; path: string }[]; keep: number; last_run: number };
@@ -150,7 +165,7 @@ export interface SystemInfo {
   regionGuess: string;
 }
 
-export type TabId = "stats" | "library" | "market" | "mods" | "tools" | "music" | "browser" | "community" | "settings";
+export type TabId = "stats" | "gallery" | "library" | "market" | "mods" | "tools" | "music" | "browser" | "community" | "settings";
 
 export interface Folder {
   name: string;

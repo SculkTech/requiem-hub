@@ -28,7 +28,10 @@ import { ModsTools } from "./tabs/ModsTools";
 import { Mods } from "./tabs/Mods";
 import { Music } from "./tabs/Music";
 import { Stats } from "./tabs/Stats";
+import { Gallery } from "./tabs/Gallery";
 import { CouchMode } from "./components/CouchMode";
+import { applyTheme } from "./lib/theme";
+import { updateCheck } from "./lib/backend";
 import { Browser } from "./tabs/Browser";
 import { Community } from "./tabs/Community";
 import { Settings } from "./tabs/Settings";
@@ -42,13 +45,14 @@ const TITLES: Record<string, string> = {
   tools: "Tools",
   music: "Music",
   stats: "Stats",
+  gallery: "Screenshots",
   browser: "Browser",
   community: "Community",
   settings: "Settings",
   discord: "Discord",
 };
 /** Every screen a shortcut can open (side panel actions like Pop out aren't screens). */
-const SCREENS: TabId[] = ["stats", "library", "market", "mods", "tools", "music", "browser", "community", "settings"];
+const SCREENS: TabId[] = ["stats", "gallery", "library", "market", "mods", "tools", "music", "browser", "community", "settings"];
 /** Screens that are full-bleed web pages (no padding around them). */
 const FULL_BLEED = new Set(["market", "browser", "community", "music"]);
 
@@ -194,6 +198,14 @@ export default function App() {
   );
   const clearBrowserUrl = useCallback(() => setBrowserUrl(null), []);
   useEffect(() => {
+    const on = (e: Event) => {
+      const url = (e as CustomEvent<string>).detail;
+      if (typeof url === "string" && url.startsWith("https://")) openInHub(url);
+    };
+    window.addEventListener("hub-open", on);
+    return () => window.removeEventListener("hub-open", on);
+  }, [openInHub]);
+  useEffect(() => {
     let off: (() => void) | undefined;
     let live = true;
     onHubOpen(openInHub).then((f) => (live ? (off = f) : f()));
@@ -207,6 +219,18 @@ export default function App() {
 
   const save = async (next: AppConfig) => setConfig(await configSet(next));
   const patch = (next: AppConfig) => save(next).catch((e) => showError(errorText(e)));
+
+  useEffect(() => applyTheme(config.ui), [config.ui]);
+
+  // Once per start, quietly look for a newer signed release.
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      updateCheck()
+        .then((u) => u.available && showError(`Requiem Hub ${u.available} is out. Install it from Settings → About.`))
+        .catch(() => {});
+    }, 15_000);
+    return () => window.clearTimeout(t);
+  }, [showError]);
 
   const motion = !config.ui.reduce_motion;
   const platform = `${PLATFORM[sys.os] ?? sys.os}${sys.sessionType !== "unknown" && sys.sessionType !== sys.os ? ` · ${sys.sessionType}` : ""}`;
@@ -227,10 +251,19 @@ export default function App() {
           onFavorites={(favorites) => patch({ ...config, library: { ...config.library, favorites } })}
           hidden={config.library.hidden ?? []}
           onHidden={(hidden) => patch({ ...config, library: { ...config.library, hidden } })}
+          launch={config.library.launch ?? {}}
+          onLaunch={(id, opts) => {
+            const launch = { ...(config.library.launch ?? {}) };
+            if (opts) launch[id] = opts;
+            else delete launch[id];
+            patch({ ...config, library: { ...config.library, launch } });
+          }}
+          os={sys.os}
         />
       )}
       {tab === "market" && <Market suspended={wizard || couch} onError={showError} />}
       {tab === "mods" && <Mods games={library?.games ?? []} tools={tools} canDock={sys.os === "windows"} suspended={wizard || couch} onError={showError} />}
+      {tab === "gallery" && <Gallery onError={showError} />}
       {tab === "stats" && <Stats games={(library?.games ?? []).filter((g) => g.source !== "r2modman")} />}
       {tab === "music" && <Music soundtracks={library?.soundtracks ?? []} tools={tools} canDock={sys.os === "windows"} suspended={wizard || couch} onError={showError} />}
       {tab === "tools" && (

@@ -76,7 +76,7 @@ fn exec_of(p: &Path) -> LaunchSpec {
 }
 
 /// Look up a program name on PATH.
-fn which(name: &str) -> Option<PathBuf> {
+pub fn which(name: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
     let exts: Vec<String> = if cfg!(windows) {
         vec![".exe".into(), String::new()]
@@ -515,6 +515,16 @@ pub fn list(cfgs: &BTreeMap<String, ToolCfg>) -> Vec<ToolInfo> {
 /// Start a program from a LaunchSpec. Exec/Flatpak spawn directly (no shell);
 /// URIs are handled by the caller through the opener plugin.
 pub fn spawn(spec: &LaunchSpec) -> Result<u32, String> {
+    spawn_with(spec, &[], None)
+}
+
+/// Like `spawn`, with extra environment variables and an optional start folder
+/// (per-game launch options).
+pub fn spawn_with(
+    spec: &LaunchSpec,
+    env: &[(String, String)],
+    cwd: Option<&std::path::Path>,
+) -> Result<u32, String> {
     let mut cmd = match spec {
         LaunchSpec::Exec { exe, args } => {
             let path = PathBuf::from(exe);
@@ -547,6 +557,10 @@ pub fn spawn(spec: &LaunchSpec) -> Result<u32, String> {
             return Err("This kind of launch is handled elsewhere".into())
         }
     };
+    cmd.envs(env.iter().map(|(k, v)| (k, v)));
+    if let Some(dir) = cwd.filter(|d| d.is_dir()) {
+        cmd.current_dir(dir);
+    }
     cmd.stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());

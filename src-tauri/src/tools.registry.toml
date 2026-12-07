@@ -128,3 +128,18 @@ kind = "utility"
 os = { windows = true, linux = true }
 windows = { registry_display_names = ["Ludusavi"], paths = ['%LOCALAPPDATA%\Programs\ludusavi\ludusavi.exe', '%PROGRAMFILES%\Ludusavi\ludusavi.exe', '%USERPROFILE%\scoop\apps\ludusavi\current\ludusavi.exe'] }
 linux = { flatpak_ids = ["com.github.mtkennerly.ludusavi"], desktop_ids = ["com.github.mtkennerly.ludusavi.desktop", "ludusavi.desktop"], exec = ["ludusavi"] }
+
+[[tool]]
+id = "heroic"
+name = "Heroic Games Launcher"
+kind = "launcher"
+os = { windows = true, linux = true }
+windows = { registry_display_names = ["Heroic"], paths = ['%LOCALAPPDATA%\Programs\heroic\Heroic.exe'] }
+linux = { flatpak_ids = ["com.heroicgameslauncher.hgl"], desktop_ids = ["com.heroicgameslauncher.hgl.desktop", "heroic.desktop"], paths = ["~/Applications/Heroic*.AppImage"], exec = ["heroic"] }
+
+[[tool]]
+id = "protonup_qt"
+name = "ProtonUp-Qt (Proton versions)"
+kind = "utility"
+os = { windows = false, linux = true }
+linux = { flatpak_ids = ["net.davidotek.pupgui2"], desktop_ids = ["net.davidotek.pupgui2.desktop"], paths = ["~/Applications/ProtonUp-Qt*.AppImage"], exec = ["protonup-qt"] }

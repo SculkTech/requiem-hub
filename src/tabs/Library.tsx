@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { Folder, Game, LibraryResult, ToolInfo } from "../lib/types";
+import type { Folder, Game, LaunchOpts, LibraryResult, ToolInfo } from "../lib/types";
 import { errorText, gameLaunch, toolLaunch } from "../lib/backend";
 import { SmallButton } from "../components/Slab";
 import { ModsDialog } from "../components/ModsDialog";
@@ -7,15 +7,17 @@ import { Cover, isMc } from "../components/library/art";
 import { DRAG, FolderTile } from "../components/library/FolderTile";
 import { FavGear, GameDetails } from "../components/library/GameDetails";
 import { SoundtrackList, SoundtrackTile } from "../components/library/SoundtrackList";
+import { FriendsActivity } from "../components/library/FriendsActivity";
 import { coverSrc, customGameAdd } from "../lib/backend";
 
-type Filter = "all" | "favorites" | "hidden" | "soundtracks" | "steam" | "gog" | "itch" | "minecraft" | "standalone";
+type Filter = "all" | "favorites" | "hidden" | "soundtracks" | "steam" | "gog" | "itch" | "heroic" | "minecraft" | "standalone";
 const SOURCES: { id: Filter; label: string }[] = [
   { id: "all", label: "All" },
   { id: "favorites", label: "Favorites" },
   { id: "steam", label: "Steam" },
   { id: "gog", label: "GOG" },
   { id: "itch", label: "itch.io" },
+  { id: "heroic", label: "Heroic" },
   { id: "minecraft", label: "Minecraft" },
   { id: "standalone", label: "My games" },
   { id: "soundtracks", label: "Soundtracks" },
@@ -34,6 +36,9 @@ export function Library(props: {
   favorites: string[];
   onFavorites: (ids: string[]) => void;
   hidden: string[];
+  launch: Record<string, LaunchOpts>;
+  onLaunch: (gameId: string, opts: LaunchOpts | null) => void;
+  os: string;
   onHidden: (ids: string[]) => void;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
@@ -143,6 +148,7 @@ export function Library(props: {
           .sort((a, b) => (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0))
           .slice(0, 4)
       : [];
+  const ownedIds = useMemo(() => new Set(all.map((g) => g.id)), [all]);
   const selected = listening ? undefined : (all.find((g) => g.id === selectedId) ?? games[0]);
   const pinned = props.tools.filter((t) => t.pinned && t.detected);
 
@@ -301,6 +307,7 @@ export function Library(props: {
             {folderTiles.map(({ f, games: inside }) => (
               <FolderTile key={`folder:${f.name}`} folder={f} games={inside} onOpen={() => pickFolder(f.name)} onDropGame={(id) => dropInto(f.name, id)} />
             ))}
+            {filter === "all" && !folder && !searching && <FriendsActivity owned={ownedIds} onPick={setSelectedId} />}
             {recent.length > 0 && (
               <div className="col-span-full mb-1">
                 <div className="side-label">Continue playing</div>
@@ -392,6 +399,9 @@ export function Library(props: {
             hidden={hid.has(selected.id)}
             onHide={() => toggleHidden(selected.id)}
             soundtrack={albums.find((a) => a.gameId === selected.id)}
+            launch={props.launch[selected.id]}
+            onLaunch={(o) => props.onLaunch(selected.id, o)}
+            os={props.os}
           />
         )}
         {album && (

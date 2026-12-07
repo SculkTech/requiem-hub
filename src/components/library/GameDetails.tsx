@@ -1,7 +1,10 @@
 import { useState } from "react";
-import type { Folder, Game, Soundtrack, ToolInfo } from "../../lib/types";
+import type { Folder, Game, LaunchOpts, Soundtrack, ToolInfo } from "../../lib/types";
 import { SoundtrackList } from "./SoundtrackList";
 import { AboutGame } from "./AboutGame";
+import { LaunchOptions } from "./LaunchOptions";
+import { GameNews } from "./GameNews";
+import { AchievementsBox } from "./AchievementsBox";
 import { PackUpdate } from "./PackUpdate";
 import { artClear, artPick, customGameRemove, customGameRename, errorText, gameLaunch, gameOpenFolder } from "../../lib/backend";
 import { PlayButton, SmallButton } from "../Slab";
@@ -60,6 +63,9 @@ export function GameDetails({
   soundtrack,
   hidden,
   onHide,
+  launch,
+  onLaunch,
+  os,
 }: {
   game: Game;
   tools: ToolInfo[];
@@ -73,6 +79,9 @@ export function GameDetails({
   soundtrack?: Soundtrack;
   hidden: boolean;
   onHide: () => void;
+  launch?: LaunchOpts;
+  onLaunch: (o: LaunchOpts | null) => void;
+  os: string;
 }) {
   const [via, setVia] = useState("default");
   const [rename, setRename] = useState<string | null>(null);
@@ -215,7 +224,10 @@ export function GameDetails({
         </p>
       )}
       {game.source === "modrinth" && <PackUpdate gameId={game.id} />}
+      <LaunchOptions game={game} opts={launch} onSave={onLaunch} os={os} />
       {steamId && <AboutGame appId={steamId} />}
+      {steamId && <AchievementsBox appId={steamId} />}
+      {steamId && <GameNews appId={steamId} />}
       {soundtrack && <SoundtrackList album={soundtrack} compact />}
       {folders.length > 0 && (
         <fieldset className="text-[12px]">

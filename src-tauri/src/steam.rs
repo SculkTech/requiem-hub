@@ -139,6 +139,39 @@ pub fn candidate_roots(override_root: &str) -> Vec<PathBuf> {
 }
 
 /// Library folders from libraryfolders.vdf (new object format and old string format).
+/// Every Steam library folder (for finding Proton builds).
+pub fn library_dirs(root_override: &str) -> Vec<PathBuf> {
+    candidate_roots(root_override)
+        .first()
+        .map(|r| library_folders(r))
+        .unwrap_or_default()
+}
+
+/// Which Proton (or other tool) Steam is set to use per game: app id -> tool name.
+/// Read-only, from Steam's config/config.vdf.
+pub fn compat_picks(root: &Path) -> HashMap<String, String> {
+    let Ok(text) = fs::read_to_string(root.join("config/config.vdf")) else {
+        return HashMap::new();
+    };
+    let doc = vdf::parse(&text);
+    doc.path(&[
+        "InstallConfigStore",
+        "Software",
+        "Valve",
+        "Steam",
+        "CompatToolMapping",
+    ])
+    .map(|m| {
+        m.entries()
+            .iter()
+            .filter(|(id, _)| id != "0")
+            .filter_map(|(id, n)| Some((id.clone(), n.get_str("name")?.to_string())))
+            .filter(|(_, name)| !name.is_empty())
+            .collect()
+    })
+    .unwrap_or_default()
+}
+
 fn library_folders(root: &Path) -> Vec<PathBuf> {
     let mut out = vec![root.to_path_buf()];
     for file in [

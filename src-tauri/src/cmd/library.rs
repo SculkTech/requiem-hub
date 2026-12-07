@@ -77,6 +77,9 @@ pub(crate) async fn library_scan(app: AppHandle) -> CmdResult<LibraryResult> {
             let (g, w) = itch::scan();
             found.add(g, w);
         }
+        if lib.heroic.enabled {
+            found.add(heroic::scan(), None);
+        }
         let r2 = if lib.r2modman.enabled {
             r2modman::scan(&lib.r2modman.data_dir)
         } else {
@@ -256,11 +259,146 @@ pub(crate) fn game_launch(
                 .map_err(|e| err("IO", format!("Could not start Steam: {e}")));
         }
     }
-    match &game.launch {
-        LaunchSpec::Uri { uri } => open_uri(&app, uri),
-        LaunchSpec::Tool { tool_id, args } => launch_tool(&hub, tool_id, args).map(|_| ()),
-        spec => tools::spawn(spec).map(|_| ()).map_err(|e| err("IO", e)),
+    let cfg = hub.cfg();
+    let Some(opts) = cfg.library.launch.get(&game.id) else {
+        return match &game.launch {
+            LaunchSpec::Uri { uri } => open_uri(&app, uri),
+            LaunchSpec::Tool { tool_id, args } => launch_tool(&hub, tool_id, args).map(|_| ()),
+            spec => tools::spawn(spec).map(|_| ()).map_err(|e| err("IO", e)),
+        };
+    };
+    // Your launch options for this game (hub launches only).
+    let is_steam = game.source == SourceKind::Steam;
+    let steam_cmd = (is_steam && !opts.args.trim().is_empty())
+        .then(|| steam_command(&cfg.library.steam.root_override))
+        .flatten();
+    if is_steam && !opts.args.trim().is_empty() && steam_cmd.is_none() {
+        return Err(err(
+            "NOT_FOUND",
+            "Couldn't find Steam to pass your launch options to.",
+        ));
     }
+    let prefix;
+    let roots = steam::candidate_roots(&cfg.library.steam.root_override);
+    let proton = match (&game.launch, opts.proton.is_empty(), cfg!(windows)) {
+        (LaunchSpec::Exec { .. }, false, false) => {
+            let script = launchopts::protons(
+                &roots,
+                &steam::library_dirs(&cfg.library.steam.root_override),
+            )
+            .into_iter()
+            .find(|p| p.name == opts.proton)
+            .map(|p| std::path::PathBuf::from(p.path))
+            .ok_or_else(|| {
+                err(
+                    "NOT_FOUND",
+                    format!(
+                        "{} isn't installed any more. Pick another Proton.",
+                        opts.proton
+                    ),
+                )
+            })?;
+            let client = roots
+                .first()
+                .cloned()
+                .ok_or_else(|| err("NOT_FOUND", "Proton needs Steam installed."))?;
+            prefix = (script, proton_prefix(&app, &game.id)?, client);
+            Some((prefix.0.as_path(), prefix.1.as_path(), prefix.2.as_path()))
+        }
+        _ => None,
+    };
+    let p = launchopts::plan(
+        &game.launch,
+        is_steam.then_some(game.native_id.as_str()),
+        opts,
+        steam_cmd,
+        proton,
+    );
+    match &p.spec {
+        LaunchSpec::Uri { uri } => open_uri(&app, uri),
+        LaunchSpec::Tool { tool_id, args } => {
+            let mut a = args.clone();
+            a.extend(launchopts::split_args(&opts.args));
+            launch_tool(&hub, tool_id, &a).map(|_| ())
+        }
+        spec => tools::spawn_with(spec, &p.env, p.cwd.as_deref())
+            .map(|_| ())
+            .map_err(|e| err("IO", e)),
+    }
+}
+
+/// How to call Steam with arguments: steam.exe, the `steam` command, or the Steam Flatpak.
+fn steam_command(root_override: &str) -> Option<LaunchSpec> {
+    let roots = steam::candidate_roots(root_override);
+    if cfg!(windows) {
+        return roots
+            .into_iter()
+            .map(|r| r.join("steam.exe"))
+            .find(|p| p.is_file())
+            .map(|p| LaunchSpec::Exec {
+                exe: p.display().to_string(),
+                args: vec![],
+            });
+    }
+    if let Some(s) = tools::which("steam") {
+        return Some(LaunchSpec::Exec {
+            exe: s.display().to_string(),
+            args: vec![],
+        });
+    }
+    roots
+        .first()
+        .filter(|r| r.to_string_lossy().contains("com.valvesoftware.Steam"))
+        .map(|_| LaunchSpec::Flatpak {
+            app_id: "com.valvesoftware.Steam".into(),
+            args: vec![],
+        })
+}
+
+/// The hub's own Proton prefix for a game you added (one per game, in the hub's data folder).
+fn proton_prefix(app: &AppHandle, game_id: &str) -> CmdResult<std::path::PathBuf> {
+    let safe: String = game_id
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+        .collect();
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| err("IO", e.to_string()))?
+        .join("proton-prefixes")
+        .join(safe);
+    std::fs::create_dir_all(&dir).map_err(|e| err("IO", e.to_string()))?;
+    Ok(dir)
+}
+
+/// Proton builds you can pick for a Windows game you added (Linux), and which
+/// Proton Steam uses for each Steam game (read-only, from Steam's config).
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ProtonInfo {
+    protons: Vec<launchopts::Proton>,
+    steam_picks: std::collections::HashMap<String, String>,
+}
+
+#[tauri::command]
+pub(crate) async fn proton_list(hub: State<'_, Hub>) -> CmdResult<ProtonInfo> {
+    let root_override = hub.cfg().library.steam.root_override;
+    tauri::async_runtime::spawn_blocking(move || {
+        let roots = steam::candidate_roots(&root_override);
+        ProtonInfo {
+            protons: if cfg!(windows) {
+                Vec::new()
+            } else {
+                launchopts::protons(&roots, &steam::library_dirs(&root_override))
+            },
+            steam_picks: roots
+                .first()
+                .map(|r| steam::compat_picks(r))
+                .unwrap_or_default(),
+        }
+    })
+    .await
+    .map_err(|e| err("IO", e.to_string()))
 }
 
 /// "Start modded" for an r2modman BepInEx profile of a Steam game (Windows).

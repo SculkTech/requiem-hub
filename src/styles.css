@@ -912,3 +912,167 @@ img.fade-img.loaded {
     0 18px 40px -10px rgba(0, 0, 0, 0.9);
   z-index: 1;
 }
+
+/* ======================================================================
+   Themes. "requiem" is the default above; the others override the same
+   colour variables (Tailwind's classes all read them), so every screen follows.
+   ====================================================================== */
+html[data-theme="ae2"] {
+  --color-ink: #050507;
+  --color-ink-2: #101116;
+  --color-panel: #2a2b31;
+  --color-face: #3a3b42;
+  --color-face-hover: #4a4b54;
+  --color-face-selected: #343a4a;
+  --color-face-disabled: #26272c;
+  --color-bevel-hi: #6a6b73;
+  --color-bevel-lo: #121216;
+  --color-well: #1f2028;
+  --color-field: #0c0d12;
+  --color-tab: #5aa8e8;
+  --color-tab-dim: #2f6a9e;
+  --color-tab-light: #9cd3ff;
+  --color-glow: #5aa8e8;
+  --color-brass-0: #0f2433;
+  --color-brass-1: #1d4766;
+  --color-brass-2: #2f6a9e;
+  --color-brass-3: #5aa8e8;
+  --color-brass-4: #9cd3ff;
+  --color-bone: #dcdde2;
+  --color-pale: #eef4fa;
+  --color-steel-1: #33343c;
+  --color-steel-2: #50525c;
+  --color-steel-3: #8a8c96;
+  --color-violet-1: #1d2a3a;
+  --ae-panel: #33343b;
+  --ae-slot: #22242e;
+  --ae-track: #1b1d25;
+  --ae-hilite: #9cd3ff;
+}
+html[data-theme="steam"] {
+  --color-ink: #0e141b;
+  --color-ink-2: #171d25;
+  --color-panel: #1b2838;
+  --color-face: #2a3f5a;
+  --color-face-hover: #36506f;
+  --color-face-selected: #2f4f73;
+  --color-face-disabled: #1e2a38;
+  --color-bevel-hi: #4b6684;
+  --color-bevel-lo: #0f1620;
+  --color-well: #16202d;
+  --color-field: #0f1720;
+  --color-tab: #66c0f4;
+  --color-tab-dim: #417a9b;
+  --color-tab-light: #c7e6f8;
+  --color-glow: #66c0f4;
+  --color-brass-0: #1f2b0a;
+  --color-brass-1: #3d5a12;
+  --color-brass-2: #5c7e10;
+  --color-brass-3: #75b022;
+  --color-brass-4: #beee11;
+  --color-bone: #c7d5e0;
+  --color-pale: #e6eef5;
+  --color-steel-1: #2a3646;
+  --color-steel-2: #4b5d73;
+  --color-steel-3: #8f98a0;
+  --color-violet-1: #1e3a56;
+  --ae-line: #3d5168;
+  --ae-panel: #1b2838;
+  --ae-slot: #16202d;
+  --ae-track: #121a24;
+  --ae-shadow: #0b1017;
+  --ae-hilite: #66c0f4;
+}
+/* Custom: five picks, everything else mixed from them. */
+html[data-theme="custom"] {
+  --c-bg: #0d0a14;
+  --c-panel: #42434b;
+  --c-accent: #8e6ad6;
+  --c-action: #d0a044;
+  --c-text: #d6d0bd;
+  --color-ink: var(--c-bg);
+  --color-ink-2: color-mix(in srgb, var(--c-bg) 80%, var(--c-panel));
+  --color-panel: color-mix(in srgb, var(--c-panel) 75%, var(--c-bg));
+  --color-face: var(--c-panel);
+  --color-face-hover: color-mix(in srgb, var(--c-panel) 85%, white);
+  --color-face-selected: color-mix(in srgb, var(--c-panel) 80%, var(--c-accent));
+  --color-face-disabled: color-mix(in srgb, var(--c-panel) 60%, var(--c-bg));
+  --color-bevel-hi: color-mix(in srgb, var(--c-panel) 70%, white);
+  --color-bevel-lo: color-mix(in srgb, var(--c-bg) 70%, black);
+  --color-well: color-mix(in srgb, var(--c-panel) 50%, var(--c-bg));
+  --color-field: color-mix(in srgb, var(--c-bg) 85%, black);
+  --color-tab: var(--c-accent);
+  --color-tab-dim: color-mix(in srgb, var(--c-accent) 65%, black);
+  --color-tab-light: color-mix(in srgb, var(--c-accent) 55%, white);
+  --color-glow: var(--c-accent);
+  --color-brass-0: color-mix(in srgb, var(--c-action) 25%, black);
+  --color-brass-1: color-mix(in srgb, var(--c-action) 50%, black);
+  --color-brass-2: color-mix(in srgb, var(--c-action) 75%, black);
+  --color-brass-3: var(--c-action);
+  --color-brass-4: color-mix(in srgb, var(--c-action) 55%, white);
+  --color-bone: var(--c-text);
+  --color-pale: color-mix(in srgb, var(--c-text) 60%, white);
+  --color-steel-1: color-mix(in srgb, var(--c-panel) 88%, var(--c-text));
+  --color-steel-2: color-mix(in srgb, var(--c-text) 35%, var(--c-panel));
+  --color-steel-3: color-mix(in srgb, var(--c-text) 55%, var(--c-panel));
+  --color-violet-1: color-mix(in srgb, var(--c-accent) 35%, var(--c-bg));
+  --ae-line: color-mix(in srgb, var(--c-text) 45%, var(--c-panel));
+  --ae-panel: var(--c-panel);
+  --ae-slot: color-mix(in srgb, var(--c-panel) 65%, var(--c-bg));
+  --ae-track: color-mix(in srgb, var(--c-panel) 45%, var(--c-bg));
+  --ae-shadow: color-mix(in srgb, var(--c-bg) 60%, black);
+  --ae-hilite: color-mix(in srgb, var(--c-accent) 60%, white);
+}
+
+/* News rows in the game panel. */
+.news-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--ae-slot) 70%, transparent);
+  transition: background 160ms var(--ease);
+}
+.news-row:hover:not(:disabled) {
+  background: var(--color-face-hover);
+}
+
+/* Friends activity chips on the Library's main screen. */
+.friend-chip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 170px;
+  max-width: 220px;
+  padding: 6px 10px 6px 6px;
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--ae-slot) 80%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ae-line) 30%, transparent);
+  transition: background 160ms var(--ease);
+}
+.friend-chip:hover:not(:disabled) {
+  background: var(--color-face-hover);
+}
+.friend-chip:disabled {
+  cursor: default;
+}
+.status-dot {
+  position: absolute;
+  left: 34px;
+  top: 32px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid var(--ae-slot);
+  background: #57cbde;
+}
+.status-dot.playing {
+  background: #90ba3c;
+}
+.status-dot.away,
+.status-dot.snooze,
+.status-dot.busy {
+  background: #8f98a0;
+}

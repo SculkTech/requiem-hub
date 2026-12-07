@@ -102,16 +102,48 @@ pub struct UiCfg {
     pub nav_order: Vec<String>,
     /// Side panel buttons you hid (Settings can't be hidden).
     pub nav_hidden: Vec<String>,
+    /// Colours for the "custom" theme.
+    pub custom_colors: ThemeColors,
+}
+
+/// Themes the hub ships with ("custom" uses `UiCfg::custom_colors`).
+pub const THEMES: [&str; 4] = ["requiem", "ae2", "steam", "custom"];
+
+/// The custom theme's five picks, as "#rrggbb".
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct ThemeColors {
+    pub background: String,
+    pub panel: String,
+    pub accent: String,
+    pub action: String,
+    pub text: String,
+}
+impl Default for ThemeColors {
+    fn default() -> Self {
+        Self {
+            background: "#0d0a14".into(),
+            panel: "#42434b".into(),
+            accent: "#8e6ad6".into(),
+            action: "#d0a044".into(),
+            text: "#d6d0bd".into(),
+        }
+    }
+}
+
+fn is_hex_color(s: &str) -> bool {
+    s.len() == 7 && s.starts_with('#') && s[1..].chars().all(|c| c.is_ascii_hexdigit())
 }
 
 /// Every side panel button, in the default order.
-pub const NAV_BUTTONS: [&str; 13] = [
+pub const NAV_BUTTONS: [&str; 14] = [
     "library",
     "market",
     "mods",
     "tools",
     "music",
     "stats",
+    "gallery",
     "browser",
     "community",
     "settings",
@@ -131,6 +163,7 @@ impl Default for UiCfg {
             sidebar_collapsed: false,
             nav_order: NAV_BUTTONS.map(String::from).to_vec(),
             nav_hidden: Vec::new(),
+            custom_colors: ThemeColors::default(),
         }
     }
 }
@@ -213,6 +246,7 @@ pub struct LibraryCfg {
     pub curseforge: CurseForgeCfg,
     pub r2modman: R2modmanCfg,
     pub itch: GogCfg,
+    pub heroic: GogCfg,
     pub folders: Vec<FolderCfg>,
     /// Game ids you marked as favorites (shown with a gear).
     pub favorites: Vec<String>,
@@ -220,6 +254,21 @@ pub struct LibraryCfg {
     pub custom: Vec<CustomGameCfg>,
     /// Game ids you hid from the Library (shown again under Hidden).
     pub hidden: Vec<String>,
+    /// Your launch options per game id (used when the hub starts the game).
+    pub launch: std::collections::BTreeMap<String, LaunchOptsCfg>,
+}
+
+/// Extra launch settings for one game. Only applied when the hub starts it;
+/// Steam's own settings are never changed.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(default)]
+pub struct LaunchOptsCfg {
+    /// Extra arguments, e.g. `-dx11 -skipintro` (quotes group words).
+    pub args: String,
+    /// One `NAME=value` per line (programs the hub starts itself, not Steam games).
+    pub env: String,
+    /// Linux: Proton build folder name for a Windows game you added (empty = Wine).
+    pub proton: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
@@ -310,8 +359,9 @@ impl Default for AppConfig {
     }
 }
 
-const NAV_TABS: [&str; 9] = [
+const NAV_TABS: [&str; 10] = [
     "stats",
+    "gallery",
     "library",
     "market",
     "mods",
@@ -326,6 +376,26 @@ impl AppConfig {
     /// Clamp anything out of range back to a safe value. Returns warnings for the UI.
     pub fn sanitize(&mut self) -> Vec<String> {
         let mut warn = Vec::new();
+        if !THEMES.contains(&self.ui.theme.as_str()) {
+            warn.push(format!(
+                "ui.theme '{}' is unknown; using requiem",
+                self.ui.theme
+            ));
+            self.ui.theme = "requiem".into();
+        }
+        let def = ThemeColors::default();
+        let c = &mut self.ui.custom_colors;
+        for (v, d) in [
+            (&mut c.background, def.background),
+            (&mut c.panel, def.panel),
+            (&mut c.accent, def.accent),
+            (&mut c.action, def.action),
+            (&mut c.text, def.text),
+        ] {
+            if !is_hex_color(v) {
+                *v = d;
+            }
+        }
         let r = &self.market.region;
         if r.len() != 2 || !r.chars().all(|c| c.is_ascii_uppercase()) {
             warn.push(format!(
@@ -412,6 +482,28 @@ impl AppConfig {
             !f.name.is_empty() && !f.path.is_empty() && names.insert(f.name.to_lowercase())
         });
         self.backups.folders.truncate(50);
+        self.library.launch.retain(|id, o| {
+            o.args = o
+                .args
+                .chars()
+                .filter(|c| !c.is_control())
+                .take(500)
+                .collect();
+            o.env = o
+                .env
+                .lines()
+                .filter(|l| crate::launchopts::env_pair(l).is_some())
+                .take(30)
+                .collect::<Vec<_>>()
+                .join("\n");
+            o.proton = o
+                .proton
+                .chars()
+                .filter(|c| !matches!(c, '/' | '\\'))
+                .take(100)
+                .collect();
+            !id.is_empty() && (!o.args.is_empty() || !o.env.is_empty() || !o.proton.is_empty())
+        });
         self.schema_version = SCHEMA_VERSION;
         warn
     }
@@ -566,6 +658,16 @@ mod tests {
         let (cfg, warn) = parse("[market]\nregion = \"usa\"\n");
         assert_eq!(cfg.market.region, "US");
         assert!(!warn.is_empty());
+    }
+
+    #[test]
+    fn bad_theme_and_colors_are_fixed() {
+        let (cfg, _) = parse(
+            "[ui]\ntheme = \"neon\"\n[ui.custom_colors]\naccent = \"red\"\ntext = \"#AABBCC\"\n",
+        );
+        assert_eq!(cfg.ui.theme, "requiem");
+        assert_eq!(cfg.ui.custom_colors.accent, "#8e6ad6");
+        assert_eq!(cfg.ui.custom_colors.text, "#AABBCC");
     }
 
     #[test]

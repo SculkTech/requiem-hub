@@ -11,6 +11,7 @@ const STORE: Record<string, string> = {
   prism: "Minecraft",
   modrinth: "Minecraft",
   itch: "itch.io",
+  heroic: "Heroic",
   standalone: "Added by you",
 };
 const hrs = (m: number) => (m < 60 ? `${m} min` : `${Math.round(m / 60).toLocaleString()} h`);
@@ -88,11 +89,7 @@ export function Stats({ games }: { games: Game[] }) {
       <div className="grid gap-3 xl:grid-cols-[1fr_1.4fr]">
         <section className="terminal solid flex flex-col gap-3 p-4" aria-label="Playtime by store">
           <div className="side-label">By store</div>
-          <Bars
-            rows={[...s.byStore.entries()]
-              .sort((a, b) => b[1] - a[1])
-              .map(([k, m]) => ({ key: k, label: k, minutes: m }))}
-          />
+          <Bars rows={[...s.byStore.entries()].sort((a, b) => b[1] - a[1]).map(([k, m]) => ({ key: k, label: k, minutes: m }))} />
           <div className="side-label mt-2">Played lately</div>
           <ul className="flex flex-col gap-1 text-[12px]">
             {[...s.recent]

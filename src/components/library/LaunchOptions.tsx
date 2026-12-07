@@ -1,0 +1,87 @@
+import { useEffect, useState } from "react";
+import type { Game, LaunchOpts } from "../../lib/types";
+import { protonList, type ProtonInfo } from "../../lib/backend";
+import { SmallButton } from "../Slab";
+
+const EMPTY: LaunchOpts = { args: "", env: "", proton: "" };
+
+/** Extra arguments, environment variables and (Linux) Proton for one game. Used only when the hub starts it. */
+export function LaunchOptions({ game, opts, onSave, os }: { game: Game; opts?: LaunchOpts; onSave: (o: LaunchOpts | null) => void; os: string }) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<LaunchOpts>(opts ?? EMPTY);
+  const [proton, setProton] = useState<ProtonInfo | null>(null);
+  useEffect(() => setDraft(opts ?? EMPTY), [opts, game.id]);
+  const steam = game.source === "steam";
+  const exe = game.launch.type === "exec" && /\.exe$/i.test(game.launch.exe);
+  const linux = os !== "windows";
+  useEffect(() => {
+    if (open && linux && !proton)
+      protonList()
+        .then(setProton)
+        .catch(() => setProton({ protons: [], steamPicks: {} }));
+  }, [open, linux, proton]);
+  const set = (k: keyof LaunchOpts, v: string) => setDraft((d) => ({ ...d, [k]: v }));
+  const changed = JSON.stringify(draft) !== JSON.stringify(opts ?? EMPTY);
+  const active = opts && (opts.args || opts.env || opts.proton);
+  const steamPick = steam ? proton?.steamPicks[game.nativeId] : undefined;
+
+  if (game.source === "r2modman") return null;
+  return (
+    <section className="flex flex-col gap-2" aria-label="Launch options">
+      <button type="button" className="flex items-center justify-between text-left" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <span className="side-label">Launch options{active ? " · on" : ""}</span>
+        <span className="text-[11px] text-steel-3">{open ? "Hide" : "Edit"}</span>
+      </button>
+      {open && (
+        <div className="flex flex-col gap-2 text-[12px]">
+          <label className="text-steel-3">
+            Extra arguments
+            <input className="field mt-1 block w-full" value={draft.args} onChange={(e) => set("args", e.target.value)} placeholder="-dx11 -skipintro" spellCheck={false} />
+          </label>
+          {steam ? (
+            <p className="text-[11px] text-steel-3">
+              Passed to the game through Steam when you press PLAY here. Steam&apos;s own launch options aren&apos;t changed.
+              {linux && (
+                <>
+                  {" "}
+                  Proton for Steam games is picked in Steam (right-click the game → Properties → Compatibility)
+                  {steamPick ? `; it's set to ${steamPick}.` : "; it's on Steam's default."}
+                </>
+              )}
+            </p>
+          ) : (
+            <label className="text-steel-3">
+              Environment variables (one NAME=value per line)
+              <textarea
+                className="field mt-1 block h-16 w-full font-mono text-[11px]"
+                value={draft.env}
+                onChange={(e) => set("env", e.target.value)}
+                placeholder={linux ? "DXVK_HUD=fps\nPROTON_ENABLE_WAYLAND=1" : "SOME_SETTING=1"}
+                spellCheck={false}
+              />
+            </label>
+          )}
+          {linux && exe && (
+            <label className="text-steel-3">
+              Run with
+              <select className="field mt-1 block w-full" value={draft.proton} onChange={(e) => set("proton", e.target.value)}>
+                <option value="">Wine (default)</option>
+                {(proton?.protons ?? []).map((p) => (
+                  <option key={p.name} value={p.name}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <div className="flex gap-2">
+            <SmallButton disabled={!changed} onClick={() => onSave(draft.args || draft.env || draft.proton ? draft : null)}>
+              Save
+            </SmallButton>
+            {active && <SmallButton onClick={() => onSave(null)}>Clear</SmallButton>}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

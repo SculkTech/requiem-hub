@@ -1,11 +1,27 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { applyTheme, THEMES } from "../lib/theme";
 import type { AppConfig, SystemInfo } from "../lib/types";
-import { dockLog, backupFolderAdd, backupFolderRemove, backupRun, backupTargetPick, errorText, type BackupReport } from "../lib/backend";
+import {
+  updateCheck,
+  updateInstall,
+  type UpdateInfo,
+  steamKeySet,
+  steamKeyStatus,
+  openInHubLink,
+  dockLog,
+  backupFolderAdd,
+  backupFolderRemove,
+  backupRun,
+  backupTargetPick,
+  errorText,
+  type BackupReport,
+} from "../lib/backend";
 import { PageHeader, PlayButton, RowButton, SmallButton, Toggle } from "../components/Slab";
 
-type Cat = "general" | "library" | "backups" | "browser" | "market" | "discord" | "about";
+type Cat = "general" | "appearance" | "library" | "backups" | "browser" | "market" | "discord" | "about";
 const CATS: { id: Cat; label: string }[] = [
   { id: "general", label: "General" },
+  { id: "appearance", label: "Appearance" },
   { id: "library", label: "Library" },
   { id: "backups", label: "Backups" },
   { id: "browser", label: "Browser" },
@@ -13,6 +29,8 @@ const CATS: { id: Cat; label: string }[] = [
   { id: "discord", label: "Discord" },
   { id: "about", label: "About" },
 ];
+
+const DEFAULT_COLORS = { background: "#0d0a14", panel: "#42434b", accent: "#8e6ad6", action: "#d0a044", text: "#d6d0bd" };
 
 export function Settings({
   config,
@@ -36,6 +54,10 @@ export function Settings({
   const [draft, setDraft] = useState<AppConfig>(config);
   const [saved, setSaved] = useState<string>("");
   const dirty = JSON.stringify(draft) !== JSON.stringify(config);
+
+  // Preview the theme while picking; leaving Settings unsaved puts the saved one back.
+  useEffect(() => applyTheme(draft.ui), [draft.ui]);
+  useEffect(() => () => applyTheme(config.ui), [config.ui]);
 
   const set = <K extends keyof AppConfig>(k: K, v: Partial<AppConfig[K]>) => setDraft((d) => ({ ...d, [k]: { ...(d[k] as object), ...v } }));
 
@@ -111,6 +133,53 @@ export function Settings({
               </dl>
             </>
           )}
+          {cat === "appearance" && (
+            <>
+              <div className="side-label">Theme</div>
+              <div className="grid max-w-xl grid-cols-2 gap-2">
+                {THEMES.map((t) => (
+                  <RowButton key={t.id} arrow={false} selected={draft.ui.theme === t.id} onClick={() => set("ui", { theme: t.id })}>
+                    <span className="flex flex-col items-start">
+                      <span>{t.label}</span>
+                      <span className="text-[11px] normal-case text-steel-3">{t.hint}</span>
+                    </span>
+                  </RowButton>
+                ))}
+              </div>
+              {draft.ui.theme === "custom" && (
+                <>
+                  <div className="side-label mt-6">Your colours</div>
+                  <div className="grid max-w-md grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 text-[13px]">
+                    {(
+                      [
+                        ["background", "Background"],
+                        ["panel", "Panels and buttons"],
+                        ["accent", "Accent (tabs, highlights)"],
+                        ["action", "Main action (PLAY)"],
+                        ["text", "Text"],
+                      ] as const
+                    ).map(([k, label]) => (
+                      <label key={k} className="contents">
+                        <span>{label}</span>
+                        <input
+                          type="color"
+                          className="h-8 w-14 cursor-pointer rounded border border-steel-2 bg-transparent"
+                          value={draft.ui.custom_colors[k]}
+                          onChange={(e) => set("ui", { custom_colors: { ...draft.ui.custom_colors, [k]: e.target.value } })}
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  <div className="mt-3 w-48">
+                    <SmallButton className="w-full" onClick={() => set("ui", { custom_colors: { ...DEFAULT_COLORS } })}>
+                      Reset colours
+                    </SmallButton>
+                  </div>
+                </>
+              )}
+              <p className="mt-6 max-w-xl text-[12px] text-steel-3">Changes show right away. Press Done to keep them.</p>
+            </>
+          )}
           {cat === "library" && (
             <>
               <Toggle
@@ -136,6 +205,7 @@ export function Settings({
                   onChange={(e) => setDraft((d) => ({ ...d, library: { ...d.library, steam: { ...d.library.steam, userdata_id: e.target.value.replace(/\D/g, "") } } }))}
                 />
               </label>
+              <SteamKey os={sys.os} />
             </>
           )}
           {cat === "library" && (
@@ -145,6 +215,12 @@ export function Settings({
                 checked={draft.library.gog.enabled}
                 onChange={(v) => setDraft((d) => ({ ...d, library: { ...d.library, gog: { enabled: v } } }))}
                 hint="GOG Galaxy's games, including games you added to Galaxy yourself. Read-only."
+              />
+              <Toggle
+                label="Read my Heroic library"
+                checked={draft.library.heroic?.enabled ?? true}
+                onChange={(v) => setDraft((d) => ({ ...d, library: { ...d.library, heroic: { enabled: v } } }))}
+                hint="Epic, GOG and Amazon games installed with Heroic Games Launcher (normal or Flatpak). PLAY starts them through Heroic."
               />
             </div>
           )}
@@ -252,6 +328,7 @@ export function Settings({
               <dd className="break-all font-mono text-[11px]">{sys.configPath}</dd>
             </dl>
           )}
+          {cat === "about" && <Updates />}
         </div>
       </div>
     </div>
@@ -333,6 +410,96 @@ function Backups({ config, onConfig }: { config: AppConfig; onConfig: (c: AppCon
         </div>
       )}
       {problem && <div className="text-[#e0a050]">{problem}</div>}
+    </div>
+  );
+}
+
+/** Your Steam Web API key, for achievements and friends' activity. Saved in the system password store; the page never sees it again. */
+function SteamKey({ os }: { os: string }) {
+  const [saved, setSaved] = useState<boolean | null>(null);
+  const [text, setText] = useState("");
+  const [note, setNote] = useState("");
+  useEffect(() => {
+    steamKeyStatus()
+      .then(setSaved)
+      .catch(() => setSaved(false));
+  }, []);
+  const store = (k: string) =>
+    steamKeySet(k)
+      .then((ok) => {
+        setSaved(ok);
+        setText("");
+        setNote(ok ? "Key saved." : "Key removed.");
+      })
+      .catch((e) => setNote(errorText(e)));
+  return (
+    <div className="mt-6 max-w-xl">
+      <div className="side-label">Steam Web API key</div>
+      <p className="text-[12px] text-steel-3">
+        Turns on achievements and friends&apos; activity. Get a free key at{" "}
+        <button type="button" className="underline hover:text-bone" onClick={() => openInHubLink("https://steamcommunity.com/dev/apikey")}>
+          steamcommunity.com/dev/apikey
+        </button>{" "}
+        (any domain name works, like &quot;localhost&quot;). It&apos;s kept in {os === "windows" ? "Windows Credential Manager" : "your system keyring"}, never in a file. Your
+        Steam profile&apos;s game details and friends list need to be visible to friends or the public.
+      </p>
+      <div className="mt-2 flex items-center gap-2">
+        <input
+          className="field w-[320px]"
+          type="password"
+          autoComplete="off"
+          placeholder={saved ? "A key is saved (type to replace it)" : "Paste your key"}
+          value={text}
+          onChange={(e) => setText(e.target.value.trim())}
+        />
+        <SmallButton disabled={text.length === 0} onClick={() => store(text)}>
+          Save key
+        </SmallButton>
+        {saved && <SmallButton onClick={() => store("")}>Remove</SmallButton>}
+      </div>
+      {note && <div className="mt-1 text-[11px] text-steel-3">{note}</div>}
+    </div>
+  );
+}
+
+/** Check GitHub for a newer signed release and install it (the hub restarts). */
+function Updates() {
+  const [info, setInfo] = useState<UpdateInfo | null>(null);
+  const [busy, setBusy] = useState<"" | "check" | "install">("");
+  const [note, setNote] = useState("");
+  const check = () => {
+    setBusy("check");
+    setNote("");
+    updateCheck()
+      .then((i) => {
+        setInfo(i);
+        if (!i.available) setNote("You're on the newest version.");
+      })
+      .catch((e) => setNote(errorText(e)))
+      .finally(() => setBusy(""));
+  };
+  const install = () => {
+    setBusy("install");
+    setNote("Downloading and checking the update's signature… the hub restarts when it's done.");
+    updateInstall()
+      .catch((e) => setNote(errorText(e)))
+      .finally(() => setBusy(""));
+  };
+  return (
+    <div className="mt-6 max-w-xl">
+      <div className="side-label">Updates</div>
+      <div className="flex items-center gap-2">
+        <SmallButton disabled={busy !== ""} onClick={check}>
+          {busy === "check" ? "Checking…" : "Check for updates"}
+        </SmallButton>
+        {info?.available && (
+          <PlayButton disabled={busy !== ""} onClick={install}>
+            Install v{info.available}
+          </PlayButton>
+        )}
+      </div>
+      {info?.notes && info.available && <p className="mt-2 whitespace-pre-line text-[12px] text-steel-3">{info.notes}</p>}
+      {note && <p className="mt-2 text-[12px] text-steel-3">{note}</p>}
     </div>
   );
 }

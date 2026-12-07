@@ -1,7 +1,9 @@
 name: build
 
-# Push a tag like v0.1.0 to make a draft release with installers for Windows and Linux.
-# Or run it by hand from the Actions tab to just get the files as downloads.
+# Run it by hand from the Actions tab (or push a v* tag). It always uploads the
+# installers as run artifacts. When the TAURI_SIGNING_PRIVATE_KEY secret is set,
+# it also publishes a signed GitHub release "v<version>" with latest.json, which
+# is what the hub's "Check for updates" reads.
 on:
   push:
     tags: ["v*"]
@@ -19,6 +21,8 @@ jobs:
           - platform: ubuntu-22.04 # oldest supported glibc, so the .deb/.AppImage run on older distros too
             args: "--bundles deb,appimage,rpm"
     runs-on: ${{ matrix.platform }}
+    env:
+      HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
     steps:
       - uses: actions/checkout@v5
       - name: Linux build packages
@@ -32,22 +36,25 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with: { workspaces: "./src-tauri -> target" }
       - run: npm ci
-      - name: Build and attach to a draft release (tags only)
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Build, sign and publish the release (when the update key is set)
+        if: env.HAS_KEY == 'true'
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: "Requiem Hub ${{ github.ref_name }}"
-          releaseDraft: true
+          tagName: v__VERSION__
+          releaseName: "Requiem Hub v__VERSION__"
+          releaseBody: "Install the file for your system, or press Check for updates in the hub (Settings > About)."
+          releaseDraft: false
           prerelease: false
-          args: ${{ matrix.args }}
-      - name: Build only (manual run)
-        if: "!startsWith(github.ref, 'refs/tags/')"
+          includeUpdaterJson: true
+          args: ${{ matrix.args }} --config src-tauri/tauri.updater.conf.json
+      - name: Build only (no update key yet)
+        if: env.HAS_KEY != 'true'
         run: npx tauri build ${{ matrix.args }}
       - name: Upload installers
-        if: "!startsWith(github.ref, 'refs/tags/')"
         uses: actions/upload-artifact@v6
         with:
           name: requiem-hub-${{ matrix.platform }}

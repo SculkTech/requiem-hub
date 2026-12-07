@@ -17,8 +17,9 @@ export const DEFAULT_CONFIG: AppConfig = {
     nav_default: "library",
     discord_width: 420,
     sidebar_collapsed: false,
-    nav_order: ["library", "market", "mods", "tools", "music", "stats", "browser", "community", "settings", "discord", "pop", "full", "couch"],
+    nav_order: ["library", "market", "mods", "tools", "music", "stats", "gallery", "browser", "community", "settings", "discord", "pop", "full", "couch"],
     nav_hidden: [],
+    custom_colors: { background: "#0d0a14", panel: "#42434b", accent: "#8e6ad6", action: "#d0a044", text: "#d6d0bd" },
   },
   library: {
     steam: { enabled: true, root_override: "", userdata_id: "" },
@@ -26,9 +27,11 @@ export const DEFAULT_CONFIG: AppConfig = {
     curseforge: { enabled: true, instances_dir: "" },
     r2modman: { enabled: true, data_dir: "" },
     itch: { enabled: true },
+    heroic: { enabled: true },
     folders: [],
     favorites: [],
     custom: [],
+    launch: {},
     hidden: [],
   },
   tools: {},
@@ -382,4 +385,111 @@ export async function r2modmanUpdates(gameId: string): Promise<ModUpdate[]> {
 export async function packUpdate(gameId: string): Promise<[string, string] | null> {
   if (!inTauri()) return null;
   return invoke<[string, string] | null>("pack_update", { gameId }).catch(() => null);
+}
+
+// ---------- Steam Web API ----------
+export type NewsItem = { title: string; url: string | null; date: number; feed: string; summary: string };
+export type Achievement = { name: string; description: string; icon: string | null; unlocked: boolean; unlockedAt: number };
+export type Achievements = { total: number; unlocked: number; items: Achievement[] };
+export type Friend = { name: string; avatar: string | null; game: string | null; gameId: string | null; status: string; profile: string | null };
+
+export async function steamNews(appId: string): Promise<NewsItem[]> {
+  if (!inTauri())
+    return [
+      {
+        title: "Patch 1.5.2: performance and bug fixes",
+        url: null,
+        date: Date.now() / 1000 - 86400 * 2,
+        feed: "Community Announcements",
+        summary: "Fixed a crash when loading old saves. Pawns path around fire faster. Many small fixes.",
+      },
+      {
+        title: "Roadmap for next year",
+        url: null,
+        date: Date.now() / 1000 - 86400 * 20,
+        feed: "Community Announcements",
+        summary: "Here's what we're working on: new biomes, better modding tools and more.",
+      },
+    ];
+  return invoke<NewsItem[]>("steam_news", { appId });
+}
+export async function steamAchievements(appId: string): Promise<Achievements> {
+  if (!inTauri())
+    return {
+      total: 4,
+      unlocked: 2,
+      items: [
+        { name: "Colonist", description: "Survive one year.", icon: null, unlocked: true, unlockedAt: Date.now() / 1000 - 3600 },
+        { name: "Tamer", description: "Tame an animal.", icon: null, unlocked: true, unlockedAt: Date.now() / 1000 - 86400 },
+        { name: "Spaceship", description: "Launch the ship.", icon: null, unlocked: false, unlockedAt: 0 },
+        { name: "Hidden achievement", description: "Hidden achievement", icon: null, unlocked: false, unlockedAt: 0 },
+      ],
+    };
+  return invoke<Achievements>("steam_achievements", { appId });
+}
+export async function steamFriends(): Promise<Friend[]> {
+  if (!inTauri())
+    return [
+      { name: "MaliceRising", avatar: null, game: "RimWorld", gameId: "294100", status: "online", profile: null },
+      { name: "DukeOFools", avatar: null, game: "Deep Rock Galactic", gameId: "548430", status: "online", profile: null },
+      { name: "iago1097", avatar: null, game: null, gameId: null, status: "away", profile: null },
+    ];
+  return invoke<Friend[]>("steam_friends");
+}
+export async function steamKeyStatus(): Promise<boolean> {
+  if (!inTauri()) return true;
+  return invoke<boolean>("steam_key_status");
+}
+export async function steamKeySet(key: string): Promise<boolean> {
+  if (!inTauri()) return key.length > 0;
+  return invoke<boolean>("steam_key_set", { key });
+}
+
+/** Ask the hub to open a link in its own Browser tab (or the system browser, per Settings). */
+export function openInHubLink(url: string) {
+  window.dispatchEvent(new CustomEvent("hub-open", { detail: url }));
+}
+
+// ---------- screenshots ----------
+export type Shot = { path: string; thumb: string | null; taken: number };
+export type ShotGroup = { appId: string; title: string; gameId: string | null; dir: string; shots: Shot[] };
+export async function screenshotsList(): Promise<ShotGroup[]> {
+  if (!inTauri()) {
+    const pic = (n: number) => `https://picsum.photos/seed/rq${n}/1280/720`;
+    const mk = (seed: number, count: number) => Array.from({ length: count }, (_, i) => ({ path: pic(seed + i), thumb: null, taken: Date.now() / 1000 - (seed + i) * 3600 }));
+    return [
+      { appId: "294100", title: "RimWorld", gameId: "steam:294100", dir: "", shots: mk(1, 7) },
+      { appId: "548430", title: "Deep Rock Galactic", gameId: "steam:548430", dir: "", shots: mk(20, 3) },
+      { appId: "1234567890", title: "", gameId: null, dir: "", shots: mk(40, 2) },
+    ];
+  }
+  return invoke<ShotGroup[]>("screenshots_list");
+}
+export async function screenshotsOpenFolder(dir: string): Promise<void> {
+  if (!inTauri()) return;
+  return invoke("screenshots_open_folder", { dir });
+}
+
+export type ProtonInfo = { protons: { name: string; path: string }[]; steamPicks: Record<string, string> };
+export async function protonList(): Promise<ProtonInfo> {
+  if (!inTauri())
+    return {
+      protons: [
+        { name: "GE-Proton10-25", path: "" },
+        { name: "Proton 10.0", path: "" },
+      ],
+      steamPicks: { "294100": "proton_experimental" },
+    };
+  return invoke<ProtonInfo>("proton_list");
+}
+
+// ---------- self-update ----------
+export type UpdateInfo = { current: string; available: string | null; notes: string | null };
+export async function updateCheck(): Promise<UpdateInfo> {
+  if (!inTauri()) return { current: "0.0.17", available: null, notes: null };
+  return invoke<UpdateInfo>("update_check");
+}
+export async function updateInstall(): Promise<void> {
+  if (!inTauri()) return;
+  return invoke("update_install");
 }

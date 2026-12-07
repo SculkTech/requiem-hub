@@ -12,6 +12,7 @@ pub enum SourceKind {
     Modrinth,
     R2modman,
     Itch,
+    Heroic,
     Standalone,
     Modtool,
 }
