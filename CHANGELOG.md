@@ -12,6 +12,12 @@ Each GitHub release shows its own section from this file.
 - **Screenshots by game**: sort games by most pictures or by name, and the All view groups pictures under each game. "Share to Discord" copies the picture and opens the Discord panel so you can paste it into a chat.
 - **Controller navigation**: move around the whole hub with the D-pad or left stick, A to press, B to go back, LB/RB to switch screens, right stick to scroll, Start for couch mode.
 - **Restore a settings backup** (Settings → Backups): put back your hub settings and collections from a backup. Your current settings are kept in a "before-restore" folder first.
+- **Mod profiles**: save an r2modman profile's or CurseForge pack's mods under a name ("Co-op", "Vanilla+") and switch between them. Switching saves the current setup first.
+- **Mod Organizer, Wabbajack and Nolvus** (Mods → Mod Organizer): Nolvus and Mod Organizer setups are found by themselves, and you can add a Wabbajack list. Play starts SKSE (or any program set up in Mod Organizer) through Mod Organizer. Pick the list's .wabbajack file to see how much is downloaded and installed.
+- **Load order and warnings** for Skyrim, Fallout, Oblivion and Starfield: each plugin with warnings for missing masters, masters loading too late, and what LOOT's masterlist says (dirty plugins, mods that don't work together, missing patches). "Sort with LOOT" opens LOOT on the game. Mod Organizer setups also list which mods replace each other's files.
+- **Mod update checks**: Minecraft packs get a "Check mods" button that asks Modrinth for newer versions, missing required mods and clashing mods. Mod Organizer setups check Nexus Mods (add your own Nexus key in Settings → Library).
+- **Proton or Wine per game** (Linux): Windows games you added can run with any Proton or Wine build (system, Lutris or Bottles), each in its own prefix.
+- **Import Steam collections**: copy your Steam collections into the hub (Library → Collections → Import from Steam). Steam's own files are only read.
 
 ## v0.0.33
 

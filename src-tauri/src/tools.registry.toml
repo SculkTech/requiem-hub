@@ -143,3 +143,32 @@ name = "ProtonUp-Qt (Proton versions)"
 kind = "utility"
 os = { windows = false, linux = true }
 linux = { flatpak_ids = ["net.davidotek.pupgui2"], desktop_ids = ["net.davidotek.pupgui2.desktop"], paths = ["~/Applications/ProtonUp-Qt*.AppImage"], exec = ["protonup-qt"] }
+
+[[tool]]
+id = "mod_organizer"
+name = "Mod Organizer 2"
+kind = "mod_manager"
+os = { windows = true, linux = false, linux_note = "Windows only (some run it through Proton)." }
+windows = { registry_display_names = ["Mod Organizer 2", "Mod Organizer"], paths = ['%PROGRAMFILES%\Mod Organizer 2\ModOrganizer.exe', 'C:\Modding\MO2\ModOrganizer.exe'] }
+
+[[tool]]
+id = "loot"
+name = "LOOT (load order)"
+kind = "utility"
+os = { windows = true, linux = true }
+windows = { registry_display_names = ["LOOT"], paths = ['%PROGRAMFILES%\LOOT\LOOT.exe', '%LOCALAPPDATA%\Programs\LOOT\LOOT.exe'] }
+linux = { flatpak_ids = ["io.github.loot.loot"], desktop_ids = ["io.github.loot.loot.desktop"] }
+
+[[tool]]
+id = "wabbajack"
+name = "Wabbajack"
+kind = "mod_manager"
+os = { windows = true, linux = false, linux_note = "Windows only." }
+windows = { paths = ['C:\Wabbajack\Wabbajack.exe', '%USERPROFILE%\Wabbajack\Wabbajack.exe'] }
+
+[[tool]]
+id = "nolvus_dashboard"
+name = "Nolvus Dashboard"
+kind = "launcher"
+os = { windows = true, linux = false, linux_note = "Windows only." }
+windows = { registry_display_names = ["Nolvus Dashboard"], paths = ['C:\Nolvus\Nolvus Dashboard.exe'] }

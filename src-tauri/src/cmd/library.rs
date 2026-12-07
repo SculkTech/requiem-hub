@@ -386,32 +386,49 @@ fn launch_game(
             "Couldn't find Steam to pass your launch options to.",
         ));
     }
-    let prefix;
     let roots = steam::candidate_roots(&cfg.library.steam.root_override);
-    let proton = match (&game.launch, opts.proton.is_empty(), cfg!(windows)) {
+    let runner_path;
+    let runner = match (&game.launch, opts.proton.is_empty(), cfg!(windows)) {
         (LaunchSpec::Exec { .. }, false, false) => {
-            let script = launchopts::protons(
+            let pick = launchopts::protons(
                 &roots,
                 &steam::library_dirs(&cfg.library.steam.root_override),
             )
             .into_iter()
+            .chain(launchopts::wines(app.path().home_dir().ok().as_deref()))
             .find(|p| p.name == opts.proton)
-            .map(|p| std::path::PathBuf::from(p.path))
             .ok_or_else(|| {
                 err(
                     "NOT_FOUND",
                     format!(
-                        "{} isn't installed any more. Pick another Proton.",
+                        "{} isn't installed any more. Pick another one.",
                         opts.proton
                     ),
                 )
             })?;
-            let client = roots
-                .first()
-                .cloned()
-                .ok_or_else(|| err("NOT_FOUND", "Proton needs Steam installed."))?;
-            prefix = (script, proton_prefix(app, &game.id)?, client);
-            Some((prefix.0.as_path(), prefix.1.as_path(), prefix.2.as_path()))
+            let prefix = proton_prefix(app, &game.id)?;
+            if pick.wine {
+                runner_path = (
+                    std::path::PathBuf::from(pick.path),
+                    prefix.join("pfx"),
+                    std::path::PathBuf::new(),
+                );
+                Some(launchopts::Runner::Wine {
+                    bin: &runner_path.0,
+                    prefix: &runner_path.1,
+                })
+            } else {
+                let client = roots
+                    .first()
+                    .cloned()
+                    .ok_or_else(|| err("NOT_FOUND", "Proton needs Steam installed."))?;
+                runner_path = (std::path::PathBuf::from(pick.path), prefix, client);
+                Some(launchopts::Runner::Proton {
+                    script: &runner_path.0,
+                    compat: &runner_path.1,
+                    client: &runner_path.2,
+                })
+            }
         }
         _ => None,
     };
@@ -420,7 +437,7 @@ fn launch_game(
         is_steam.then_some(game.native_id.as_str()),
         opts,
         steam_cmd,
-        proton,
+        runner,
     );
     let pid = match &p.spec {
         LaunchSpec::Uri { uri } => open_uri(app, uri).map(|_| None),
@@ -491,15 +508,18 @@ pub(crate) struct ProtonInfo {
 }
 
 #[tauri::command]
-pub(crate) async fn proton_list(hub: State<'_, Hub>) -> CmdResult<ProtonInfo> {
+pub(crate) async fn proton_list(app: AppHandle, hub: State<'_, Hub>) -> CmdResult<ProtonInfo> {
     let root_override = hub.cfg().library.steam.root_override;
+    let home = app.path().home_dir().ok();
     tauri::async_runtime::spawn_blocking(move || {
         let roots = steam::candidate_roots(&root_override);
         ProtonInfo {
             protons: if cfg!(windows) {
                 Vec::new()
             } else {
-                launchopts::protons(&roots, &steam::library_dirs(&root_override))
+                let mut v = launchopts::protons(&roots, &steam::library_dirs(&root_override));
+                v.extend(launchopts::wines(home.as_deref()));
+                v
             },
             steam_picks: roots
                 .first()

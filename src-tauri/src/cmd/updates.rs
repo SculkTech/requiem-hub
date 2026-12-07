@@ -76,3 +76,34 @@ async fn curseforge_update(g: Game) -> CmdResult<Option<(String, String)>> {
     .map_err(|e| err("IO", e.to_string()))?
     .map_err(|e: String| err("NETWORK", e))
 }
+
+/// Minecraft pack check through Modrinth: mod updates, missing required mods and clashes.
+#[tauri::command]
+pub(crate) async fn mod_check(app: AppHandle, game_id: String) -> CmdResult<modcheck::ModCheck> {
+    let g = find_game(&app.state::<Hub>(), &game_id)?;
+    if !minecraft::is_minecraft(&g) {
+        return Ok(modcheck::ModCheck::default());
+    }
+    let (mc, loader) = g
+        .subtitle
+        .as_deref()
+        .and_then(modcheck::version_and_loader)
+        .ok_or_else(|| {
+            err(
+                "NOT_FOUND",
+                "This pack doesn't say its Minecraft version and loader.",
+            )
+        })?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let dir = minecraft::mods_dir(&g).ok_or("This pack has no mods folder.")?;
+        let mods: Vec<_> = minecraft::list_mods(&g)
+            .into_iter()
+            .filter(|m| m.enabled)
+            .map(|m| (m.file.clone(), m.name, dir.join(&m.file)))
+            .collect();
+        modcheck::check(&mods, &mc, &loader)
+    })
+    .await
+    .map_err(|e| err("IO", e.to_string()))?
+    .map_err(|e| err("NETWORK", e))
+}

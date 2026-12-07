@@ -29,6 +29,8 @@ arboard = { version = "3", default-features = false, features = ["image-data", "
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 trash = "5"
 lofty = "0.26"
+sha1 = "0.10"
+serde_yaml = "0.9"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56.0"

@@ -5,7 +5,7 @@ import { SmallButton } from "../Slab";
 
 const EMPTY: LaunchOpts = { args: "", env: "", proton: "" };
 
-/** Extra arguments, environment variables and (Linux) Proton for one game. Used only when the hub starts it. */
+/** Extra arguments, environment variables and (Linux) Proton or Wine for one game. Used only when the hub starts it. */
 export function LaunchOptions({ game, opts, onSave, os }: { game: Game; opts?: LaunchOpts; onSave: (o: LaunchOpts | null) => void; os: string }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<LaunchOpts>(opts ?? EMPTY);
@@ -65,13 +65,23 @@ export function LaunchOptions({ game, opts, onSave, os }: { game: Game; opts?: L
             <label className="text-steel-3">
               Run with
               <select className="field mt-1 block w-full" value={draft.proton} onChange={(e) => set("proton", e.target.value)}>
-                <option value="">Wine (default)</option>
-                {(proton?.protons ?? []).map((p) => (
-                  <option key={p.name} value={p.name}>
-                    {p.name}
-                  </option>
-                ))}
+                <option value="">How your system opens .exe files</option>
+                {[false, true].map((wine) => {
+                  const list = (proton?.protons ?? []).filter((p) => p.wine === wine);
+                  return (
+                    list.length > 0 && (
+                      <optgroup key={String(wine)} label={wine ? "Wine" : "Proton"}>
+                        {list.map((p) => (
+                          <option key={p.name} value={p.name}>
+                            {p.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )
+                  );
+                })}
               </select>
+              <span className="mt-1 block text-[11px]">Each game gets its own Windows folder (prefix), so settings don't mix between games.</span>
             </label>
           )}
           <div className="flex gap-2">

@@ -180,6 +180,90 @@ fn pack_update_from(list: &[Value], installed_id: &str) -> Option<(String, Strin
     Some((installed, name(newest)))
 }
 
+// ---------- Nexus Mods (Mod Organizer / Wabbajack setups) ----------
+
+fn nexus_get(path: &str, key: &str) -> Result<Value, String> {
+    ureq::get(&format!("https://api.nexusmods.com/v1{path}"))
+        .header("apikey", key)
+        .header("Application-Name", "RequiemHub")
+        .header("Application-Version", env!("CARGO_PKG_VERSION"))
+        .header("User-Agent", UA)
+        .call()
+        .map_err(|e| match e {
+            ureq::Error::StatusCode(401 | 403) => {
+                "Nexus Mods didn't accept the API key.".to_string()
+            }
+            ureq::Error::StatusCode(429) => {
+                "Nexus Mods says to slow down; try again in an hour.".to_string()
+            }
+            e => format!("Couldn't reach Nexus Mods ({e})"),
+        })?
+        .body_mut()
+        .read_json::<Value>()
+        .map_err(|e| e.to_string())
+}
+
+/// Updates for Nexus mods. First what Mod Organizer itself noted in meta.ini (free),
+/// then with your key: one call per game for mods changed in the last month, and a
+/// look-up of only those (at most 60, to stay well inside Nexus' limits).
+pub fn nexus_updates(mods: &[crate::mo2::NexusMod], key: Option<&str>) -> Vec<ModUpdate> {
+    let mut out: Vec<ModUpdate> = Vec::new();
+    let push = |out: &mut Vec<ModUpdate>, m: &crate::mo2::NexusMod, latest: &str| {
+        if !latest.is_empty()
+            && latest != m.version
+            && newer(latest, &m.version)
+            && !out.iter().any(|u| u.file == m.name)
+        {
+            out.push(ModUpdate {
+                file: m.name.clone(),
+                name: m.name.clone(),
+                installed: m.version.clone(),
+                latest: latest.to_string(),
+            });
+        }
+    };
+    for m in mods {
+        push(&mut out, m, &m.newest);
+    }
+    if let Some(key) = key {
+        let mut budget = 60;
+        let mut by_game: HashMap<String, Vec<&crate::mo2::NexusMod>> = HashMap::new();
+        for m in mods {
+            by_game
+                .entry(crate::mo2::nexus_domain(&m.game))
+                .or_default()
+                .push(m);
+        }
+        for (domain, list) in by_game {
+            if domain.is_empty() {
+                continue;
+            }
+            let Ok(Value::Array(changed)) =
+                nexus_get(&format!("/games/{domain}/mods/updated.json?period=1m"), key)
+            else {
+                continue;
+            };
+            let ids: std::collections::HashSet<u64> = changed
+                .iter()
+                .filter_map(|c| c.get("mod_id")?.as_u64())
+                .collect();
+            for m in list.into_iter().filter(|m| ids.contains(&m.mod_id)) {
+                if budget == 0 {
+                    break;
+                }
+                budget -= 1;
+                if let Ok(v) = nexus_get(&format!("/games/{domain}/mods/{}.json", m.mod_id), key) {
+                    if let Some(latest) = v.get("version").and_then(Value::as_str) {
+                        push(&mut out, m, latest);
+                    }
+                }
+            }
+        }
+    }
+    out.sort_by_key(|u| u.name.to_lowercase());
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -194,6 +278,27 @@ mod tests {
         assert_eq!(cf_update_from(&v, 9, "Pack 2.0"), None);
     }
     use serde_json::json;
+
+    #[test]
+    fn nexus_updates_from_meta_ini() {
+        let m = |name: &str, v: &str, n: &str| crate::mo2::NexusMod {
+            name: name.into(),
+            game: "SkyrimSE".into(),
+            mod_id: 1,
+            version: v.into(),
+            newest: n.into(),
+        };
+        let u = nexus_updates(
+            &[
+                m("SkyUI", "5.1", "5.2"),
+                m("Same", "1.0", "1.0"),
+                m("Unknown", "2.0", ""),
+            ],
+            None,
+        );
+        assert_eq!(u.len(), 1);
+        assert_eq!((u[0].name.as_str(), u[0].latest.as_str()), ("SkyUI", "5.2"));
+    }
 
     #[test]
     fn compares_versions() {

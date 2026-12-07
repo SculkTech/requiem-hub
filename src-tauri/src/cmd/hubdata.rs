@@ -132,6 +132,53 @@ pub(crate) async fn mod_snapshot_restore(
     .await
 }
 
+// ---------- named mod profiles ----------
+
+#[tauri::command]
+pub(crate) fn mod_profile_list(hub: State<'_, Hub>, game_id: String) -> Vec<String> {
+    hubdata::profile_list(&hub.app_data, &game_id)
+}
+
+/// Save the current mods and configs under a name.
+#[tauri::command]
+pub(crate) async fn mod_profile_save(
+    app: AppHandle,
+    game_id: String,
+    name: String,
+) -> CmdResult<Vec<String>> {
+    let hub = app.state::<Hub>();
+    let (kind, dir) = snapshot_target(&hub, &game_id)?;
+    let data = hub.app_data.clone();
+    blocking(move || {
+        hubdata::profile_save(&data, &game_id, kind, &dir, &name)?;
+        Ok(hubdata::profile_list(&data, &game_id))
+    })
+    .await
+}
+
+/// Switch to a named profile (the current setup is saved as a dated snapshot first).
+#[tauri::command]
+pub(crate) async fn mod_profile_switch(
+    app: AppHandle,
+    game_id: String,
+    name: String,
+) -> CmdResult<()> {
+    let hub = app.state::<Hub>();
+    let (kind, dir) = snapshot_target(&hub, &game_id)?;
+    let data = hub.app_data.clone();
+    blocking(move || hubdata::profile_switch(&data, &game_id, kind, &dir, &name, now())).await
+}
+
+#[tauri::command]
+pub(crate) fn mod_profile_delete(
+    hub: State<'_, Hub>,
+    game_id: String,
+    name: String,
+) -> CmdResult<Vec<String>> {
+    hubdata::profile_delete(&hub.app_data, &game_id, &name).map_err(|e| err("IO", e))?;
+    Ok(hubdata::profile_list(&hub.app_data, &game_id))
+}
+
 // ---------- screenshots ----------
 
 /// Put a screenshot on the clipboard as a picture.

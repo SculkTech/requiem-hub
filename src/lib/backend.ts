@@ -495,7 +495,7 @@ export async function steamFriends(): Promise<Friend[]> {
   return invoke<Friend[]>("steam_friends");
 }
 /** Your own API keys, kept in the system password store. The page only learns whether each is saved. */
-export type KeyKind = "steam" | "itad" | "curseforge";
+export type KeyKind = "steam" | "itad" | "curseforge" | "nexus";
 /** Achievements across the Steam games you've played (needs a Steam key). */
 export type AchievementTotals = { unlocked: number; total: number; games: number; perfect: number; byApp: Record<string, [number, number]>; sinceCount: number };
 /** `since`: unix seconds; sinceCount counts achievements unlocked after it (Year in review). */
@@ -528,7 +528,7 @@ export async function browserExtSet(id: string, on: boolean): Promise<BrowserExt
 /** Where each key comes from: yours (Settings), built into this copy, or none. */
 export type KeySource = "mine" | "builtin" | "none";
 export async function keysStatus(): Promise<Record<KeyKind, KeySource>> {
-  if (!inTauri()) return { steam: "builtin", itad: "mine", curseforge: "none" };
+  if (!inTauri()) return { steam: "builtin", itad: "mine", curseforge: "none", nexus: "none" };
   return invoke<Record<KeyKind, KeySource>>("keys_status");
 }
 export async function keySet(kind: KeyKind, key: string): Promise<boolean> {
@@ -561,13 +561,15 @@ export async function screenshotsOpenFolder(dir: string): Promise<void> {
   return invoke("screenshots_open_folder", { dir });
 }
 
-export type ProtonInfo = { protons: { name: string; path: string }[]; steamPicks: Record<string, string> };
+export type ProtonInfo = { protons: { name: string; path: string; wine: boolean }[]; steamPicks: Record<string, string> };
 export async function protonList(): Promise<ProtonInfo> {
   if (!inTauri())
     return {
       protons: [
-        { name: "GE-Proton10-25", path: "" },
-        { name: "Proton 10.0", path: "" },
+        { name: "GE-Proton10-25", path: "", wine: false },
+        { name: "Proton 10.0", path: "", wine: false },
+        { name: "Wine (system)", path: "", wine: true },
+        { name: "wine-ge-8-26 (Lutris)", path: "", wine: true },
       ],
       steamPicks: { "294100": "proton_experimental" },
     };
@@ -612,6 +614,205 @@ export async function modSnapshotTake(gameId: string): Promise<string[]> {
 export async function modSnapshotRestore(gameId: string, name: string): Promise<string[]> {
   if (!inTauri()) return modSnapshotTake(gameId);
   return invoke<string[]>("mod_snapshot_restore", { gameId, name });
+}
+const previewProfiles: Record<string, string[]> = {};
+export async function modProfileList(gameId: string): Promise<string[]> {
+  if (!inTauri()) return (previewProfiles[gameId] ??= ["Co-op with friends", "Vanilla+"]);
+  return invoke<string[]>("mod_profile_list", { gameId });
+}
+export async function modProfileSave(gameId: string, name: string): Promise<string[]> {
+  if (!inTauri()) {
+    const l = await modProfileList(gameId);
+    return (previewProfiles[gameId] = [...new Set([...l, name])].sort((a, b) => a.localeCompare(b)));
+  }
+  return invoke<string[]>("mod_profile_save", { gameId, name });
+}
+export async function modProfileSwitch(gameId: string, name: string): Promise<void> {
+  if (!inTauri()) return;
+  return invoke("mod_profile_switch", { gameId, name });
+}
+export async function modProfileDelete(gameId: string, name: string): Promise<string[]> {
+  if (!inTauri()) return (previewProfiles[gameId] = (await modProfileList(gameId)).filter((n) => n !== name));
+  return invoke<string[]>("mod_profile_delete", { gameId, name });
+}
+export type SteamCollection = { id: string; name: string; apps: number[]; dynamic: boolean };
+export async function steamCollections(): Promise<SteamCollection[]> {
+  if (!inTauri())
+    return [
+      { id: "uc-1", name: "Co-op nights", apps: [892970, 1966720, 548430], dynamic: false },
+      { id: "favorite", name: "Favorites (Steam)", apps: [294100, 1145360], dynamic: false },
+      { id: "uc-2", name: "Great on Deck", apps: [], dynamic: true },
+      { id: "uc-3", name: "Soulslikes", apps: [1245620, 374320], dynamic: false },
+    ];
+  return invoke<SteamCollection[]>("steam_collections");
+}
+export type ModCheck = { known: number; total: number; updates: ModUpdate[]; missing: [string, string][]; clashes: [string, string][] };
+export async function modCheck(gameId: string): Promise<ModCheck> {
+  if (!inTauri()) {
+    await new Promise((r) => setTimeout(r, 400));
+    return {
+      known: 142,
+      total: 156,
+      updates: [
+        { file: "create-1.20.1-0.5.1.f.jar", name: "Create", installed: "0.5.1.f", latest: "0.5.1.j" },
+        { file: "jei-1.20.1-forge-15.2.0.27.jar", name: "Just Enough Items", installed: "15.2.0.27", latest: "15.20.0.106" },
+      ],
+      missing: [["Curios API", "Artifacts"]],
+      clashes: [["Embeddium", "OptiFine"]],
+    };
+  }
+  return invoke<ModCheck>("mod_check", { gameId });
+}
+// ---------- Mod Organizer 2 / Wabbajack / Bethesda load order ----------
+export type Mo2Instance = {
+  dir: string;
+  name: string;
+  game: string;
+  gameDir: string;
+  modsDir: string;
+  downloadsDir: string;
+  profiles: string[];
+  profile: string;
+  exe: string | null;
+  kind: string;
+  modsEnabled: number;
+  modsTotal: number;
+  executables: string[];
+};
+export type PluginRow = { name: string; active: boolean; master: boolean; light: boolean; masters: string[]; warnings: string[]; notes: string[] };
+export type Overlap = { winner: string; loser: string; files: number; example: string };
+export type LoadOrder = { plugins: PluginRow[]; overlaps: Overlap[]; loot: boolean; source: string };
+export type WabbajackProgress = {
+  name: string;
+  version: string;
+  archives: number;
+  archivesDone: number;
+  downloadBytes: number;
+  downloadBytesDone: number;
+  files: number;
+  filesDone: number;
+};
+const PREVIEW_MO2: Mo2Instance[] = [
+  {
+    dir: "C:\\Nolvus\\Instances\\Nolvus Ascension\\MODS",
+    name: "Nolvus Ascension",
+    game: "Skyrim Special Edition",
+    gameDir: "C:\\Nolvus\\Instances\\Nolvus Ascension\\STOCK GAME",
+    modsDir: "",
+    downloadsDir: "",
+    profiles: ["Nolvus Ascension"],
+    profile: "Nolvus Ascension",
+    exe: "ModOrganizer.exe",
+    kind: "Nolvus",
+    modsEnabled: 2241,
+    modsTotal: 2262,
+    executables: ["Nolvus Ascension", "LOOT", "SSEEdit"],
+  },
+  {
+    dir: "D:\\Wabbajack\\Lorerim",
+    name: "Lorerim",
+    game: "Skyrim Special Edition",
+    gameDir: "",
+    modsDir: "",
+    downloadsDir: "",
+    profiles: ["Lorerim", "Lorerim - Performance"],
+    profile: "Lorerim",
+    exe: "ModOrganizer.exe",
+    kind: "",
+    modsEnabled: 1630,
+    modsTotal: 1688,
+    executables: ["SKSE", "LOOT"],
+  },
+];
+const PREVIEW_ORDER: LoadOrder = {
+  source: "Mod Organizer profile",
+  loot: true,
+  plugins: [
+    { name: "Skyrim.esm", active: true, master: true, light: false, masters: [], warnings: [], notes: [] },
+    { name: "Update.esm", active: true, master: true, light: false, masters: ["Skyrim.esm"], warnings: [], notes: [] },
+    { name: "Dawnguard.esm", active: true, master: true, light: false, masters: ["Skyrim.esm", "Update.esm"], warnings: [], notes: [] },
+    { name: "unofficial skyrim special edition patch.esp", active: true, master: true, light: false, masters: ["Skyrim.esm"], warnings: [], notes: [] },
+    { name: "SkyUI_SE.esp", active: true, master: false, light: false, masters: ["Skyrim.esm"], warnings: [], notes: [] },
+    {
+      name: "Immersive Armors.esp",
+      active: true,
+      master: false,
+      light: false,
+      masters: ["Skyrim.esm", "Dawnguard.esm"],
+      warnings: ["LOOT: this version should be cleaned with SSEEdit v4.1.5."],
+      notes: [],
+    },
+    {
+      name: "Patch - Old Armor Mod.esp",
+      active: true,
+      master: false,
+      light: true,
+      masters: ["Skyrim.esm", "OldArmorMod.esp"],
+      warnings: ["Needs OldArmorMod.esp, which isn't active."],
+      notes: [],
+    },
+    {
+      name: "Alternate Start - Live Another Life.esp",
+      active: true,
+      master: false,
+      light: false,
+      masters: ["Skyrim.esm"],
+      warnings: [],
+      notes: ["Use the Skyrim Special Edition version of this mod."],
+    },
+    { name: "Off Mod.esp", active: false, master: false, light: false, masters: ["Skyrim.esm"], warnings: [], notes: [] },
+  ],
+  overlaps: [
+    { winner: "Skyrim 202X", loser: "Noble Skyrim", files: 1243, example: "textures/architecture/whiterun/wrwoodplank01.dds" },
+    { winner: "Cathedral Landscapes", loser: "Skyrim 202X", files: 318, example: "textures/landscape/grass/grass01.dds" },
+  ],
+};
+export async function mo2List(): Promise<Mo2Instance[]> {
+  if (!inTauri()) return PREVIEW_MO2;
+  return invoke<Mo2Instance[]>("mo2_list");
+}
+export async function mo2Add(): Promise<Mo2Instance[]> {
+  if (!inTauri()) return PREVIEW_MO2;
+  return invoke<Mo2Instance[]>("mo2_add");
+}
+export async function mo2Forget(dir: string): Promise<Mo2Instance[]> {
+  if (!inTauri()) return PREVIEW_MO2;
+  return invoke<Mo2Instance[]>("mo2_forget", { dir });
+}
+export async function mo2Launch(dir: string, run?: string): Promise<void> {
+  if (!inTauri()) return;
+  return invoke("mo2_launch", { dir, run: run ?? null });
+}
+export async function mo2Details(dir: string, profile: string): Promise<LoadOrder> {
+  if (!inTauri()) return PREVIEW_ORDER;
+  return invoke<LoadOrder>("mo2_details", { dir, profile });
+}
+export async function bethesdaLoadOrder(gameId: string): Promise<LoadOrder> {
+  if (!inTauri()) return { ...PREVIEW_ORDER, overlaps: [], source: "The game's plugins.txt (also what Vortex uses)" };
+  return invoke<LoadOrder>("bethesda_load_order", { gameId });
+}
+export async function lootOpen(gameId: string): Promise<void> {
+  if (!inTauri()) return;
+  return invoke("loot_open", { gameId });
+}
+export async function mo2NexusUpdates(dir: string, profile: string): Promise<ModUpdate[]> {
+  if (!inTauri())
+    return [
+      { file: "SkyUI", name: "SkyUI", installed: "5.2", latest: "5.2.1" },
+      { file: "Engine Fixes", name: "SSE Engine Fixes", installed: "6.1.1", latest: "7.0.4" },
+    ];
+  return invoke<ModUpdate[]>("mo2_nexus_updates", { dir, profile });
+}
+export async function wabbajackPick(dir: string): Promise<WabbajackProgress | null> {
+  if (!inTauri()) return wabbajackProgress(dir);
+  return invoke<WabbajackProgress | null>("wabbajack_pick", { dir });
+}
+export async function wabbajackProgress(dir: string): Promise<WabbajackProgress | null> {
+  if (!inTauri())
+    return dir.includes("Lorerim")
+      ? { name: "Lorerim", version: "4.0.3", archives: 1912, archivesDone: 1503, downloadBytes: 342e9, downloadBytesDone: 281e9, files: 412000, filesDone: 160000 }
+      : null;
+  return invoke<WabbajackProgress | null>("wabbajack_progress", { dir });
 }
 export async function screenshotCopy(path: string): Promise<void> {
   if (!inTauri()) return;

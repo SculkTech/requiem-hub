@@ -1,6 +1,6 @@
 //! Per-game launch options, applied only when the hub starts a game (Steam's
 //! own settings are never touched): extra arguments, environment variables, and
-//! on Linux a Proton build for Windows games you added yourself.
+//! on Linux a Proton or Wine build for Windows games you added yourself.
 
 use crate::config::LaunchOptsCfg;
 use crate::models::LaunchSpec;
@@ -57,6 +57,59 @@ pub fn env_pairs(text: &str) -> Vec<(String, String)> {
 pub struct Proton {
     pub name: String,
     pub path: String,
+    /// A plain Wine build (run as `wine game.exe`) rather than Proton.
+    pub wine: bool,
+}
+
+/// What runs a Windows game on Linux.
+#[derive(Debug, Clone, Copy)]
+pub enum Runner<'a> {
+    /// `proton run game.exe` with Steam's compat folders.
+    Proton {
+        script: &'a Path,
+        compat: &'a Path,
+        client: &'a Path,
+    },
+    /// `wine game.exe` with its own WINEPREFIX.
+    Wine { bin: &'a Path, prefix: &'a Path },
+}
+
+/// Wine builds: the system one plus Lutris and Bottles runners (newest name first).
+pub fn wines(home: Option<&Path>) -> Vec<Proton> {
+    let mut out = Vec::new();
+    for sys in ["/usr/bin/wine", "/usr/local/bin/wine"] {
+        if Path::new(sys).is_file() {
+            out.push(Proton {
+                name: "Wine (system)".into(),
+                path: sys.into(),
+                wine: true,
+            });
+            break;
+        }
+    }
+    let Some(home) = home else { return out };
+    for (dir, label) in [
+        (".local/share/lutris/runners/wine", "Lutris"),
+        (".local/share/bottles/runners", "Bottles"),
+    ] {
+        let Ok(rd) = std::fs::read_dir(home.join(dir)) else {
+            continue;
+        };
+        let mut found: Vec<Proton> = rd
+            .flatten()
+            .filter_map(|e| {
+                let bin = e.path().join("bin/wine");
+                bin.is_file().then(|| Proton {
+                    name: format!("{} ({label})", e.file_name().to_string_lossy()),
+                    path: bin.display().to_string(),
+                    wine: true,
+                })
+            })
+            .collect();
+        found.sort_by(|a, b| b.name.cmp(&a.name));
+        out.extend(found);
+    }
+    out
 }
 
 /// Proton builds Steam has installed, plus custom ones (GE-Proton etc.) in compatibilitytools.d.
@@ -81,6 +134,7 @@ pub fn protons(steam_roots: &[PathBuf], library_dirs: &[PathBuf]) -> Vec<Proton>
                 out.push(Proton {
                     name,
                     path: script.display().to_string(),
+                    wine: false,
                 });
             }
         }
@@ -106,7 +160,7 @@ pub fn plan(
     steam_app: Option<&str>,
     opts: &LaunchOptsCfg,
     steam_cmd: Option<LaunchSpec>,
-    proton: Option<(&Path, &Path, &Path)>,
+    runner: Option<Runner<'_>>,
 ) -> Plan {
     let args = split_args(&opts.args);
     let env = env_pairs(&opts.env);
@@ -131,27 +185,41 @@ pub fn plan(
             }
         }
         (LaunchSpec::Exec { exe, args: a }, _, _) => {
-            if let Some((script, compat, client)) = proton {
-                // proton run <game.exe> <args>, with its own prefix for this game.
-                let mut env = env.clone();
-                env.push((
-                    "STEAM_COMPAT_DATA_PATH".into(),
-                    compat.display().to_string(),
-                ));
-                env.push((
-                    "STEAM_COMPAT_CLIENT_INSTALL_PATH".into(),
-                    client.display().to_string(),
-                ));
-                let mut pa = vec!["run".to_string(), exe.clone()];
+            let cwd = Path::new(exe).parent().map(Path::to_path_buf);
+            let mut env = env.clone();
+            let run = |bin: &Path, mut pa: Vec<String>| {
+                pa.push(exe.clone());
                 pa.extend(with(&args, a));
-                return Plan {
-                    spec: LaunchSpec::Exec {
-                        exe: script.display().to_string(),
-                        args: pa,
-                    },
-                    env,
-                    cwd: Path::new(exe).parent().map(Path::to_path_buf),
-                };
+                LaunchSpec::Exec {
+                    exe: bin.display().to_string(),
+                    args: pa,
+                }
+            };
+            match runner {
+                // proton run <game.exe> <args>, with its own prefix for this game.
+                Some(Runner::Proton {
+                    script,
+                    compat,
+                    client,
+                }) => {
+                    env.push((
+                        "STEAM_COMPAT_DATA_PATH".into(),
+                        compat.display().to_string(),
+                    ));
+                    env.push((
+                        "STEAM_COMPAT_CLIENT_INSTALL_PATH".into(),
+                        client.display().to_string(),
+                    ));
+                    let spec = run(script, vec!["run".to_string()]);
+                    return Plan { spec, env, cwd };
+                }
+                // wine <game.exe> <args>, in this game's own prefix.
+                Some(Runner::Wine { bin, prefix }) => {
+                    env.push(("WINEPREFIX".into(), prefix.display().to_string()));
+                    let spec = run(bin, Vec::new());
+                    return Plan { spec, env, cwd };
+                }
+                None => {}
             }
             LaunchSpec::Exec {
                 exe: exe.clone(),
@@ -248,7 +316,11 @@ mod tests {
             None,
             &o,
             None,
-            Some((Path::new("/p/proton"), Path::new("/c"), Path::new("/s"))),
+            Some(Runner::Proton {
+                script: Path::new("/p/proton"),
+                compat: Path::new("/c"),
+                client: Path::new("/s"),
+            }),
         );
         assert_eq!(
             p.spec,
@@ -259,5 +331,30 @@ mod tests {
         );
         assert_eq!(p.env.len(), 3);
         assert_eq!(p.cwd.as_deref(), Some(Path::new("/g")));
+    }
+
+    #[test]
+    fn wine_wraps_exe_with_its_own_prefix() {
+        let p = plan(
+            &LaunchSpec::Exec {
+                exe: "/g/game.exe".into(),
+                args: vec!["-a".into()],
+            },
+            None,
+            &LaunchOptsCfg::default(),
+            None,
+            Some(Runner::Wine {
+                bin: Path::new("/w/bin/wine"),
+                prefix: Path::new("/pfx"),
+            }),
+        );
+        assert_eq!(
+            p.spec,
+            LaunchSpec::Exec {
+                exe: "/w/bin/wine".into(),
+                args: vec!["/g/game.exe".into(), "-a".into()]
+            }
+        );
+        assert_eq!(p.env, [("WINEPREFIX".to_string(), "/pfx".to_string())]);
     }
 }

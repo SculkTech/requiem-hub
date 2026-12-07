@@ -7,6 +7,7 @@ import { LaunchOptions } from "./LaunchOptions";
 import { GameNews } from "./GameNews";
 import { AchievementsBox } from "./AchievementsBox";
 import { PackUpdate } from "./PackUpdate";
+import { ModCheckBox } from "./ModCheckBox";
 import { artClear, artPick, customGameRemove, customGameRename, errorText, gameLaunch, gameOpenFolder, openInHubLink } from "../../lib/backend";
 import { PlayButton, SmallButton } from "../Slab";
 import { Cog } from "lucide-react";
@@ -14,6 +15,7 @@ import { Banner, hasCustomArt, isMc } from "./art";
 import { CollectionChips, GameNotes, GoalBox } from "./GameExtras";
 import { LinuxBadge } from "./LinuxBadge";
 import { SnapshotBox } from "./SnapshotBox";
+import { ProfileBox } from "./ProfileBox";
 
 /** The favorite mark: a brass gear in the corner of a cover. */
 export function FavGear() {
@@ -254,9 +256,11 @@ export function GameDetails({
       )}
       {game.source === "modrinth" && <PackUpdate gameId={game.id} />}
       {game.source === "curseforge" && <PackUpdate gameId={game.id} app="the CurseForge app" />}
+      {(game.source === "curseforge" || game.source === "modrinth" || game.source === "prism") && <ModCheckBox gameId={game.id} app={`the ${VIA_NAME[game.source]}`} />}
       <CollectionChips game={game} />
       <GoalBox game={game} />
       <GameNotes game={game} />
+      {game.source === "curseforge" && <ProfileBox game={game} onError={onError} />}
       {game.source === "curseforge" && <SnapshotBox game={game} onError={onError} />}
       <LaunchOptions game={game} opts={launch} onSave={onLaunch} os={os} />
       {steamId && <AboutGame appId={steamId} />}

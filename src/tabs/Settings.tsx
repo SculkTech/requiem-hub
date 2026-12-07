@@ -215,6 +215,7 @@ export function Settings({
               </label>
               <ApiKey kind="steam" os={sys.os} />
               <ApiKey kind="curseforge" os={sys.os} />
+              <ApiKey kind="nexus" os={sys.os} />
             </>
           )}
           {cat === "library" && (
@@ -482,6 +483,13 @@ const KEY_INFO: Record<KeyKind, { title: string; what: string; url: string; site
     url: "https://console.curseforge.com/",
     site: "console.curseforge.com",
     extra: "CurseForge has to approve the key, which can take a few days.",
+  },
+  nexus: {
+    title: "Nexus Mods API key",
+    what: "Checks the mods in your Mod Organizer and Wabbajack setups for updates on Nexus Mods.",
+    url: "https://www.nexusmods.com/settings/api-keys",
+    site: "nexusmods.com (Site preferences → API keys, Personal API key)",
+    extra: "Use your own personal key only.",
   },
 };
 

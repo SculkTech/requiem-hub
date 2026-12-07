@@ -1,4 +1,5 @@
 mod backups;
+mod bethesda;
 mod browserext;
 mod cmd;
 mod config;
@@ -15,6 +16,8 @@ mod launchopts;
 mod lutris;
 mod market;
 mod minecraft;
+mod mo2;
+mod modcheck;
 mod models;
 mod modupdates;
 mod mymusic;
@@ -28,6 +31,7 @@ mod secrets;
 mod soundtracks;
 mod spotifyctl;
 mod steam;
+mod steamcollections;
 mod steamweb;
 mod tools;
 mod vdf;
@@ -251,6 +255,22 @@ pub fn run() {
             mod_snapshot_list,
             mod_snapshot_take,
             mod_snapshot_restore,
+            steam_collections,
+            mod_check,
+            mo2_list,
+            mo2_add,
+            mo2_forget,
+            mo2_launch,
+            mo2_details,
+            bethesda_load_order,
+            loot_open,
+            mo2_nexus_updates,
+            wabbajack_pick,
+            wabbajack_progress,
+            mod_profile_list,
+            mod_profile_save,
+            mod_profile_switch,
+            mod_profile_delete,
             screenshot_copy,
             screenshot_delete,
             steam_owned_of,

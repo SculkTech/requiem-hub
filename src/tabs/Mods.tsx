@@ -1,15 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
 import { useDock } from "../hooks/useDock";
 import type { Game, ModInfo, ToolInfo } from "../lib/types";
-import { dockLaunch, errorText, gameLaunch, modsList, r2modmanUpdates, toolLaunch, type ModUpdate } from "../lib/backend";
+import { bethesdaLoadOrder, dockLaunch, errorText, gameLaunch, lootOpen, modsList, r2modmanUpdates, toolLaunch, type LoadOrder, type ModUpdate } from "../lib/backend";
 import { PageHeader, PlayButton, SmallButton } from "../components/Slab";
 import { DockHost } from "../components/PanelHost";
 import { useUserData } from "../lib/userdata";
 import { SnapshotBox } from "../components/library/SnapshotBox";
+import { ProfileBox } from "../components/library/ProfileBox";
+import { ModOrganizerPane } from "../components/mods/ModOrganizer";
+import { LoadOrderList } from "../components/mods/LoadOrder";
 
-type Manager = "r2modman" | "vortex" | "rimsort";
-const MANAGERS: Manager[] = ["r2modman", "vortex", "rimsort"];
-const NAME: Record<Manager, string> = { r2modman: "r2modman", vortex: "Vortex", rimsort: "RimSort" };
+type Manager = "r2modman" | "vortex" | "rimsort" | "mod_organizer";
+const MANAGERS: Manager[] = ["r2modman", "vortex", "rimsort", "mod_organizer"];
+const NAME: Record<Manager, string> = { r2modman: "r2modman", vortex: "Vortex", rimsort: "RimSort", mod_organizer: "Mod Organizer" };
+/** Steam app ids of Bethesda games with a plugin load order. */
+const BETHESDA = ["489830", "72850", "611670", "976620", "377160", "611660", "22380", "22300", "22370", "22330", "1716740"];
 const RIMWORLD = "steam:294100";
 
 /**
@@ -45,6 +50,7 @@ export function Mods(props: { games: Game[]; tools: ToolInfo[]; canDock: boolean
       r2modman: props.games.filter((g) => g.source === "r2modman"),
       vortex: props.games.filter((g) => g.boundToolIds.includes("vortex")),
       rimsort: props.games.filter((g) => g.id === RIMWORLD),
+      mod_organizer: [],
     }),
     [props.games],
   );
@@ -97,7 +103,7 @@ export function Mods(props: { games: Game[]; tools: ToolInfo[]; canDock: boolean
               </SmallButton>
             )}
             {MANAGERS.map((m) => (
-              <SmallButton key={m} className="w-28" selected={manager === m} onClick={() => setManager(m)}>
+              <SmallButton key={m} className={m === "mod_organizer" ? "w-36" : "w-28"} selected={manager === m} onClick={() => setManager(m)}>
                 {NAME[m]}
               </SmallButton>
             ))}
@@ -107,124 +113,162 @@ export function Mods(props: { games: Game[]; tools: ToolInfo[]; canDock: boolean
         Mods
       </PageHeader>
 
-      <div className="flex min-h-0 flex-1 gap-3">
-        <div className="terminal flex w-[320px] shrink-0 flex-col">
-          <div className="terminal-bar">
-            <span className="pixel text-[12px]">
-              {manager === "r2modman" ? "Profiles" : "Games"} · {lists[manager].length}
-            </span>
-            <input data-search className="field ml-auto w-36" placeholder="Search…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search mods list" />
-          </div>
-          <ul className="stagger min-h-0 flex-1 overflow-y-auto p-1">
-            {list.map((g) => (
-              <li key={g.id}>
-                <button
-                  type="button"
-                  className={`track-row ${g.id === selected?.id ? "on" : ""}`}
-                  onClick={() => setSelectedId(g.id)}
-                  onDoubleClick={() => manager === "r2modman" && (setSelectedId(g.id), setRenaming(g.id))}
-                  title={manager === "r2modman" ? "Double-click to rename" : undefined}
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate">{nameOf(g)}</span>
-                    {subOf(g) && <span className="block truncate text-[11px] text-steel-3">{subOf(g)}</span>}
-                  </span>
-                </button>
-              </li>
-            ))}
-            {list.length === 0 && (
-              <li className="p-3 text-[12px] text-steel-3">
-                {
+      {manager === "mod_organizer" ? (
+        <ModOrganizerPane onError={onError} />
+      ) : (
+        <div className="flex min-h-0 flex-1 gap-3">
+          <div className="terminal flex w-[320px] shrink-0 flex-col">
+            <div className="terminal-bar">
+              <span className="pixel text-[12px]">
+                {manager === "r2modman" ? "Profiles" : "Games"} · {lists[manager].length}
+              </span>
+              <input data-search className="field ml-auto w-36" placeholder="Search…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search mods list" />
+            </div>
+            <ul className="stagger min-h-0 flex-1 overflow-y-auto p-1">
+              {list.map((g) => (
+                <li key={g.id}>
+                  <button
+                    type="button"
+                    className={`track-row ${g.id === selected?.id ? "on" : ""}`}
+                    onClick={() => setSelectedId(g.id)}
+                    onDoubleClick={() => manager === "r2modman" && (setSelectedId(g.id), setRenaming(g.id))}
+                    title={manager === "r2modman" ? "Double-click to rename" : undefined}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">{nameOf(g)}</span>
+                      {subOf(g) && <span className="block truncate text-[11px] text-steel-3">{subOf(g)}</span>}
+                    </span>
+                  </button>
+                </li>
+              ))}
+              {list.length === 0 && (
+                <li className="p-3 text-[12px] text-steel-3">
                   {
-                    r2modman: "No r2modman profiles found. Make one in r2modman, then press Rescan in the Library.",
-                    vortex: "None of your Steam games are ones Vortex supports, or Steam wasn't found.",
-                    rimsort: "RimWorld wasn't found in your Steam library.",
-                  }[manager]
-                }
-              </li>
-            )}
-          </ul>
-        </div>
+                    {
+                      r2modman: "No r2modman profiles found. Make one in r2modman, then press Rescan in the Library.",
+                      vortex: "None of your Steam games are ones Vortex supports, or Steam wasn't found.",
+                      rimsort: "RimWorld wasn't found in your Steam library.",
+                    }[manager]
+                  }
+                </li>
+              )}
+            </ul>
+          </div>
 
-        <section className="terminal solid flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-4" aria-label="Mod details">
-          {!tool?.detected && <p className="text-[12px] text-steel-3">{NAME[manager]} wasn't found on this computer. Point the hub at it with Browse in Tools.</p>}
-          <div className="flex flex-wrap items-center gap-[8px]">
-            <SmallButton className="px-4" disabled={!tool?.detected} onClick={() => openManager(manager, manager === "vortex" ? selected : undefined)}>
-              {canDock ? `Open ${NAME[manager]} here` : `Open ${NAME[manager]}`}
-            </SmallButton>
-            <span className="text-[11px] text-steel-3">
-              {
-                {
-                  vortex: "Vortex opens straight on the game you picked.",
-                  r2modman: "Add, update or switch mods off in r2modman.",
-                  rimsort: "Sort, add or switch RimWorld mods in RimSort; the list below updates when you come back.",
-                }[manager]
-              }
-            </span>
-          </div>
-          {selected && (
-            <>
-              <div>
-                {renaming === selected.id ? (
-                  <input
-                    className="field w-80"
-                    autoFocus
-                    maxLength={80}
-                    defaultValue={nameOf(selected)}
-                    aria-label="Profile name"
-                    placeholder={selected.title}
-                    onBlur={(e) => saveName(selected.id, e.currentTarget.value, selected.title)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") e.currentTarget.blur();
-                      if (e.key === "Escape") {
-                        e.currentTarget.value = nameOf(selected); // a late blur then changes nothing
-                        setRenaming(null);
-                      }
-                    }}
-                  />
-                ) : (
-                  <div className="flex items-center gap-2">
-                    <div className="pixel text-[14px] text-brass-4">{nameOf(selected)}</div>
-                    {manager === "r2modman" && (
-                      <button
-                        type="button"
-                        className="text-[11px] text-steel-3 hover:text-bone"
-                        onClick={() => setRenaming(selected.id)}
-                        title="Your own name for this profile (only in the hub)"
-                      >
-                        Rename
-                      </button>
-                    )}
-                  </div>
-                )}
-                {subOf(selected) && <div className="text-[12px] text-steel-3">{subOf(selected)}</div>}
-              </div>
-              <PlayButton
-                className="w-64"
-                onClick={() => {
-                  if (starting) return;
-                  setStarting(true);
-                  run(gameLaunch(selected.id)).finally(() => window.setTimeout(() => setStarting(false), 1500));
-                }}
-                disabled={starting || (!selected.installed && selected.launch.type !== "uri")}
-              >
-                {starting ? "Starting…" : manager === "r2modman" ? "Start modded" : "Play"}
-              </PlayButton>
-              <p className="text-[11px] text-steel-3">
+          <section className="terminal solid flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-4" aria-label="Mod details">
+            {!tool?.detected && <p className="text-[12px] text-steel-3">{NAME[manager]} wasn't found on this computer. Point the hub at it with Browse in Tools.</p>}
+            <div className="flex flex-wrap items-center gap-[8px]">
+              <SmallButton className="px-4" disabled={!tool?.detected} onClick={() => openManager(manager, manager === "vortex" ? selected : undefined)}>
+                {canDock ? `Open ${NAME[manager]} here` : `Open ${NAME[manager]}`}
+              </SmallButton>
+              <span className="text-[11px] text-steel-3">
                 {
                   {
-                    r2modman: "Starts the game through Steam with this profile's mods, like r2modman's Start modded.",
-                    vortex: "Starts the game with whatever Vortex last deployed.",
-                    rimsort: "Starts RimWorld with the mods RimSort last saved.",
+                    vortex: "Vortex opens straight on the game you picked.",
+                    r2modman: "Add, update or switch mods off in r2modman.",
+                    rimsort: "Sort, add or switch RimWorld mods in RimSort; the list below updates when you come back.",
                   }[manager]
                 }
-              </p>
-              {manager === "r2modman" && <SnapshotBox game={selected} onError={onError} />}
-              {manager !== "vortex" && <ProfileMods game={selected} onError={onError} />}
-            </>
-          )}
-        </section>
+              </span>
+            </div>
+            {selected && (
+              <>
+                <div>
+                  {renaming === selected.id ? (
+                    <input
+                      className="field w-80"
+                      autoFocus
+                      maxLength={80}
+                      defaultValue={nameOf(selected)}
+                      aria-label="Profile name"
+                      placeholder={selected.title}
+                      onBlur={(e) => saveName(selected.id, e.currentTarget.value, selected.title)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") e.currentTarget.blur();
+                        if (e.key === "Escape") {
+                          e.currentTarget.value = nameOf(selected); // a late blur then changes nothing
+                          setRenaming(null);
+                        }
+                      }}
+                    />
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <div className="pixel text-[14px] text-brass-4">{nameOf(selected)}</div>
+                      {manager === "r2modman" && (
+                        <button
+                          type="button"
+                          className="text-[11px] text-steel-3 hover:text-bone"
+                          onClick={() => setRenaming(selected.id)}
+                          title="Your own name for this profile (only in the hub)"
+                        >
+                          Rename
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {subOf(selected) && <div className="text-[12px] text-steel-3">{subOf(selected)}</div>}
+                </div>
+                <PlayButton
+                  className="w-64"
+                  onClick={() => {
+                    if (starting) return;
+                    setStarting(true);
+                    run(gameLaunch(selected.id)).finally(() => window.setTimeout(() => setStarting(false), 1500));
+                  }}
+                  disabled={starting || (!selected.installed && selected.launch.type !== "uri")}
+                >
+                  {starting ? "Starting…" : manager === "r2modman" ? "Start modded" : "Play"}
+                </PlayButton>
+                <p className="text-[11px] text-steel-3">
+                  {
+                    {
+                      r2modman: "Starts the game through Steam with this profile's mods, like r2modman's Start modded.",
+                      vortex: "Starts the game with whatever Vortex last deployed.",
+                      rimsort: "Starts RimWorld with the mods RimSort last saved.",
+                    }[manager]
+                  }
+                </p>
+                {manager === "r2modman" && <ProfileBox game={selected} onError={onError} />}
+                {manager === "r2modman" && <SnapshotBox game={selected} onError={onError} />}
+                {manager !== "vortex" && <ProfileMods game={selected} onError={onError} />}
+                {manager === "vortex" && BETHESDA.includes(selected.nativeId) && <BethesdaOrder game={selected} onError={onError} />}
+              </>
+            )}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A Bethesda game's plugins (plugins.txt, what Vortex and the game use) with LOOT. */
+function BethesdaOrder({ game, onError }: { game: Game; onError: (m: string) => void }) {
+  const [order, setOrder] = useState<LoadOrder | null>(null);
+  const [error, setError] = useState("");
+  const load = () => {
+    setError("");
+    bethesdaLoadOrder(game.id)
+      .then(setOrder)
+      .catch((e) => setError(errorText(e)));
+  };
+  useEffect(() => {
+    setOrder(null);
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game.id]);
+  return (
+    <div className="flex min-h-0 flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-[8px]">
+        <div className="side-label">Load order</div>
+        <SmallButton className="px-3" onClick={() => lootOpen(game.id).catch((e) => onError(errorText(e)))} title="LOOT sorts the plugins; it shows the new order before saving">
+          Sort with LOOT
+        </SmallButton>
+        <SmallButton className="px-3" onClick={load}>
+          Refresh
+        </SmallButton>
       </div>
+      {error && <p className="text-[12px] text-steel-3">{error}</p>}
+      {order && <LoadOrderList order={order} />}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-//! API keys (Steam Web API, IsThereAnyDeal, CurseForge).
+//! API keys (Steam Web API, IsThereAnyDeal, CurseForge, Nexus Mods).
 //!
 //! - A key you paste in Settings goes to the system's password store (Windows
 //!   Credential Manager / Secret Service) and wins.
@@ -10,10 +10,11 @@
 const SERVICE: &str = "Requiem Hub";
 
 /// The keys the hub knows, with a shape check for each.
-pub const KINDS: [(&str, &str); 3] = [
+pub const KINDS: [(&str, &str); 4] = [
     ("steam", "steam-web-api-key"),
     ("itad", "itad-api-key"),
     ("curseforge", "curseforge-api-key"),
+    ("nexus", "nexus-personal-api-key"),
 ];
 
 fn account(kind: &str) -> Option<&'static str> {
@@ -28,6 +29,12 @@ pub fn valid(kind: &str, k: &str) -> bool {
             (20..=80).contains(&k.len()) && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
         }
         "curseforge" => (20..=120).contains(&k.len()) && k.chars().all(|c| c.is_ascii_graphic()),
+        // Nexus personal keys are long base64-ish strings (yours only; never built in).
+        "nexus" => {
+            (20..=400).contains(&k.len())
+                && k.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "+/=-_".contains(c))
+        }
         _ => false,
     }
 }

@@ -4,6 +4,7 @@ import type { Game } from "../../lib/types";
 import { coverSrc } from "../../lib/backend";
 import { newId, type Collection } from "../../lib/userdata";
 import { Cover } from "./art";
+import { SteamImport } from "./SteamImport";
 
 /** A collection as the page shows it: your own ones plus Favorites and Play next. */
 export type CollView = { id: string; name: string; games: Game[]; builtin?: boolean };
@@ -57,6 +58,7 @@ export function CollectionsView(props: {
       <div className="home-head px-1">
         <span className="home-title">Your Collections</span>
         <span className="home-rule" />
+        <SteamImport collections={props.collections} onCollections={props.onCollections} />
       </div>
       <div className="stagger grid auto-rows-min grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-[16px] p-1">
         {naming !== null ? (

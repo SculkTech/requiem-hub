@@ -417,6 +417,18 @@ pub struct AppConfig {
     pub tools: BTreeMap<String, ToolCfg>,
     pub backups: BackupCfg,
     pub music: MusicCfg,
+    pub modorganizer: Mo2Cfg,
+}
+
+/// Mod Organizer 2 instances you added (Wabbajack lists and other portable installs),
+/// and the .wabbajack file each one came from (for install progress).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(default)]
+pub struct Mo2Cfg {
+    /// Instance folders (where ModOrganizer.ini is), picked with Browse.
+    pub added: Vec<String>,
+    /// Instance folder -> .wabbajack file you picked.
+    pub wabbajack: BTreeMap<String, String>,
 }
 
 /// Music → My music: extra song folders you added (your own "Requiem Hub" music folder,
@@ -469,6 +481,7 @@ impl Default for AppConfig {
             tools: Default::default(),
             backups: Default::default(),
             music: Default::default(),
+            modorganizer: Default::default(),
         }
     }
 }
@@ -492,6 +505,12 @@ impl AppConfig {
         let mut warn = Vec::new();
         self.music.folders.dedup();
         self.music.folders.truncate(20);
+        let mo = &mut self.modorganizer;
+        mo.added.retain(|d| !d.trim().is_empty());
+        mo.added.dedup();
+        mo.added.truncate(30);
+        mo.wabbajack
+            .retain(|k, v| !k.is_empty() && v.to_lowercase().ends_with(".wabbajack"));
         if !THEMES.contains(&self.ui.theme.as_str()) {
             warn.push(format!(
                 "ui.theme '{}' is unknown; using requiem",
@@ -672,6 +691,7 @@ pub fn parse(text: &str) -> (AppConfig, Vec<String>) {
         tools: section(&table, "tools", &mut warn),
         backups: section(&table, "backups", &mut warn),
         music: section(&table, "music", &mut warn),
+        modorganizer: section(&table, "modorganizer", &mut warn),
     };
     warn.extend(cfg.sanitize());
     (cfg, warn)

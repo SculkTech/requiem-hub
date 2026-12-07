@@ -274,8 +274,15 @@ pub fn snapshot_restore(
     }
     // Save what's there now; prune only after the restore so the chosen snapshot survives.
     take(app_data, game_id, kind, profile, now)?;
+    put_back(parts, profile, &snap)?;
+    crate::backups::prune(&snapshots_dir(app_data, game_id), KEEP_SNAPSHOTS + 1);
+    Ok(())
+}
+
+/// Replace the snapshot's parts of `profile` with the copy in `from`.
+fn put_back(parts: &[&str], profile: &Path, from: &Path) -> Result<(), String> {
     if parts == ["*"] {
-        // Whole profile: clear it, then copy the snapshot in.
+        // Whole profile: clear it, then copy the saved one in.
         for e in fs::read_dir(profile).map_err(|e| e.to_string())?.flatten() {
             let p = e.path();
             let r = if p.is_dir() {
@@ -301,8 +308,104 @@ pub fn snapshot_restore(
             }
         }
     }
-    crate::backups::copy_tree(&snap, profile).map_err(|e| e.to_string())?;
-    crate::backups::prune(&snapshots_dir(app_data, game_id), KEEP_SNAPSHOTS + 1);
+    crate::backups::copy_tree(from, profile).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+// ---------- named mod profiles ----------
+// A profile is a named copy of a setup ("Co-op", "Vanilla+") that is never pruned.
+// Switching saves the current setup as a dated snapshot first, so it can be undone.
+
+pub fn profiles_dir(app_data: &Path, game_id: &str) -> PathBuf {
+    app_data.join("mod-profiles").join(safe_name(game_id))
+}
+
+/// A profile name has to work as a folder name on every system.
+pub fn profile_name_ok(name: &str) -> bool {
+    let n = name.trim();
+    !n.is_empty()
+        && n == name
+        && n.chars().count() <= 60
+        && !n.starts_with('.')
+        && !n.contains("..")
+        && !n
+            .chars()
+            .any(|c| c.is_control() || r#"/\:*?"<>|"#.contains(c))
+}
+
+/// Profile names, A to Z.
+pub fn profile_list(app_data: &Path, game_id: &str) -> Vec<String> {
+    let mut v: Vec<String> = fs::read_dir(profiles_dir(app_data, game_id))
+        .map(|rd| {
+            rd.flatten()
+                .filter(|e| e.path().is_dir())
+                .map(|e| e.file_name().to_string_lossy().to_string())
+                .filter(|n| !n.starts_with('.'))
+                .collect()
+        })
+        .unwrap_or_default();
+    v.sort_by_key(|n| n.to_lowercase());
+    v
+}
+
+/// Save the current setup under `name` (replaces a profile with the same name).
+pub fn profile_save(
+    app_data: &Path,
+    game_id: &str,
+    kind: &str,
+    profile: &Path,
+    name: &str,
+) -> Result<(), String> {
+    let parts =
+        snapshot_parts(kind).ok_or("Profiles work for r2modman profiles and CurseForge packs.")?;
+    if !profile_name_ok(name) {
+        return Err("Pick a shorter name without / \\ : * ? \" < > |".into());
+    }
+    if !profile.is_dir() {
+        return Err("The profile folder is missing.".into());
+    }
+    let base = profiles_dir(app_data, game_id);
+    let tmp = base.join(format!(".{name}.new"));
+    let _ = fs::remove_dir_all(&tmp);
+    if let Err(e) = copy_parts(parts, profile, &tmp) {
+        let _ = fs::remove_dir_all(&tmp);
+        return Err(e);
+    }
+    let dst = base.join(name);
+    let _ = fs::remove_dir_all(&dst);
+    fs::rename(&tmp, &dst).map_err(|e| e.to_string())
+}
+
+/// Switch to a saved profile. The current setup is saved as a dated snapshot first.
+pub fn profile_switch(
+    app_data: &Path,
+    game_id: &str,
+    kind: &str,
+    profile: &Path,
+    name: &str,
+    now: u64,
+) -> Result<(), String> {
+    let parts =
+        snapshot_parts(kind).ok_or("Profiles work for r2modman profiles and CurseForge packs.")?;
+    if !profile_name_ok(name) {
+        return Err("Bad profile name.".into());
+    }
+    let src = profiles_dir(app_data, game_id).join(name);
+    if !src.is_dir() {
+        return Err("That profile is gone.".into());
+    }
+    snapshot_take(app_data, game_id, kind, profile, now)?;
+    put_back(parts, profile, &src)
+}
+
+pub fn profile_delete(app_data: &Path, game_id: &str, name: &str) -> Result<(), String> {
+    if !profile_name_ok(name) {
+        return Err("Bad profile name.".into());
+    }
+    let p = profiles_dir(app_data, game_id).join(name);
+    if p.is_dir() {
+        fs::remove_dir_all(p).map_err(|e| e.to_string())?;
+    }
     Ok(())
 }
 
@@ -376,5 +479,31 @@ mod tests {
         assert!(
             snapshot_restore(&data, "curseforge:Pack", "curseforge", &pack, "../x", 3_000).is_err()
         );
+    }
+
+    #[test]
+    fn named_profiles_save_switch_and_delete() {
+        let root = std::env::temp_dir().join(format!("rh-prof-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let data = root.join("data");
+        let prof = root.join("profile");
+        fs::create_dir_all(prof.join("BepInEx/plugins")).unwrap();
+        fs::write(prof.join("BepInEx/plugins/a.dll"), "a").unwrap();
+        profile_save(&data, "r2:x", "r2modman", &prof, "Co-op").unwrap();
+        fs::remove_file(prof.join("BepInEx/plugins/a.dll")).unwrap();
+        fs::write(prof.join("BepInEx/plugins/b.dll"), "b").unwrap();
+        assert_eq!(profile_list(&data, "r2:x"), vec!["Co-op"]);
+        profile_switch(&data, "r2:x", "r2modman", &prof, "Co-op", 1_700_000_000).unwrap();
+        assert!(prof.join("BepInEx/plugins/a.dll").exists());
+        assert!(!prof.join("BepInEx/plugins/b.dll").exists());
+        assert_eq!(
+            snapshot_list(&data, "r2:x").len(),
+            1,
+            "old setup kept as a snapshot"
+        );
+        assert!(profile_save(&data, "r2:x", "r2modman", &prof, "../evil").is_err());
+        profile_delete(&data, "r2:x", "Co-op").unwrap();
+        assert!(profile_list(&data, "r2:x").is_empty());
+        let _ = fs::remove_dir_all(&root);
     }
 }

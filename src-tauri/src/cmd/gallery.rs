@@ -60,3 +60,30 @@ pub(crate) fn screenshots_open_folder(app: AppHandle, dir: String) -> CmdResult<
         .open_path(dir, None::<&str>)
         .map_err(|e| err("IO", e.to_string()))
 }
+
+/// Steam's own collections, read one way so they can be copied into the hub.
+#[tauri::command]
+pub(crate) async fn steam_collections(
+    app: AppHandle,
+) -> CmdResult<Vec<steamcollections::SteamCollection>> {
+    let hub = app.state::<Hub>();
+    let cfg = hub.cfg();
+    let account = hub
+        .steam_account
+        .lock()
+        .map_err(|e| err("IO", e.to_string()))?
+        .clone()
+        .or_else(|| Some(cfg.library.steam.userdata_id.clone()).filter(|s| !s.is_empty()))
+        .unwrap_or_default();
+    let root_override = cfg.library.steam.root_override.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let root = steam::candidate_roots(&root_override)
+            .into_iter()
+            .next()
+            .ok_or("Steam was not found.")?;
+        steamcollections::read(&root, &account)
+    })
+    .await
+    .map_err(|e| err("IO", e.to_string()))?
+    .map_err(|e| err("NOT_FOUND", e))
+}

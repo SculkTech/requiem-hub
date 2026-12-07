@@ -59,7 +59,8 @@ Grab the newest build from **[Releases](https://github.com/SculkTech/requiem-hub
 - **Collections** page with your own pictures; Minecraft packs get their own collection automatically
 - Favourites, folders, **tags**, **Play next** and hidden games
 - **Notes** and **play-time goals** per game, a **Linux ready** badge from ProtonDB, and **Surprise me** (with filters) when you can't decide
-- **Launch options** per game, stored in the hub only, so Steam's files are never touched
+- **Launch options** per game (and Proton or Wine on Linux), stored in the hub only, so Steam's files are never touched
+- **Import Steam collections** one way into the hub
 
 </td>
 <td width="50%" valign="top">
@@ -75,7 +76,11 @@ Grab the newest build from **[Releases](https://github.com/SculkTech/requiem-hub
 ### 🧩 Mods
 
 - **r2modman** profiles with _Start modded_, **Vortex** games and **RimSort**
-- Update alerts for Thunderstore, Modrinth and CurseForge
+- Update alerts for Thunderstore, Modrinth, CurseForge and Nexus Mods
+- **Mod Organizer 2, Wabbajack lists and Nolvus**: start them, follow a Wabbajack install, see overlapping files and Nexus updates
+- **Load order checks** for Bethesda games (missing masters, LOOT's notes) and **Sort with LOOT**
+- **Mod check** for Minecraft packs through Modrinth: updates, missing required mods, clashes
+- **Mod profiles** you can switch between
 - **Last working mod setup**: save an r2modman profile or CurseForge pack's mods and configs, and restore them if an update breaks something
 
 </td>
