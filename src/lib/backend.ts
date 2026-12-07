@@ -665,3 +665,12 @@ export async function myMusicOpenFolder(path?: string): Promise<void> {
   if (!inTauri()) return;
   return invoke("my_music_open_folder", { path: path ?? null });
 }
+
+export async function playlistExport(name: string, songs: { path: string; title: string; artist?: string; seconds?: number }[]): Promise<boolean> {
+  if (!inTauri()) return false;
+  return invoke<boolean>("playlist_export", { name, songs });
+}
+export async function playlistImport(): Promise<{ name: string; paths: string[]; missing: number } | null> {
+  if (!inTauri()) return null;
+  return invoke("playlist_import");
+}

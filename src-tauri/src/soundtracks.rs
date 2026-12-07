@@ -33,6 +33,9 @@ pub struct Track {
     /// When the file landed in your folder (modified time, unix seconds).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub added: Option<u64>,
+    /// ReplayGain track gain in dB (volume levelling).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gain: Option<f32>,
 }
 
 #[derive(Serialize, Clone, Debug, Default)]

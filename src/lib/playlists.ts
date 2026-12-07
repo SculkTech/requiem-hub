@@ -29,6 +29,14 @@ export function usePlaylists() {
         [paths[i], paths[j]] = [paths[j], paths[i]];
         return { ...p, paths };
       }),
+    moveTo: (id: string, from: number, to: number) =>
+      edit(id, (p) => {
+        const paths = [...p.paths];
+        const [x] = paths.splice(from, 1);
+        if (x === undefined) return p;
+        paths.splice(to, 0, x);
+        return { ...p, paths };
+      }),
     rename: (id: string, name: string) => edit(id, (p) => ({ ...p, name: name.trim() || p.name })),
     remove: (id: string) => save(lists.filter((p) => p.id !== id)),
   };

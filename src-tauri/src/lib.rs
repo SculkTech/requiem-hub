@@ -190,6 +190,8 @@ pub fn run() {
             my_music_add_folder,
             my_music_remove_folder,
             my_music_open_folder,
+            playlist_export,
+            playlist_import,
             backup_target_pick,
             backup_folder_add,
             backup_folder_remove,

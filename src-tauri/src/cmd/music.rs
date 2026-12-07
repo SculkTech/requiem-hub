@@ -155,3 +155,165 @@ pub(crate) fn my_music_open_folder(
         .open_path(dir.display().to_string(), None::<&str>)
         .map_err(|e| err("IO", e.to_string()))
 }
+
+/// One song in a playlist file.
+#[derive(serde::Deserialize)]
+pub(crate) struct M3uEntry {
+    path: String,
+    title: String,
+    artist: Option<String>,
+    seconds: Option<u32>,
+}
+
+/// Save a playlist as an .m3u8 file other music apps can open.
+#[tauri::command]
+pub(crate) async fn playlist_export(
+    app: AppHandle,
+    name: String,
+    songs: Vec<M3uEntry>,
+) -> CmdResult<bool> {
+    let safe: String = name
+        .chars()
+        .filter(|c| !r#"<>:"/\|?*"#.contains(*c) && !c.is_control())
+        .take(80)
+        .collect();
+    let Some(picked) = app
+        .dialog()
+        .file()
+        .set_title("Save playlist")
+        .set_file_name(format!(
+            "{}.m3u8",
+            if safe.trim().is_empty() {
+                "Playlist"
+            } else {
+                safe.trim()
+            }
+        ))
+        .add_filter("Playlist", &["m3u8", "m3u"])
+        .blocking_save_file()
+    else {
+        return Ok(false);
+    };
+    let mut p = picked.into_path().map_err(|e| err("IO", e.to_string()))?;
+    if !matches!(
+        p.extension()
+            .and_then(|x| x.to_str())
+            .map(str::to_lowercase)
+            .as_deref(),
+        Some("m3u8" | "m3u")
+    ) {
+        p.set_extension("m3u8");
+    }
+    let one_line = |s: &str| s.replace(['\r', '\n'], " ");
+    let mut out = String::from("#EXTM3U\n");
+    out.push_str(&format!("#PLAYLIST:{}\n", one_line(&name)));
+    for s in songs.iter().take(50_000) {
+        let label = match &s.artist {
+            Some(a) => format!("{} - {}", one_line(a), one_line(&s.title)),
+            None => one_line(&s.title),
+        };
+        out.push_str(&format!(
+            "#EXTINF:{},{label}\n{}\n",
+            s.seconds.map_or(-1, i64::from),
+            one_line(&s.path)
+        ));
+    }
+    std::fs::write(&p, out).map_err(|e| err("IO", e.to_string()))?;
+    Ok(true)
+}
+
+#[derive(Serialize)]
+pub(crate) struct M3uImport {
+    name: String,
+    /// Song files listed in the playlist that exist on this PC.
+    paths: Vec<String>,
+    /// Lines that point at files that aren't there (or web streams).
+    missing: usize,
+}
+
+/// Read an .m3u / .m3u8 playlist file. Relative paths are taken from the file's own folder.
+#[tauri::command]
+pub(crate) async fn playlist_import(app: AppHandle) -> CmdResult<Option<M3uImport>> {
+    let Some(picked) = app
+        .dialog()
+        .file()
+        .set_title("Open a playlist")
+        .add_filter("Playlist", &["m3u8", "m3u"])
+        .blocking_pick_file()
+    else {
+        return Ok(None);
+    };
+    let file = picked.into_path().map_err(|e| err("IO", e.to_string()))?;
+    let meta = std::fs::metadata(&file).map_err(|e| err("IO", e.to_string()))?;
+    if meta.len() > 16 * 1024 * 1024 {
+        return Err(err("IO", "That playlist file is too big."));
+    }
+    let bytes = std::fs::read(&file).map_err(|e| err("IO", e.to_string()))?;
+    let text = String::from_utf8_lossy(&bytes);
+    Ok(Some(parse_m3u(&text, &file)))
+}
+
+fn parse_m3u(text: &str, file: &std::path::Path) -> M3uImport {
+    let base = file.parent().unwrap_or(std::path::Path::new(""));
+    let mut name = file
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| "Imported playlist".into());
+    let (mut paths, mut missing) = (Vec::new(), 0);
+    for line in text
+        .lines()
+        .map(|l| l.trim().trim_start_matches('\u{feff}'))
+    {
+        if let Some(n) = line.strip_prefix("#PLAYLIST:") {
+            if !n.trim().is_empty() {
+                name = n.trim().chars().take(100).collect();
+            }
+            continue;
+        }
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let raw = line.strip_prefix("file:///").unwrap_or(line);
+        if raw.contains("://") {
+            missing += 1;
+            continue;
+        }
+        let p = std::path::Path::new(raw);
+        let p = if p.is_absolute() {
+            p.to_path_buf()
+        } else {
+            base.join(p)
+        };
+        if p.is_file() {
+            let p = std::fs::canonicalize(&p).map_or(p, |c| plain_path(&c));
+            paths.push(p.display().to_string());
+        } else {
+            missing += 1;
+        }
+        if paths.len() >= 50_000 {
+            break;
+        }
+    }
+    M3uImport {
+        name,
+        paths,
+        missing,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn reads_m3u_with_relative_paths_and_names() {
+        let d = std::env::temp_dir().join(format!("rh-m3u-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("a")).unwrap();
+        std::fs::write(d.join("a/one.mp3"), b"x").unwrap();
+        let f = d.join("list.m3u8");
+        let r = super::parse_m3u("#EXTM3U\n#PLAYLIST:Road trip\n#EXTINF:10,A - One\na/one.mp3\nmissing.mp3\nhttp://radio/stream\n", &f);
+        assert_eq!(r.name, "Road trip");
+        assert_eq!(r.paths.len(), 1);
+        assert!(r.paths[0].ends_with("one.mp3"));
+        assert_eq!(r.missing, 2);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}

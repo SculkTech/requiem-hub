@@ -35,6 +35,7 @@ pub struct MyMusic {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
 struct Meta {
     title: Option<String>,
     artist: Option<String>,
@@ -47,6 +48,8 @@ struct Meta {
     disc: Option<u32>,
     seconds: Option<u32>,
     has_picture: bool,
+    /// ReplayGain track gain in dB, for volume levelling.
+    gain: Option<f32>,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -165,8 +168,22 @@ fn read_tags(p: &Path) -> Meta {
         m.track = t.track();
         m.disc = t.disk();
         m.has_picture = !t.pictures().is_empty();
+        m.gain = t
+            .get_string(ItemKey::ReplayGainTrackGain)
+            .and_then(parse_gain);
     }
     m
+}
+
+/// "-6.54 dB" -> -6.54 (kept to a sane range).
+fn parse_gain(s: &str) -> Option<f32> {
+    let n: f32 = s
+        .trim()
+        .trim_end_matches(|c: char| c.is_alphabetic() || c == ' ')
+        .trim()
+        .parse()
+        .ok()?;
+    (n.is_finite() && (-30.0..=30.0).contains(&n)).then_some(n)
 }
 
 /// Save the first embedded picture of a song as the album's cover, in `art_dir`.
@@ -416,6 +433,7 @@ pub fn scan(added: &[String], app_data: &Path) -> MyMusic {
                     year: m.year,
                     number: m.track,
                     seconds: m.seconds,
+                    gain: m.gain,
                 })
                 .collect(),
         });
@@ -459,7 +477,10 @@ mod group_tests {
 
     fn song(album: &str, album_artist: Option<&str>, artist: &str) -> (PathBuf, Meta) {
         (
-            PathBuf::from(format!("/m/{}/{album}/{artist}.mp3", album_artist.unwrap_or(artist))),
+            PathBuf::from(format!(
+                "/m/{}/{album}/{artist}.mp3",
+                album_artist.unwrap_or(artist)
+            )),
             Meta {
                 album: Some(album.into()),
                 album_artist: album_artist.map(Into::into),
@@ -467,6 +488,13 @@ mod group_tests {
                 ..Default::default()
             },
         )
+    }
+
+    #[test]
+    fn reads_replaygain() {
+        assert_eq!(parse_gain("-6.54 dB"), Some(-6.54));
+        assert_eq!(parse_gain("+2.1 dB"), Some(2.1));
+        assert_eq!(parse_gain("loud"), None);
     }
 
     #[test]

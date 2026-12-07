@@ -5,7 +5,7 @@ import { coverSrc } from "../../lib/backend";
 import { music, useMusic } from "../../lib/music";
 import { SmallButton } from "../Slab";
 import { SoundtrackList } from "../library/SoundtrackList";
-import { AddToPlaylist } from "./SongMenu";
+import { AddToPlaylist, dragSongs } from "./SongMenu";
 import { withCover } from "../../lib/playlists";
 
 type Sort = "name" | "tracks" | "artist" | "year" | "added";
@@ -64,6 +64,13 @@ export function AlbumBrowser({ albums, label, empty, onEdit }: { albums: Soundtr
                 title={a.title}
                 onClick={() => setPick(a.appId)}
                 onDoubleClick={() => music.play(a)}
+                draggable
+                onDragStart={(e) =>
+                  dragSongs(
+                    e,
+                    a.tracks.map((t) => t.path),
+                  )
+                }
                 className={`slot album-tile text-left ${a.appId === album?.appId ? "selected" : ""}`}
               >
                 <div className="relative flex aspect-square w-full items-center justify-center bg-well">

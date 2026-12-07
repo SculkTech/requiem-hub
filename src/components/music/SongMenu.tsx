@@ -1,9 +1,16 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { ListEnd, ListPlus, ListStart, MoreHorizontal, Plus } from "lucide-react";
 import type { Track } from "../../lib/types";
 import { music } from "../../lib/music";
 import { usePlaylists } from "../../lib/playlists";
 import { SmallButton } from "../Slab";
+
+/** Songs being dragged carry their file paths, so they can be dropped on a playlist. */
+export const DRAG_SONGS = "application/x-hub-songs";
+export function dragSongs(e: DragEvent, paths: string[]) {
+  e.dataTransfer.setData(DRAG_SONGS, JSON.stringify(paths));
+  e.dataTransfer.effectAllowed = "copyMove";
+}
 
 /** A small pop-up menu that closes on an outside click or Esc. */
 function Popover({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {

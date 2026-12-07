@@ -58,6 +58,8 @@ export interface Track {
   seconds?: number;
   /** When the file landed in your folder (unix seconds). */
   added?: number;
+  /** ReplayGain track gain in dB, for volume levelling. */
+  gain?: number;
   /** Set by the Music screen: the album cover, for lists that mix albums (queue, playlists). */
   cover?: string | null;
 }

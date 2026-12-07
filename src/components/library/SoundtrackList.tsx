@@ -4,7 +4,7 @@ import type { Soundtrack } from "../../lib/types";
 import { music, useMusic } from "../../lib/music";
 import { coverSrc } from "../../lib/backend";
 import { withCover } from "../../lib/playlists";
-import { SongMenu } from "../music/SongMenu";
+import { SongMenu, dragSongs } from "../music/SongMenu";
 
 /** A soundtrack's tracks: click one to play it, or play them all. Music keeps going across screens. */
 const mmss = (s?: number) => (s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : "");
@@ -36,6 +36,8 @@ export function SoundtrackList({ album, compact, label = "Soundtrack", menu }: {
               className={`track-row cursor-pointer ${mine && m.index === i ? "on" : ""}`}
               onClick={() => music.play(album, i)}
               onKeyDown={(e) => e.key === "Enter" && music.play(album, i)}
+              draggable={menu}
+              onDragStart={(e) => dragSongs(e, [t.path])}
             >
               <span className="w-5 shrink-0 text-right text-[11px] text-steel-3">{t.number ?? i + 1}</span>
               <span className="min-w-0 flex-1">

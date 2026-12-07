@@ -14,6 +14,10 @@ Each GitHub release shows its own section from this file.
 - **Albums no longer split in two** when some songs have an album artist tag and others don't (or spell the album name a little differently). Songs in the same folder always stay one album.
 - **Edit album**: change an album's name, album artist, year, genre or cover picture, or merge one album into another (and split it back). Changes stay in the hub; your song files aren't touched.
 - Keyboard media keys (play/pause, next, previous) control the hub's player, and the Windows media pop-up shows the song and cover.
+- **Play counts**: a song counts once you've heard half of it (or 4 minutes). A Plays column in Songs, plus **Most played** and **Recently played** lists in Playlists that fill themselves.
+- **Equalizer**: the new Sound button on the player bar has presets (Bass boost, Rock, Vocal, Late night…) and five sliders. **Even out volume** makes quiet and loud songs play at about the same level, using the song's ReplayGain tag when it has one.
+- **Drag and drop**: drag songs or whole albums onto a playlist (a drop bar pops up with your playlists, the queue and New playlist), and drag songs inside a playlist to reorder them.
+- **Import and export playlists** as .m3u / .m3u8 files, to move them to and from other music apps.
 
 ## v0.0.31
 
