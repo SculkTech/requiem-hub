@@ -10,9 +10,25 @@ import { ProfileBox } from "../components/library/ProfileBox";
 import { ModOrganizerPane } from "../components/mods/ModOrganizer";
 import { LoadOrderList, OverlapList } from "../components/mods/LoadOrder";
 
-type Manager = "r2modman" | "vortex" | "rimsort" | "mod_organizer";
-const MANAGERS: Manager[] = ["r2modman", "vortex", "rimsort", "mod_organizer"];
-const NAME: Record<Manager, string> = { r2modman: "r2modman", vortex: "Vortex", rimsort: "RimSort", mod_organizer: "Mod Organizer" };
+type Manager = "r2modman" | "vortex" | "rimsort" | "mod_organizer" | "wabbajack" | "nolvus_dashboard" | "openmw" | "genlauncher";
+const MANAGERS: Manager[] = ["r2modman", "vortex", "mod_organizer", "wabbajack", "nolvus_dashboard", "openmw", "genlauncher", "rimsort"];
+const NAME: Record<Manager, string> = {
+  r2modman: "r2modman",
+  vortex: "Vortex",
+  rimsort: "RimSort",
+  mod_organizer: "Mod Organizer",
+  wabbajack: "Wabbajack",
+  nolvus_dashboard: "Nolvus",
+  openmw: "OpenMW",
+  genlauncher: "GenLauncher",
+};
+/** Launchers with no list of their own: the pane just opens them (docked on Windows). */
+const ABOUT: Partial<Record<Manager, string>> = {
+  wabbajack: "Installs whole modlists. Your installed lists show under Mod Organizer, with install progress.",
+  nolvus_dashboard: "Installs and updates the Nolvus Skyrim modlist. Its Mod Organizer instance shows under Mod Organizer.",
+  openmw: "The open-source Morrowind engine. Its launcher sets your data files, mods and load order.",
+  genlauncher: "Mods for Command & Conquer Generals and Zero Hour.",
+};
 /** Steam app ids of Bethesda games with a plugin load order. */
 const BETHESDA = ["489830", "72850", "611670", "976620", "377160", "611660", "22380", "22300", "22370", "22330", "1716740"];
 const RIMWORLD = "steam:294100";
@@ -51,6 +67,10 @@ export function Mods(props: { games: Game[]; tools: ToolInfo[]; canDock: boolean
       vortex: props.games.filter((g) => g.boundToolIds.includes("vortex")),
       rimsort: props.games.filter((g) => g.id === RIMWORLD),
       mod_organizer: [],
+      wabbajack: [],
+      nolvus_dashboard: [],
+      openmw: [],
+      genlauncher: props.games.filter((g) => g.boundToolIds.includes("genlauncher")),
     }),
     [props.games],
   );
@@ -102,11 +122,17 @@ export function Mods(props: { games: Game[]; tools: ToolInfo[]; canDock: boolean
                 Back to {dockedManager ? NAME[dockedManager] : "manager"}
               </SmallButton>
             )}
-            {MANAGERS.map((m) => (
-              <SmallButton key={m} className={m === "mod_organizer" ? "w-36" : "w-28"} selected={manager === m} onClick={() => setManager(m)}>
-                {NAME[m]}
-              </SmallButton>
-            ))}
+            <select className="field w-48" value={manager} onChange={(e) => setManager(e.target.value as Manager)} aria-label="Mod manager">
+              {[true, false].map((found) => (
+                <optgroup key={String(found)} label={found ? "Installed" : "Not installed"}>
+                  {MANAGERS.filter((m) => !!props.tools.find((t) => t.id === m)?.detected === found).map((m) => (
+                    <option key={m} value={m}>
+                      {NAME[m]}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
           </div>
         }
       >
@@ -115,6 +141,15 @@ export function Mods(props: { games: Game[]; tools: ToolInfo[]; canDock: boolean
 
       {manager === "mod_organizer" ? (
         <ModOrganizerPane onError={onError} />
+      ) : ABOUT[manager] ? (
+        <section className="terminal solid flex flex-col gap-3 p-4" aria-label={NAME[manager]}>
+          <p className="text-[13px] text-bone">{ABOUT[manager]}</p>
+          {!tool?.detected && <p className="text-[12px] text-steel-3">{NAME[manager]} wasn't found on this computer. Point the hub at it with Browse in Tools.</p>}
+          <SmallButton className="w-fit px-4" disabled={!tool?.detected} onClick={() => openManager(manager)}>
+            {canDock ? `Open ${NAME[manager]} here` : `Open ${NAME[manager]}`}
+          </SmallButton>
+          {lists[manager].length > 0 && <p className="text-[12px] text-steel-3">For: {lists[manager].map((g) => g.title).join(", ")}</p>}
+        </section>
       ) : (
         <div className="flex min-h-0 flex-1 gap-3">
           <div className="terminal flex w-[320px] shrink-0 flex-col">
@@ -148,7 +183,7 @@ export function Mods(props: { games: Game[]; tools: ToolInfo[]; canDock: boolean
                       r2modman: "No r2modman profiles found. Make one in r2modman, then press Rescan in the Library.",
                       vortex: "None of your Steam games are ones Vortex supports, or Steam wasn't found.",
                       rimsort: "RimWorld wasn't found in your Steam library.",
-                    }[manager]
+                    }[manager as "r2modman"]
                   }
                 </li>
               )}
@@ -167,7 +202,7 @@ export function Mods(props: { games: Game[]; tools: ToolInfo[]; canDock: boolean
                     vortex: "Vortex opens straight on the game you picked.",
                     r2modman: "Add, update or switch mods off in r2modman.",
                     rimsort: "Sort, add or switch RimWorld mods in RimSort; the list below updates when you come back.",
-                  }[manager]
+                  }[manager as "r2modman"]
                 }
               </span>
             </div>
@@ -225,7 +260,7 @@ export function Mods(props: { games: Game[]; tools: ToolInfo[]; canDock: boolean
                       r2modman: "Starts the game through Steam with this profile's mods, like r2modman's Start modded.",
                       vortex: "Starts the game with whatever Vortex last deployed.",
                       rimsort: "Starts RimWorld with the mods RimSort last saved.",
-                    }[manager]
+                    }[manager as "r2modman"]
                   }
                 </p>
                 {manager === "r2modman" && <ProfileBox game={selected} onError={onError} />}

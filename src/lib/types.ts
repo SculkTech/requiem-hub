@@ -149,7 +149,7 @@ export interface AppConfig {
   first_run_completed: boolean;
   browser: { mode: BrowserMode; firefox_path: string; custom_path: string; profile_dir: string; apply_user_chrome: boolean; close_with_hub: boolean };
   market: { enabled: boolean; source: "itad" | "direct"; region: string; allow_direct_endpoints: boolean; default_subview: "unified" | "steam" | "gog" };
-  discord: { drawer: boolean; rich_presence: boolean; show_game_name: boolean; app_id: string };
+  discord: { enabled: boolean; drawer: boolean; rich_presence: boolean; show_game_name: boolean; app_id: string };
   ui: {
     theme: string;
     reduce_motion: boolean;
@@ -160,6 +160,7 @@ export interface AppConfig {
     nav_order: string[];
     nav_hidden: string[];
     custom_colors: ThemeColors;
+    theme_colors?: Record<string, ThemeColors>;
     look: Look;
   };
   library: {
@@ -227,7 +228,7 @@ export type PriceCompare = { id?: string; steam: ShopPrice | null; gog: ShopPric
 
 /** Settings → Appearance customization (config [ui.look]). */
 export type Look = {
-  background: "gear" | "plain" | "image" | "video" | "wallpaper" | "desktop";
+  background: "gear" | "rain" | "plain" | "image" | "video" | "wallpaper" | "desktop";
   background_file: string;
   background_dim: number;
   glass: "clear" | "mica" | "acrylic";

@@ -2,6 +2,7 @@ import { coverSrc, DEFAULT_LOOK } from "../lib/backend";
 import { useLookArt } from "../lib/lookArt";
 import type { AppConfig } from "../lib/types";
 import { EyeBackground } from "./EyeBackground";
+import { CodeRain } from "./CodeRain";
 
 /**
  * What sits behind the screens (Settings → Appearance → Background): the animated gear
@@ -13,6 +14,7 @@ export function Backdrop({ ui, animated, shiftX }: { ui: AppConfig["ui"]; animat
   const picture = useLookArt("background");
 
   if (look.background === "gear") return <EyeBackground animated={animated && ui.animated_background} shiftX={shiftX} />;
+  if (look.background === "rain") return <CodeRain animated={animated && ui.animated_background} />;
   if (look.background === "plain" || look.background === "desktop") return null;
   const dim = <div className="backdrop-media" style={{ background: `rgb(0 0 0 / ${look.background_dim}%)` }} />;
   if (look.background === "image")

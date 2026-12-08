@@ -9,8 +9,8 @@ let seeThrough = "";
 export function applyTheme(ui: AppConfig["ui"]) {
   const root = document.documentElement;
   root.dataset.theme = ui.theme || "requiem";
-  const c = ui.custom_colors;
-  const vars: [string, string][] = [
+  const c = ui.theme === "custom" ? ui.custom_colors : ui.theme_colors?.[ui.theme];
+  const vars: [string, string | undefined][] = [
     ["--c-bg", c?.background],
     ["--c-panel", c?.panel],
     ["--c-accent", c?.accent],
@@ -18,7 +18,7 @@ export function applyTheme(ui: AppConfig["ui"]) {
     ["--c-text", c?.text],
   ];
   for (const [k, v] of vars) {
-    if (ui.theme === "custom" && /^#[0-9a-fA-F]{6}$/.test(v ?? "")) root.style.setProperty(k, v);
+    if (/^#[0-9a-fA-F]{6}$/.test(v ?? "")) root.style.setProperty(k, v!);
     else root.style.removeProperty(k);
   }
 
@@ -63,6 +63,7 @@ export const THEMES: { id: string; label: string; hint: string }[] = [
   { id: "ps3", label: "PlayStation 3", hint: "Deep blue waves with silver text." },
   { id: "gamecube", label: "GameCube", hint: "Indigo and purple with a green main button." },
   { id: "steamos", label: "SteamOS", hint: "Steam Deck dark grey with bright blue." },
+  { id: "matrix", label: "Matrix", hint: "Black and terminal green with falling code (colours are yours to change)." },
   { id: "donut", label: "Donut Shop", hint: "Orange, hot pink and lilac with cream stripes, sprinkles and a donut logo." },
   { id: "custom", label: "Custom", hint: "Pick your own five colours below." },
 ];

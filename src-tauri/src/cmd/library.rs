@@ -300,7 +300,7 @@ fn game_launch_now(app: &AppHandle, game_id: String, tool_id: Option<String>) ->
     let (game, pid) = launch_game(app, &hub, game_id, tool_id)?;
     // Discord "Playing ..." (only when we can tell when the game closes).
     let d = hub.cfg().discord;
-    if d.rich_presence && !via_tool {
+    if d.enabled && d.rich_presence && !via_tool {
         let watch = match (game.source, pid) {
             (SourceKind::Steam, _) => game.native_id.parse().ok().map(presence::Watch::SteamApp),
             (_, Some(pid)) => Some(presence::Watch::Pid(pid)),

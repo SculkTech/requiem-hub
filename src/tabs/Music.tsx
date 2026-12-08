@@ -24,8 +24,8 @@ import { WebPanelView } from "../components/WebPanelView";
 import { AlbumBrowser } from "../components/music/AlbumBrowser";
 import { MusicLibrary } from "../components/music/MusicLibrary";
 
-type View = "spotify" | "applemusic" | "ytmusic" | "mine" | "soundtracks";
-const STREAMS = ["spotify", "applemusic", "ytmusic"];
+type View = "spotify" | "applemusic" | "ytmusic" | "bandcamp" | "soundcloud" | "mine" | "soundtracks";
+const STREAMS = ["spotify", "applemusic", "ytmusic", "bandcamp", "soundcloud"];
 
 /** Spotify's "now playing", read every few seconds while this card is on screen. */
 function useSpotifyNow(on: boolean) {
@@ -89,6 +89,8 @@ export function Music(props: { soundtracks: Soundtrack[]; tools: ToolInfo[]; can
                   ["spotify", "Spotify"],
                   ["applemusic", "Apple Music"],
                   ["ytmusic", "YouTube Music"],
+                  ["bandcamp", "Bandcamp"],
+                  ["soundcloud", "SoundCloud"],
                   ["mine", `My music${mine ? ` · ${mine.albums.reduce((n, a) => n + a.tracks.length, 0)}` : ""}`],
                   ["soundtracks", `Soundtracks · ${props.soundtracks.length}`],
                 ] as [View, string][]
@@ -218,6 +220,28 @@ export function Music(props: { soundtracks: Soundtrack[]; tools: ToolInfo[]; can
             title="YouTube Music"
             color="#ff0033"
             blurb="Sign in with your Google account to play your YouTube Music library, likes and playlists here. Songs you got from Google Takeout can go in your My music folder."
+            suspended={props.suspended}
+            onError={onError}
+          />
+        )}
+        {view === "bandcamp" && (
+          <StreamView
+            name="bandcamp"
+            home="https://bandcamp.com/"
+            title="Bandcamp"
+            color="#1da0c3"
+            blurb="Sign in to play your Bandcamp collection and discover new music. Albums you buy and download can go in your My music folder."
+            suspended={props.suspended}
+            onError={onError}
+          />
+        )}
+        {view === "soundcloud" && (
+          <StreamView
+            name="soundcloud"
+            home="https://soundcloud.com/"
+            title="SoundCloud"
+            color="#ff5500"
+            blurb="Sign in to play your SoundCloud likes, playlists and the artists you follow."
             suspended={props.suspended}
             onError={onError}
           />

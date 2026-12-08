@@ -73,6 +73,8 @@ impl Default for MarketCfg {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct DiscordCfg {
+    /// Off = no Discord panel, button or "Playing ..." status at all.
+    pub enabled: bool,
     pub drawer: bool,
     pub rich_presence: bool,
     pub show_game_name: bool,
@@ -85,6 +87,7 @@ pub const DEFAULT_DISCORD_APP: &str = "1579302704759705720";
 impl Default for DiscordCfg {
     fn default() -> Self {
         Self {
+            enabled: true,
             drawer: true,
             rich_presence: true,
             show_game_name: true,
@@ -110,6 +113,8 @@ pub struct UiCfg {
     pub nav_hidden: Vec<String>,
     /// Colours for the "custom" theme.
     pub custom_colors: ThemeColors,
+    /// Your colour changes to a preset theme (theme id -> its five colours).
+    pub theme_colors: BTreeMap<String, ThemeColors>,
     /// Background, fonts, corners, glass and the rest of Settings → Appearance.
     pub look: Look,
 }
@@ -180,7 +185,15 @@ impl Look {
         };
         pick(
             &mut self.background,
-            &["gear", "plain", "image", "video", "wallpaper", "desktop"],
+            &[
+                "gear",
+                "rain",
+                "plain",
+                "image",
+                "video",
+                "wallpaper",
+                "desktop",
+            ],
             d.background,
         );
         pick(&mut self.glass, &["clear", "mica", "acrylic"], d.glass);
@@ -209,9 +222,9 @@ impl Look {
 }
 
 /// Themes the hub ships with ("custom" uses `UiCfg::custom_colors`).
-pub const THEMES: [&str; 13] = [
+pub const THEMES: [&str; 14] = [
     "requiem", "ae2", "steam", "discord", "nitro", "xbox", "xboxsx", "ps5", "ps3", "gamecube",
-    "steamos", "donut", "custom",
+    "steamos", "donut", "matrix", "custom",
 ];
 
 /// The custom theme's five picks, as "#rrggbb".
@@ -269,6 +282,7 @@ impl Default for UiCfg {
             nav_order: NAV_BUTTONS.map(String::from).to_vec(),
             nav_hidden: Vec::new(),
             custom_colors: ThemeColors::default(),
+            theme_colors: BTreeMap::new(),
             look: Look::default(),
         }
     }
@@ -561,6 +575,12 @@ impl AppConfig {
                 *v = d;
             }
         }
+        self.ui.theme_colors.retain(|k, c| {
+            THEMES.contains(&k.as_str())
+                && [&c.background, &c.panel, &c.accent, &c.action, &c.text]
+                    .iter()
+                    .all(|v| is_hex_color(v))
+        });
         let r = &self.market.region;
         if r.len() != 2 || !r.chars().all(|c| c.is_ascii_uppercase()) {
             warn.push(format!(

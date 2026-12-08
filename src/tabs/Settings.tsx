@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { applyTheme, DEFAULT_COLORS, THEMES } from "../lib/theme";
-import type { AppConfig, SystemInfo } from "../lib/types";
+import type { AppConfig, SystemInfo, ThemeColors } from "../lib/types";
 import {
   browserExtList,
   browserExtSet,
@@ -26,11 +26,19 @@ import {
   autostartGet,
   autostartSet,
   hubSettingsRestorePick,
+  DEFAULT_LOOK,
 } from "../lib/backend";
 import { PageHeader, PlayButton, RowButton, SmallButton, Toggle } from "../components/Slab";
 import { useUserData } from "../lib/userdata";
 import { AppearanceExtras } from "../components/settings/Appearance";
 
+const COLOUR_NAMES: [keyof ThemeColors, string][] = [
+  ["background", "Background"],
+  ["panel", "Panels"],
+  ["accent", "Accent"],
+  ["action", "Main action"],
+  ["text", "Text"],
+];
 type Cat = "general" | "appearance" | "library" | "music" | "backups" | "browser" | "market" | "discord" | "about";
 const CATS: { id: Cat; label: string }[] = [
   { id: "general", label: "General" },
@@ -72,6 +80,28 @@ export function Settings({
   useEffect(() => () => applyTheme(config.ui), [config.ui]);
 
   const set = <K extends keyof AppConfig>(k: K, v: Partial<AppConfig[K]>) => setDraft((d) => ({ ...d, [k]: { ...(d[k] as object), ...v } }));
+
+  // Colours of the theme on screen (your changes, else the theme's own), for every theme made from five colours.
+  const [colours, setColours] = useState<ThemeColors | null>(null);
+  useEffect(() => {
+    const css = getComputedStyle(document.documentElement);
+    const v = (n: string) => css.getPropertyValue(`--c-${n}`).trim();
+    setColours(v("bg") ? { background: v("bg"), panel: v("panel"), accent: v("accent"), action: v("action"), text: v("text") } : null);
+  }, [draft.ui]);
+  const setColour = (k: keyof ThemeColors, hex: string) => {
+    if (!colours) return;
+    const next = { ...colours, [k]: hex };
+    if (draft.ui.theme === "custom") set("ui", { custom_colors: next });
+    else set("ui", { theme_colors: { ...draft.ui.theme_colors, [draft.ui.theme]: next } });
+  };
+  const resetColours = () => {
+    if (draft.ui.theme === "custom") return set("ui", { custom_colors: { ...DEFAULT_COLORS } });
+    const { [draft.ui.theme]: _gone, ...rest } = draft.ui.theme_colors ?? {};
+    set("ui", { theme_colors: rest });
+  };
+  // Matrix brings its code rain along when the background is still the default.
+  const pickTheme = (theme: string) =>
+    set("ui", theme === "matrix" && (draft.ui.look?.background ?? "gear") === "gear" ? { theme, look: { ...DEFAULT_LOOK, ...draft.ui.look, background: "rain" } } : { theme });
 
   const save = async () => {
     try {
@@ -148,43 +178,31 @@ export function Settings({
           {cat === "appearance" && (
             <>
               <div className="side-label">Theme</div>
-              <div className="grid max-w-xl grid-cols-2 gap-2">
+              <select className="field w-64" value={draft.ui.theme} onChange={(e) => pickTheme(e.target.value)} aria-label="Theme">
                 {THEMES.map((t) => (
-                  <RowButton key={t.id} arrow={false} selected={draft.ui.theme === t.id} onClick={() => set("ui", { theme: t.id })}>
-                    <span className="flex flex-col items-start">
-                      <span>{t.label}</span>
-                      <span className="text-[11px] normal-case text-steel-3">{t.hint}</span>
-                    </span>
-                  </RowButton>
+                  <option key={t.id} value={t.id}>
+                    {t.label}
+                  </option>
                 ))}
-              </div>
-              {draft.ui.theme === "custom" && (
+              </select>
+              <p className="mt-1 max-w-xl text-[12px] text-steel-3">{THEMES.find((t) => t.id === draft.ui.theme)?.hint}</p>
+              {colours && (
                 <>
-                  <div className="side-label mt-6">Your colours</div>
-                  <div className="grid max-w-md grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 text-[13px]">
-                    {(
-                      [
-                        ["background", "Background"],
-                        ["panel", "Panels and buttons"],
-                        ["accent", "Accent (tabs, highlights)"],
-                        ["action", "Main action (PLAY)"],
-                        ["text", "Text"],
-                      ] as const
-                    ).map(([k, label]) => (
-                      <label key={k} className="contents">
-                        <span>{label}</span>
+                  <div className="side-label mt-6">Colours</div>
+                  <div className="flex flex-wrap gap-4 text-[12px]">
+                    {COLOUR_NAMES.map(([k, label]) => (
+                      <label key={k} className="flex flex-col items-center gap-1">
                         <input
                           type="color"
                           className="h-8 w-14 cursor-pointer rounded border border-steel-2 bg-transparent"
-                          value={draft.ui.custom_colors[k]}
-                          onChange={(e) => set("ui", { custom_colors: { ...draft.ui.custom_colors, [k]: e.target.value } })}
+                          value={colours[k]}
+                          onChange={(e) => setColour(k, e.target.value)}
                         />
+                        <span className="text-steel-3">{label}</span>
                       </label>
                     ))}
-                  </div>
-                  <div className="mt-3 w-48">
-                    <SmallButton className="w-full" onClick={() => set("ui", { custom_colors: { ...DEFAULT_COLORS } })}>
-                      Reset colours
+                    <SmallButton className="self-start px-3" onClick={resetColours}>
+                      Reset
                     </SmallButton>
                   </div>
                 </>
@@ -308,7 +326,7 @@ export function Settings({
                   <option value="builtin">Built-in browser panel (recommended)</option>
                   {sys.os === "windows" && <option value="docked">My own browser, docked in the hub</option>}
                   <option value="external">External Firefox</option>
-                  <option value="disabled">Disabled</option>
+                  <option value="disabled">Off (no Browser screen; links open in your normal browser)</option>
                 </select>
               </label>
               <div className="mt-3">
@@ -346,7 +364,13 @@ export function Settings({
           )}
           {cat === "discord" && (
             <>
-              <Toggle label="Show the Discord drawer" checked={draft.discord.drawer} onChange={(v) => set("discord", { drawer: v })} />
+              <Toggle
+                label="Discord in the hub"
+                checked={draft.discord.enabled}
+                onChange={(v) => set("discord", { enabled: v })}
+                hint="Off = no Discord panel, button or status at all, so it never opens over the hub."
+              />
+              <Toggle label="Show the Discord drawer" disabled={!draft.discord.enabled} checked={draft.discord.drawer} onChange={(v) => set("discord", { drawer: v })} />
               <Toggle label='Show "Playing …" in Discord' checked={draft.discord.rich_presence} onChange={(v) => set("discord", { rich_presence: v })} />
               <Toggle label="Include the game name" checked={draft.discord.show_game_name} onChange={(v) => set("discord", { show_game_name: v })} />
               <p className="mt-2 max-w-xl text-[12px] text-steel-3">
@@ -695,6 +719,8 @@ function MusicTabs() {
     ["spotify", "Spotify"],
     ["applemusic", "Apple Music"],
     ["ytmusic", "YouTube Music"],
+    ["bandcamp", "Bandcamp"],
+    ["soundcloud", "SoundCloud"],
   ];
   return (
     <>

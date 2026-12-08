@@ -28,6 +28,8 @@ pub enum Kind {
     Spotify,
     AppleMusic,
     YtMusic,
+    Bandcamp,
+    SoundCloud,
     /// Community pages: Steam friends & chat, CurseForge, IsThereAnyDeal.
     Community,
 }
@@ -43,6 +45,8 @@ impl Kind {
             "spotify" => Some(Self::Spotify),
             "applemusic" => Some(Self::AppleMusic),
             "ytmusic" => Some(Self::YtMusic),
+            "bandcamp" => Some(Self::Bandcamp),
+            "soundcloud" => Some(Self::SoundCloud),
             "community" => Some(Self::Community),
             _ => None,
         }
@@ -57,6 +61,8 @@ impl Kind {
             Self::Spotify => "spotify",
             Self::AppleMusic => "applemusic",
             Self::YtMusic => "ytmusic",
+            Self::Bandcamp => "bandcamp",
+            Self::SoundCloud => "soundcloud",
             Self::Community => "community",
         }
     }
@@ -70,6 +76,8 @@ impl Kind {
             Self::Spotify => "https://open.spotify.com/",
             Self::AppleMusic => "https://music.apple.com/",
             Self::YtMusic => "https://music.youtube.com/",
+            Self::Bandcamp => "https://bandcamp.com/",
+            Self::SoundCloud => "https://soundcloud.com/",
             Self::Community => "https://steamcommunity.com/chat",
         }
     }
@@ -197,6 +205,8 @@ fn build(
                     | Kind::Spotify
                     | Kind::AppleMusic
                     | Kind::YtMusic
+                    | Kind::Bandcamp
+                    | Kind::SoundCloud
                     | Kind::Community
                         if web_url_ok(&u) =>
                     {

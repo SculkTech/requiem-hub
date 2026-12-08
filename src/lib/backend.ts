@@ -27,7 +27,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   first_run_completed: false,
   browser: { mode: "builtin", firefox_path: "", custom_path: "", profile_dir: "", apply_user_chrome: true, close_with_hub: false },
   market: { enabled: true, source: "itad", region: "US", allow_direct_endpoints: false, default_subview: "unified" },
-  discord: { drawer: true, rich_presence: true, show_game_name: true, app_id: "1579302704759705720" },
+  discord: { enabled: true, drawer: true, rich_presence: true, show_game_name: true, app_id: "1579302704759705720" },
   ui: {
     theme: "requiem",
     reduce_motion: false,
@@ -170,7 +170,7 @@ export function coverSrc(path?: string | null): string | undefined {
   return inTauri() ? convertFileSrc(path) : path;
 }
 
-export type PanelName = "discord" | "browser" | "steam" | "gog" | "itch" | "spotify" | "applemusic" | "ytmusic" | "community";
+export type PanelName = "discord" | "browser" | "steam" | "gog" | "itch" | "spotify" | "applemusic" | "ytmusic" | "bandcamp" | "soundcloud" | "community";
 
 /** Place a mounted web panel over a rectangle (CSS px, relative to this window). */
 export async function panelShow(name: PanelName, r: { x: number; y: number; w: number; h: number }): Promise<void> {

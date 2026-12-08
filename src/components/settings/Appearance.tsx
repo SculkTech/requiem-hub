@@ -9,6 +9,7 @@ type Ui = AppConfig["ui"];
 
 const BACKGROUNDS: [Look["background"], string][] = [
   ["gear", "Animated gear core (default)"],
+  ["rain", "Code rain (falling code in the accent colour)"],
   ["plain", "Plain colour (no background)"],
   ["image", "My picture"],
   ["video", "My video"],
@@ -175,8 +176,8 @@ export function AppearanceExtras({ ui, startUi, os, onUi }: { ui: Ui; startUi: U
     <>
       <div className="side-label mt-6">Background</div>
       <Choice label="Behind the screens" value={look.background} options={BACKGROUNDS} onChange={(background) => set({ background })} />
-      {look.background === "gear" && (
-        <Toggle label="Animate the gear core" checked={ui.animated_background} onChange={(v) => onUi({ animated_background: v })} hint="Off keeps it as a still picture." />
+      {(look.background === "gear" || look.background === "rain") && (
+        <Toggle label="Animate the background" checked={ui.animated_background} onChange={(v) => onUi({ animated_background: v })} hint="Off keeps it as a still picture." />
       )}
       {look.background === "image" && <PictureSlot id="background" label="Picture" onError={fail} />}
       {look.background === "video" && (

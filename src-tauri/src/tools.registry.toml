@@ -172,3 +172,11 @@ name = "Nolvus Dashboard"
 kind = "launcher"
 os = { windows = true, linux = false, linux_note = "Windows only." }
 windows = { registry_display_names = ["Nolvus Dashboard"], paths = ['C:\Nolvus\Nolvus Dashboard.exe'] }
+
+[[tool]]
+id = "openmw"
+name = "OpenMW"
+kind = "launcher"
+os = { windows = true, linux = true }
+windows = { registry_display_names = ["OpenMW"], paths = [] }
+linux = { flatpak_ids = ["org.openmw.OpenMW"], desktop_ids = ["org.openmw.OpenMW.desktop", "openmw-launcher.desktop"], exec = ["openmw-launcher"] }

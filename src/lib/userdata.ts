@@ -80,7 +80,10 @@ export function useUserData<T>(key: string, fallback: T): [T, (v: T) => void, bo
 }
 
 // ---------- shapes ----------
-export type Collection = { id: string; name: string; games: string[] };
+/** A smart collection's rule: its games are worked out live instead of picked by hand. */
+export type CollRule = { source: string; installed: boolean; played: "any" | "never" | "short" | "stale"; tag: string };
+export type Collection = { id: string; name: string; games: string[]; rule?: CollRule };
+export const SMART_DEFAULT: CollRule = { source: "all", installed: false, played: "any", tag: "" };
 /** A Library shelf: a built-in list or one of your collections/folders. */
 export type ShelfSource = "recent" | "playnext" | "favorites" | "minecraft" | "all" | "installed" | "uncategorized" | `c:${string}` | `f:${string}`;
 export type Shelf = { id: string; src: ShelfSource; sort?: "recent" | "name" | "hours" };

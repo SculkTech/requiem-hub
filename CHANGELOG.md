@@ -2,6 +2,15 @@
 
 Each GitHub release shows its own section from this file.
 
+## v0.0.38
+
+- **Mods launchers in one dropdown**: r2modman, Vortex, Mod Organizer 2, Wabbajack, Nolvus, OpenMW, GenLauncher and RimSort, with installed ones listed first and the rest under "Not installed". OpenMW, GenLauncher, Nolvus and Wabbajack each get a pane that opens (and docks) the launcher.
+- **Bandcamp and SoundCloud** in Music, next to Spotify and Apple Music.
+- **Smart collections**: a collection that fills itself from a rule (store, play time, tag, installed only) and stays up to date. Steam's dynamic collections now import as smart collections of your Steam games (Steam only saves their filters, so set the rule after).
+- **Turn off Discord or the built-in browser completely**: Settings → Discord → "Discord in the hub" and Settings → Browser → Off. Switched off, they leave the side menu and never open over the hub.
+- **Matrix theme**: black and terminal green with a monospace font and a new "Code rain" background (works with any theme, in its accent colour).
+- **Tidier Appearance**: themes are one dropdown, and every five-colour theme (Matrix, Discord, consoles, Donut Shop, Custom) can have its colours changed, with Reset to go back.
+
 ## v0.0.37
 
 - **Albums never merge on their own**: songs only form one album when both the album name and the artist match, so two bands' "Arcadia" stay apart. Join albums yourself with Edit album → merge.

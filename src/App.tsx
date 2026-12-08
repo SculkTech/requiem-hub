@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AppConfig, LibraryResult, SystemInfo, TabId, ToolInfo } from "./lib/types";
 import {
   DEFAULT_CONFIG,
@@ -63,6 +63,8 @@ const PLATFORM: Record<string, string> = { linux: "Linux", windows: "Windows", p
 
 export default function App() {
   const [config, setConfig] = useState<AppConfig>(DEFAULT_CONFIG);
+  const featuresOff = useMemo(() => [...(config.discord.enabled ? [] : ["discord"]), ...(config.browser.mode === "disabled" ? ["browser"] : [])], [config.discord.enabled, config.browser.mode]);
+  const navHidden = useMemo(() => [...(config.ui.nav_hidden ?? []), ...featuresOff], [config.ui.nav_hidden, featuresOff]);
   const [loaded, setLoaded] = useState(false);
   const [sys, setSys] = useState<SystemInfo>({ os: "preview", sessionType: "unknown", appVersion: "", configPath: "", regionGuess: "US" });
   const [tab, setTab] = useState<TabId>("library");
@@ -159,7 +161,7 @@ export default function App() {
         e.preventDefault();
         toggleFullscreen();
       } else if (e.ctrlKey && /^[1-9]$/.test(e.key)) {
-        const order = (config.ui.nav_order ?? []).filter((id) => !(config.ui.nav_hidden ?? []).includes(id) && SCREENS.includes(id as TabId));
+        const order = (config.ui.nav_order ?? []).filter((id) => !navHidden.includes(id) && SCREENS.includes(id as TabId));
         const next = order[Number(e.key) - 1] as TabId | undefined;
         if (next) {
           e.preventDefault();
@@ -178,11 +180,11 @@ export default function App() {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [toggleFullscreen, config.ui.nav_order, config.ui.nav_hidden]);
+  }, [toggleFullscreen, config.ui.nav_order, navHidden]);
 
   // Controller: move around the whole hub, LB/RB switch screens, Start opens couch mode.
-  const navRef = useRef({ tab, order: config.ui.nav_order, hidden: config.ui.nav_hidden, paused: wizard });
-  navRef.current = { tab, order: config.ui.nav_order, hidden: config.ui.nav_hidden, paused: wizard };
+  const navRef = useRef({ tab, order: config.ui.nav_order, hidden: navHidden, paused: wizard });
+  navRef.current = { tab, order: config.ui.nav_order, hidden: navHidden, paused: wizard };
   useEffect(() => {
     if (couch) return;
     return startPadNav({
@@ -273,7 +275,7 @@ export default function App() {
           onError={showError}
           onDiscord={(note) => {
             showError(note);
-            if (!config.discord.drawer) patch({ ...config, discord: { ...config.discord, drawer: true } });
+            if (config.discord.enabled && !config.discord.drawer) patch({ ...config, discord: { ...config.discord, drawer: true } });
           }}
         />
       )}
@@ -298,7 +300,7 @@ export default function App() {
           onError={showError}
         />
       )}
-      {tab === "browser" && (
+      {tab === "browser" && config.browser.mode !== "disabled" && (
         <Browser
           mode={config.browser.mode}
           config={config}
@@ -311,7 +313,7 @@ export default function App() {
           onError={showError}
         />
       )}
-      {tab === "community" && <Community suspended={wizard || couch} onError={showError} onDiscord={() => patch({ ...config, discord: { ...config.discord, drawer: true } })} />}
+      {tab === "community" && <Community suspended={wizard || couch} onError={showError} onDiscord={config.discord.enabled ? () => patch({ ...config, discord: { ...config.discord, drawer: true } }) : undefined} />}
       {tab === "settings" && (
         <Settings
           key={JSON.stringify(config)}
@@ -379,6 +381,7 @@ export default function App() {
           onCouch={() => setCouch(true)}
           order={config.ui.nav_order ?? []}
           hidden={config.ui.nav_hidden ?? []}
+          off={featuresOff}
           onLayout={(nav_order, nav_hidden) => patch({ ...config, ui: { ...config.ui, nav_order, nav_hidden } })}
           version={sys.appVersion}
           platform={platform}
@@ -388,7 +391,7 @@ export default function App() {
         <main className="relative min-w-0 flex-1 overflow-hidden" style={{ background: "color-mix(in srgb, var(--color-ink) 45%, transparent)" }}>
           {screen}
         </main>
-        {config.discord.drawer && (
+        {config.discord.enabled && config.discord.drawer && (
           <div className="drawer-in relative z-10 flex">
             <DiscordDrawer
               width={config.ui.discord_width}

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { errorText, steamCollections, type SteamCollection } from "../../lib/backend";
-import type { Collection } from "../../lib/userdata";
+import { SMART_DEFAULT, type Collection } from "../../lib/userdata";
 import { SmallButton } from "../Slab";
 
 /** Hub collection id for a Steam collection, so importing again updates it instead of making a copy. */
@@ -21,21 +21,23 @@ export function SteamImport({ collections, onCollections }: { collections: Colle
     steamCollections()
       .then((l) => {
         setList(l);
-        setPick(new Set(l.filter((c) => !c.dynamic).map((c) => c.id)));
+        setPick(new Set(l.map((c) => c.id)));
       })
       .catch((e) => setError(errorText(e)));
   };
   const run = () => {
     if (!list) return;
-    const chosen = list.filter((c) => pick.has(c.id) && !c.dynamic);
+    const chosen = list.filter((c) => pick.has(c.id));
     const next = [...collections];
     let fresh = 0;
     for (const c of chosen) {
       const games = c.apps.map((a) => `steam:${a}`);
       const at = next.findIndex((x) => x.id === hubId(c));
-      if (at >= 0) next[at] = { ...next[at], games: [...new Set([...next[at].games, ...games])] };
+      // Steam keeps no game list for a dynamic collection, only its filters, so it comes in as a smart collection of Steam games.
+      const rule = c.dynamic ? { ...SMART_DEFAULT, source: "steam" } : undefined;
+      if (at >= 0) next[at] = rule ? { ...next[at], rule: next[at].rule ?? rule } : { ...next[at], games: [...new Set([...next[at].games, ...games])] };
       else {
-        next.push({ id: hubId(c), name: c.name.slice(0, 48), games });
+        next.push({ id: hubId(c), name: c.name.slice(0, 48), games, ...(rule && { rule }) });
         fresh++;
       }
     }
@@ -62,13 +64,14 @@ export function SteamImport({ collections, onCollections }: { collections: Colle
               {list.map((c) => (
                 <li key={c.id} className="px-3 py-1">
                   <label
-                    className={`flex items-center gap-2 text-[12px] ${c.dynamic ? "text-steel-3" : "text-bone"}`}
-                    title={c.dynamic ? "Dynamic collections are made from Steam filters, so their games can't be read" : undefined}
+                    className="flex items-center gap-2 text-[12px] text-bone"
+                    title={
+                      c.dynamic ? "Steam saves only the filters of a dynamic collection, so it comes in as a smart collection of your Steam games. Set its rule after." : undefined
+                    }
                   >
                     <input
                       type="checkbox"
-                      disabled={c.dynamic}
-                      checked={pick.has(c.id) && !c.dynamic}
+                      checked={pick.has(c.id)}
                       onChange={(e) => {
                         const s = new Set(pick);
                         if (e.target.checked) s.add(c.id);
@@ -78,7 +81,7 @@ export function SteamImport({ collections, onCollections }: { collections: Colle
                     />
                     <span className="flex-1 truncate">{c.name}</span>
                     <span className="text-[11px] text-steel-3">
-                      {c.dynamic ? "dynamic, can't copy" : `${c.apps.length} games`}
+                      {c.dynamic ? "dynamic, comes in smart" : `${c.apps.length} games`}
                       {collections.some((x) => x.id === hubId(c)) && " · imported before"}
                     </span>
                   </label>
@@ -89,7 +92,7 @@ export function SteamImport({ collections, onCollections }: { collections: Colle
               <SmallButton className="px-3" onClick={() => setList(null)}>
                 Cancel
               </SmallButton>
-              <SmallButton className="px-4" disabled={![...pick].some((id) => list.some((c) => c.id === id && !c.dynamic))} onClick={run}>
+              <SmallButton className="px-4" disabled={pick.size === 0} onClick={run}>
                 Import
               </SmallButton>
             </div>

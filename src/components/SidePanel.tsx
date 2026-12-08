@@ -109,6 +109,8 @@ export function SidePanel(props: {
   onCollapse: () => void;
   order: string[];
   hidden: string[];
+  /** Features switched off in Settings: not shown at all, not even while arranging. */
+  off: string[];
   onLayout: (order: string[], hidden: string[]) => void;
   version: string;
   platform: string;
@@ -126,7 +128,7 @@ export function SidePanel(props: {
   NAV_DEFAULT.forEach((id, i) => {
     if (!order.includes(id)) order.splice(i === 0 ? 0 : order.indexOf(NAV_DEFAULT[i - 1]) + 1, 0, id);
   });
-  const items = order.map((id) => NAV_ITEMS.find((n) => n.id === id)).filter((n): n is (typeof NAV_ITEMS)[number] => !!n);
+  const items = order.map((id) => NAV_ITEMS.find((n) => n.id === id)).filter((n): n is (typeof NAV_ITEMS)[number] => !!n && !props.off.includes(n.id));
   const shown = editing ? items : items.filter((n) => !props.hidden.includes(n.id));
   const isOn = (id: string) => {
     const n = NAV_ITEMS.find((x) => x.id === id);

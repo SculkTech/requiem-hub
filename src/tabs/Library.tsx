@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, Dices, X } from "lucide-react";
 import type { Folder, Game, LaunchOpts, LibraryResult, ToolInfo } from "../lib/types";
 import { customGameAdd, errorText, gameLaunch, tileArtClear, tileArtGet, tileArtPick, toolLaunch, type TileKind } from "../lib/backend";
-import { DEFAULT_SHELVES, PLAY_NEXT, useUserData, type Collection, type Shelf, type ShelfSource } from "../lib/userdata";
-import { SmallButton } from "../components/Slab";
+import { DEFAULT_SHELVES, PLAY_NEXT, useUserData, type Collection, type CollRule, type Shelf, type ShelfSource } from "../lib/userdata";
+import { SmallButton, Toggle } from "../components/Slab";
 import { ModsDialog } from "../components/ModsDialog";
 import { coverUrl, isMc } from "../components/library/art";
 import { setCoverAccent } from "../lib/theme";
@@ -31,6 +31,12 @@ const SOURCES: { id: string; label: string; match: (g: Game) => boolean }[] = [
   { id: "minecraft", label: "Minecraft packs", match: isMc },
   { id: "standalone", label: "Added by you", match: (g) => g.source === "standalone" },
 ];
+/** Games a smart collection's rule lets in. */
+const fitsRule = (r: CollRule, tags: Record<string, string[]>) => {
+  const src = (SOURCES.find((s) => s.id === r.source) ?? SOURCES[0]).match;
+  const fits = surpriseFits({ ...r, showing: false }, tags);
+  return (g: Game) => src(g) && fits(g);
+};
 type Sort = "recent" | "name" | "hours";
 const BY: Record<Sort, (a: Game, b: Game) => number> = {
   recent: (a, b) => (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0) || a.title.localeCompare(b.title),
@@ -105,7 +111,7 @@ export function Library(props: {
       { id: "fav", name: "Favorites", games: sortName(pick(props.favorites)), kind: "builtin" as const },
       { id: "playnext", name: "Play next", games: pick(playNext), kind: "builtin" as const },
       { id: "minecraft", name: "Minecraft", games: sortName(all.filter(isMc)), kind: "builtin" as const },
-      ...collections.map((c) => ({ id: `c:${c.id}`, name: c.name, games: sortName(pick(c.games)), kind: "collection" as const })),
+      ...collections.map((c) => ({ id: `c:${c.id}`, name: c.name, games: sortName(c.rule ? all.filter(fitsRule(c.rule, tags)) : pick(c.games)), kind: "collection" as const })),
       ...props.folders.map((f) => ({ id: `f:${f.name}`, name: f.name, games: sortName(pick(f.games)), kind: "folder" as const })),
       ...allTags(tags).map((t) => ({ id: `t:${t}`, name: t, games: sortName(all.filter((g) => tags[g.id]?.includes(t))), kind: "tag" as const })),
       { id: "uncat", name: "Uncategorized", games: sortName(all.filter((g) => !filed.has(g.id) && !isMc(g))), kind: "builtin" as const },
@@ -165,7 +171,8 @@ export function Library(props: {
   const addTo = (groupId: string, gameId: string) => {
     if (groupId === "fav") !fav.has(gameId) && props.onFavorites([...props.favorites, gameId]);
     else if (groupId === "playnext") !playNext.includes(gameId) && setPlayNext([...playNext, gameId]);
-    else if (groupId.startsWith("c:")) setCollections(collections.map((c) => (`c:${c.id}` === groupId && !c.games.includes(gameId) ? { ...c, games: [...c.games, gameId] } : c)));
+    else if (groupId.startsWith("c:"))
+      setCollections(collections.map((c) => (`c:${c.id}` === groupId && !c.rule && !c.games.includes(gameId) ? { ...c, games: [...c.games, gameId] } : c)));
     else if (groupId.startsWith("t:")) setTags(withTag(tags, gameId, groupId.slice(2), true));
     else if (groupId.startsWith("f:"))
       // A game lives in one folder at a time, like on a phone.
@@ -284,6 +291,8 @@ export function Library(props: {
     .filter((g) => g.id !== "all" && g.id !== "uncat")
     .map((g) => ({ id: g.id, name: g.name, games: g.games, builtin: g.kind === "builtin" || g.kind === "tag" }));
   const editable = openGroup && openGroup.kind !== "builtin" && openGroup.kind !== "tag";
+  const smart = collections.find((c) => `c:${c.id}` === openGroup?.id)?.rule;
+  const setRule = (p: Partial<CollRule>) => setCollections(collections.map((c) => (`c:${c.id}` === openGroup?.id && c.rule ? { ...c, rule: { ...c.rule, ...p } } : c)));
 
   return (
     <div className="flex h-full flex-col gap-3">
@@ -450,6 +459,33 @@ export function Library(props: {
                 <option value="hours">Hours played</option>
               </select>
             </div>
+            {!searching && smart && (
+              <div className="flex flex-wrap items-center gap-[8px] text-[12px]">
+                <span className="pixel text-[10px] text-steel-3">Smart rule</span>
+                <select className="field w-44" value={smart.source} onChange={(e) => setRule({ source: e.target.value })} aria-label="Store">
+                  {SOURCES.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+                <select className="field w-48" value={smart.played} onChange={(e) => setRule({ played: e.target.value as CollRule["played"] })} aria-label="Play time">
+                  <option value="any">Any play time</option>
+                  <option value="never">Never played</option>
+                  <option value="short">Played under 2 hours</option>
+                  <option value="stale">Not played in 6 months</option>
+                </select>
+                <select className="field w-36" value={smart.tag} onChange={(e) => setRule({ tag: e.target.value })} aria-label="Tag">
+                  <option value="">Any tag</option>
+                  {allTags(tags).map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+                <Toggle label="Installed only" checked={smart.installed} onChange={(installed) => setRule({ installed })} />
+              </div>
+            )}
             <div
               key={`${group}-${sort}-${source}`}
               className="stagger grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(var(--cover,140px),1fr))] gap-[10px] overflow-y-auto p-1 pr-2"
@@ -457,7 +493,7 @@ export function Library(props: {
               {gridGames.map((g) => (
                 <div key={g.id} className="relative">
                   <GameTile game={g} fav={fav.has(g.id)} selected={g.id === selected?.id} onSelect={() => setSelectedId(g.id)} onPlay={() => play(g)} />
-                  {!searching && openGroup && (editable || openGroup.kind === "tag" || group === "fav" || group === "playnext") && (
+                  {!searching && openGroup && !smart && (editable || openGroup.kind === "tag" || group === "fav" || group === "playnext") && (
                     <button
                       type="button"
                       className="tile-remove"

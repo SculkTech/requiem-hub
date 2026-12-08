@@ -14,7 +14,7 @@ const PAGES = [
  * COMMUNITY: Steam's own friends list and chat (sign in once with your Steam account),
  * plus community sites, all inside the hub. Discord lives in its own side panel.
  */
-export function Community(props: { suspended: boolean; onError: (m: string) => void; onDiscord: () => void }) {
+export function Community(props: { suspended: boolean; onError: (m: string) => void; onDiscord?: () => void }) {
   const [page, setPage] = useState<(typeof PAGES)[number]>(PAGES[0]);
   const [pending, setPending] = useState<string | null>(null);
   const go = (p: (typeof PAGES)[number]) => {
@@ -31,9 +31,11 @@ export function Community(props: { suspended: boolean; onError: (m: string) => v
             {p.label}
           </SmallButton>
         ))}
-        <SmallButton className="ml-auto px-4" onClick={props.onDiscord} title="Open the Discord side panel">
-          Discord
-        </SmallButton>
+        {props.onDiscord && (
+          <SmallButton className="ml-auto px-4" onClick={props.onDiscord} title="Open the Discord side panel">
+            Discord
+          </SmallButton>
+        )}
       </div>
       <div className="screen-in flex min-h-0 flex-1 flex-col">
         <WebPanelView

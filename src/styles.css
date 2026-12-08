@@ -1016,6 +1016,7 @@ html[data-theme="ps5"],
 html[data-theme="ps3"],
 html[data-theme="gamecube"],
 html[data-theme="steamos"],
+html[data-theme="matrix"],
 html[data-theme="donut"] {
   --color-ink: var(--c-bg);
   --color-ink-2: color-mix(in srgb, var(--c-bg) 80%, var(--c-panel));
@@ -1141,6 +1142,14 @@ html[data-theme="donut"] {
   --c-text: #fff3e6;
   --r: 14px;
   --r-sm: 10px;
+}
+html[data-theme="matrix"] {
+  --c-bg: #000000;
+  --c-panel: #0b1a0f;
+  --c-accent: #00ff41;
+  --c-action: #00c837;
+  --c-text: #8cffa8;
+  --font-sans: "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
 }
 .mark-donut,
 html[data-theme="donut"] .mark-gear {

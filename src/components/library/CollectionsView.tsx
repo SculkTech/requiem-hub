@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Sparkles } from "lucide-react";
 import type { Game } from "../../lib/types";
 import { coverSrc } from "../../lib/backend";
-import { newId, type Collection } from "../../lib/userdata";
+import { newId, SMART_DEFAULT, type Collection } from "../../lib/userdata";
 import { Cover } from "./art";
 import { SteamImport } from "./SteamImport";
 
@@ -45,12 +45,13 @@ export function CollectionsView(props: {
   onOpen: (id: string) => void;
 }) {
   const [naming, setNaming] = useState<string | null>(null);
+  const [smart, setSmart] = useState(false);
   const create = () => {
     const name = (naming ?? "").trim().slice(0, 48);
     setNaming(null);
     if (!name) return;
     const id = newId();
-    props.onCollections([...props.collections, { id, name, games: [] }]);
+    props.onCollections([...props.collections, { id, name, games: [], ...(smart && { rule: SMART_DEFAULT }) }]);
     props.onOpen(`c:${id}`);
   };
   return (
@@ -80,10 +81,23 @@ export function CollectionsView(props: {
             <span className="text-[11px] text-steel-3">Enter to make it</span>
           </div>
         ) : (
-          <button type="button" className="coll-tile coll-new" onClick={() => setNaming("")}>
-            <Plus size={34} />
-            <span className="pixel text-center text-[12px] tracking-widest">Create a new collection</span>
-          </button>
+          <>
+            {[false, true].map((sm) => (
+              <button
+                key={String(sm)}
+                type="button"
+                className="coll-tile coll-new"
+                onClick={() => {
+                  setSmart(sm);
+                  setNaming("");
+                }}
+                title={sm ? "Games are picked for you by a rule (store, play time, tag, installed) and stay up to date" : undefined}
+              >
+                {sm ? <Sparkles size={34} /> : <Plus size={34} />}
+                <span className="pixel text-center text-[12px] tracking-widest">{sm ? "Create a smart collection" : "Create a new collection"}</span>
+              </button>
+            ))}
+          </>
         )}
         {props.views.map((v) => (
           <CollectionTile key={v.id} c={v} image={props.art[v.id]} onOpen={() => props.onOpen(v.id)} />
