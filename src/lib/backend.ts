@@ -256,6 +256,20 @@ export async function modsList(gameId: string): Promise<ModInfo[]> {
     ];
   return invoke<ModInfo[]>("mods_list", { gameId });
 }
+export async function rimworldModlists(): Promise<string[]> {
+  if (!inTauri()) return ["Vanilla+", "Big colony"];
+  return invoke("rimworld_modlists");
+}
+export async function rimworldModlistApply(name: string): Promise<void> {
+  if (inTauri()) return invoke("rimworld_modlist_apply", { name });
+}
+export async function hellforgeInfo(): Promise<{ mods: string[]; profiles: string[] }> {
+  if (!inTauri()) return { mods: ["hell-forge", "hellforge-editor", "vanilla-plus"], profiles: ["default"] };
+  return invoke("hellforge_info");
+}
+export async function hellforgeSdk(): Promise<void> {
+  if (inTauri()) return invoke("hellforge_sdk");
+}
 export async function modSet(gameId: string, file: string, enabled: boolean): Promise<ModInfo[]> {
   if (!inTauri()) return modsList(gameId);
   return invoke<ModInfo[]>("mod_set", { gameId, file, enabled });

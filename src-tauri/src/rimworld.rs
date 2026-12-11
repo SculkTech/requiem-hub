@@ -1,6 +1,8 @@
 //! RimWorld's mod list, read the same way RimSort does: the active mods (in load
 //! order) from the game's ModsConfig.xml, named from each mod's About/About.xml.
-//! Read-only: RimSort and the game's own mod menu do the changing.
+//! Saved mod lists (.rml in RimWorld's ModLists folder, written by the game's mod
+//! menu and by RimSort) can be switched to: their mod ids replace the active list
+//! in ModsConfig.xml (a copy of the old file is kept as ModsConfig.xml.hub-backup).
 
 use crate::minecraft::ModInfo;
 use std::collections::HashMap;
@@ -81,6 +83,70 @@ fn mod_dirs(install_dir: Option<&Path>) -> Vec<PathBuf> {
 }
 
 /// Active mods in load order (enabled), then any other installed mods (off).
+/// Names of saved mod lists (ModLists/*.rml), sorted.
+pub fn modlists() -> Vec<String> {
+    let Some(dir) = config_dir().and_then(|c| Some(c.parent()?.join("ModLists"))) else {
+        return vec![];
+    };
+    let mut v: Vec<String> = std::fs::read_dir(dir)
+        .map(|rd| {
+            rd.flatten()
+                .filter_map(|e| {
+                    e.file_name()
+                        .to_string_lossy()
+                        .strip_suffix(".rml")
+                        .map(String::from)
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    v.sort();
+    v
+}
+
+/// ModsConfig.xml text with its active mods swapped for the ids in a saved list.
+pub fn with_modlist(mods_config: &str, rml: &str) -> Option<String> {
+    let ids: Vec<String> = tag(rml, "ids")?
+        .split("<li>")
+        .skip(1)
+        .filter_map(|s| s.split("</li>").next())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty() && !s.contains('<'))
+        .collect();
+    if ids.is_empty() {
+        return None;
+    }
+    let lower = mods_config.to_ascii_lowercase();
+    let start = lower.find("<activemods>")? + "<activemods>".len();
+    let end = start + lower[start..].find("</activemods>")?;
+    let items: String = ids.iter().map(|i| format!("\n    <li>{i}</li>")).collect();
+    Some(format!(
+        "{}{items}\n  {}",
+        &mods_config[..start],
+        &mods_config[end..]
+    ))
+}
+
+/// Make a saved mod list the active one (close RimWorld first).
+pub fn apply_modlist(name: &str) -> Result<(), String> {
+    if name.contains(['/', '\\']) {
+        return Err("Bad list name.".into());
+    }
+    let cfg = config_dir().ok_or("RimWorld's config folder wasn't found.")?;
+    let file = cfg.join("ModsConfig.xml");
+    let now = std::fs::read_to_string(&file).map_err(|e| e.to_string())?;
+    let rml = std::fs::read_to_string(
+        cfg.parent()
+            .ok_or("No ModLists folder.")?
+            .join("ModLists")
+            .join(format!("{name}.rml")),
+    )
+    .map_err(|e| e.to_string())?;
+    let next = with_modlist(&now, &rml).ok_or("That mod list has no mods in it.")?;
+    std::fs::write(cfg.join("ModsConfig.xml.hub-backup"), &now).map_err(|e| e.to_string())?;
+    std::fs::write(file, next).map_err(|e| e.to_string())
+}
+
 pub fn list_mods(install_dir: Option<&Path>) -> Vec<ModInfo> {
     let active = config_dir()
         .and_then(|c| std::fs::read_to_string(c.join("ModsConfig.xml")).ok())
@@ -116,6 +182,16 @@ pub fn list_mods(install_dir: Option<&Path>) -> Vec<ModInfo> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn swaps_in_a_saved_modlist() {
+        let cfg = "<ModsConfigData><version>1.5</version><activeMods><li>ludeon.rimworld</li></activeMods><knownExpansions /></ModsConfigData>";
+        let rml = "<savedModList><modList><ids><li>ludeon.rimworld</li><li>brrainz.harmony</li></ids><names><li>Core</li></names></modList></savedModList>";
+        let out = with_modlist(cfg, rml).unwrap();
+        assert_eq!(active_ids(&out), vec!["ludeon.rimworld", "brrainz.harmony"]);
+        assert!(out.contains("<knownExpansions />"));
+        assert!(with_modlist(cfg, "<ids></ids>").is_none());
+    }
 
     #[test]
     fn reads_load_order() {

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useDock } from "../hooks/useDock";
 import type { Game, ModInfo, ToolInfo } from "../lib/types";
-import { bethesdaLoadOrder, dockLaunch, errorText, fileClashes, gameLaunch, lootOpen, modsList, r2modmanUpdates, toolLaunch, type LoadOrder, type ModUpdate } from "../lib/backend";
+import { bethesdaLoadOrder, dockLaunch, errorText, fileClashes, gameLaunch, hellforgeInfo, hellforgeSdk, lootOpen, modSet, modsList, r2modmanUpdates, rimworldModlistApply, rimworldModlists, toolLaunch, type LoadOrder, type ModUpdate } from "../lib/backend";
 import { PageHeader, PlayButton, SmallButton } from "../components/Slab";
 import { DockHost } from "../components/PanelHost";
 import { useUserData } from "../lib/userdata";
@@ -10,8 +10,8 @@ import { ProfileBox } from "../components/library/ProfileBox";
 import { ModOrganizerPane } from "../components/mods/ModOrganizer";
 import { LoadOrderList, OverlapList } from "../components/mods/LoadOrder";
 
-type Manager = "r2modman" | "vortex" | "rimsort" | "mod_organizer" | "wabbajack" | "nolvus_dashboard" | "openmw" | "genlauncher";
-const MANAGERS: Manager[] = ["r2modman", "vortex", "mod_organizer", "wabbajack", "nolvus_dashboard", "openmw", "genlauncher", "rimsort"];
+type Manager = "r2modman" | "vortex" | "rimsort" | "mod_organizer" | "wabbajack" | "nolvus_dashboard" | "openmw" | "genlauncher" | "hellforge" | "deadlock_mod_manager";
+const MANAGERS: Manager[] = ["r2modman", "vortex", "mod_organizer", "wabbajack", "nolvus_dashboard", "openmw", "genlauncher", "rimsort", "deadlock_mod_manager", "hellforge"];
 const NAME: Record<Manager, string> = {
   r2modman: "r2modman",
   vortex: "Vortex",
@@ -21,17 +21,21 @@ const NAME: Record<Manager, string> = {
   nolvus_dashboard: "Nolvus",
   openmw: "OpenMW",
   genlauncher: "GenLauncher",
+  hellforge: "HellForge",
+  deadlock_mod_manager: "Deadlock",
 };
 /** Launchers with no list of their own: the pane just opens them (docked on Windows). */
 const ABOUT: Partial<Record<Manager, string>> = {
   wabbajack: "Installs whole modlists. Your installed lists show under Mod Organizer, with install progress.",
   nolvus_dashboard: "Installs and updates the Nolvus Skyrim modlist. Its Mod Organizer instance shows under Mod Organizer.",
   openmw: "The open-source Morrowind engine. Its launcher sets your data files, mods and load order.",
-  genlauncher: "Mods for Command & Conquer Generals and Zero Hour.",
+  genlauncher: "Mods for Command & Conquer Generals and Zero Hour. Its mod and patch picks live in its own window (it keeps no list other apps can read).",
+  hellforge: "Offline Helldivers 2 with a modding SDK. Pick loadouts and start sessions in HellForge (it has no command for other apps to switch them).",
 };
 /** Steam app ids of Bethesda games with a plugin load order. */
 const BETHESDA = ["489830", "72850", "611670", "976620", "377160", "611660", "22380", "22300", "22370", "22330", "1716740"];
 const RIMWORLD = "steam:294100";
+const DEADLOCK = "steam:1422450";
 
 /**
  * MODS: games modded with a mod manager (r2modman profiles, Vortex games), kept out of
@@ -71,6 +75,8 @@ export function Mods(props: { games: Game[]; tools: ToolInfo[]; canDock: boolean
       nolvus_dashboard: [],
       openmw: [],
       genlauncher: props.games.filter((g) => g.boundToolIds.includes("genlauncher")),
+      hellforge: [],
+      deadlock_mod_manager: props.games.filter((g) => g.id === DEADLOCK),
     }),
     [props.games],
   );
@@ -149,6 +155,7 @@ export function Mods(props: { games: Game[]; tools: ToolInfo[]; canDock: boolean
             {canDock ? `Open ${NAME[manager]} here` : `Open ${NAME[manager]}`}
           </SmallButton>
           {lists[manager].length > 0 && <p className="text-[12px] text-steel-3">For: {lists[manager].map((g) => g.title).join(", ")}</p>}
+          {manager === "hellforge" && <HellForgePane onError={onError} />}
         </section>
       ) : (
         <div className="flex min-h-0 flex-1 gap-3">
@@ -183,6 +190,7 @@ export function Mods(props: { games: Game[]; tools: ToolInfo[]; canDock: boolean
                       r2modman: "No r2modman profiles found. Make one in r2modman, then press Rescan in the Library.",
                       vortex: "None of your Steam games are ones Vortex supports, or Steam wasn't found.",
                       rimsort: "RimWorld wasn't found in your Steam library.",
+                      deadlock_mod_manager: "Deadlock wasn't found in your Steam library.",
                     }[manager as "r2modman"]
                   }
                 </li>
@@ -202,6 +210,7 @@ export function Mods(props: { games: Game[]; tools: ToolInfo[]; canDock: boolean
                     vortex: "Vortex opens straight on the game you picked.",
                     r2modman: "Add, update or switch mods off in r2modman.",
                     rimsort: "Sort, add or switch RimWorld mods in RimSort; the list below updates when you come back.",
+                    deadlock_mod_manager: "Download mods in Deadlock Mod Manager (it also sets the game up to load them once); switch them on or off below.",
                   }[manager as "r2modman"]
                 }
               </span>
@@ -260,12 +269,14 @@ export function Mods(props: { games: Game[]; tools: ToolInfo[]; canDock: boolean
                       r2modman: "Starts the game through Steam with this profile's mods, like r2modman's Start modded.",
                       vortex: "Starts the game with whatever Vortex last deployed.",
                       rimsort: "Starts RimWorld with the mods RimSort last saved.",
+                      deadlock_mod_manager: "Starts Deadlock with the mods switched on below.",
                     }[manager as "r2modman"]
                   }
                 </p>
                 {manager === "r2modman" && <ProfileBox game={selected} onError={onError} />}
                 {manager === "r2modman" && <SnapshotBox game={selected} onError={onError} />}
-                {manager !== "vortex" && <ProfileMods game={selected} onError={onError} />}
+                {manager === "rimsort" && <ModlistSwitch onError={onError} />}
+                {manager !== "vortex" && <ProfileMods key={selected.id} game={selected} onError={onError} />}
                 {manager === "vortex" && BETHESDA.includes(selected.nativeId) && <BethesdaOrder game={selected} onError={onError} />}
                 {(manager === "vortex" || manager === "r2modman") && <Clashes game={selected} r2={manager === "r2modman"} />}
               </>
@@ -273,6 +284,64 @@ export function Mods(props: { games: Game[]; tools: ToolInfo[]; canDock: boolean
           </section>
         </div>
       )}
+    </div>
+  );
+}
+
+/** RimWorld's saved mod lists (from its mod menu or RimSort): switch the active mods to one. */
+function ModlistSwitch({ onError }: { onError: (m: string) => void }) {
+  const [lists, setLists] = useState<string[]>([]);
+  const [pick, setPick] = useState("");
+  const [note, setNote] = useState("");
+  useEffect(() => {
+    rimworldModlists()
+      .then((l) => (setLists(l), setPick(l[0] ?? "")))
+      .catch(() => {});
+  }, []);
+  if (!lists.length) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-[12px]">
+      <span className="side-label">Saved mod lists</span>
+      <select className="field" value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Saved mod list">
+        {lists.map((l) => (
+          <option key={l}>{l}</option>
+        ))}
+      </select>
+      <SmallButton
+        className="px-3"
+        title="Close RimWorld first. The current list is kept as ModsConfig.xml.hub-backup."
+        onClick={() =>
+          rimworldModlistApply(pick)
+            .then(() => setNote(`Switched to ${pick}. Reopen this screen to see it.`))
+            .catch((e) => onError(errorText(e)))
+        }
+      >
+        Use this list
+      </SmallButton>
+      {note && <span className="text-steel-3">{note}</span>}
+    </div>
+  );
+}
+
+/** HellForge's installed mods and profiles, plus its modding SDK in VSCodium. */
+function HellForgePane({ onError }: { onError: (m: string) => void }) {
+  const [info, setInfo] = useState<{ mods: string[]; profiles: string[] } | null>(null);
+  useEffect(() => {
+    hellforgeInfo()
+      .then(setInfo)
+      .catch(() => {});
+  }, []);
+  return (
+    <div className="flex flex-col gap-2 text-[12px] text-steel-3">
+      {info && (
+        <>
+          <p>Mods: {info.mods.join(", ") || "none"}</p>
+          <p>Profiles: {info.profiles.join(", ") || "none"}</p>
+        </>
+      )}
+      <SmallButton className="w-fit px-4" onClick={() => hellforgeSdk().catch((e) => onError(errorText(e)))} title="Open app\sdk in VSCodium">
+        Open the SDK in VSCodium
+      </SmallButton>
     </div>
   );
 }
@@ -378,7 +447,13 @@ function ProfileMods({ game, onError }: { game: Game; onError: (m: string) => vo
                 {upd.get(m.file)!.installed} → {upd.get(m.file)!.latest}
               </span>
             )}
-            <span className={`pixel text-[10px] ${m.enabled ? "text-ok" : "text-steel-3"}`}>{m.enabled ? "On" : "Off"}</span>
+            {game.id === DEADLOCK ? (
+              <button type="button" className={`pixel text-[10px] ${m.enabled ? "text-ok" : "text-steel-3"} hover:text-bone`} onClick={() => modSet(game.id, m.file, !m.enabled).then(setMods).catch((e) => onError(errorText(e)))} title={m.enabled ? "Switch off" : "Switch on"}>
+                {m.enabled ? "On" : "Off"}
+              </button>
+            ) : (
+              <span className={`pixel text-[10px] ${m.enabled ? "text-ok" : "text-steel-3"}`}>{m.enabled ? "On" : "Off"}</span>
+            )}
           </li>
         ))}
         {mods.length === 0 && <li className="p-3 text-[12px] text-steel-3">This profile has no mods yet.</li>}

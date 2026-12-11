@@ -6,6 +6,7 @@ mod cmd;
 mod config;
 mod curseforge;
 mod dbcopy;
+mod deadlock;
 mod dock;
 mod firefox;
 mod gog;
@@ -244,6 +245,10 @@ pub fn run() {
             window_fullscreen,
             window_split,
             mods_list,
+            rimworld_modlists,
+            rimworld_modlist_apply,
+            hellforge_info,
+            hellforge_sdk,
             mod_set,
             mods_open_folder,
             market_wishlist,

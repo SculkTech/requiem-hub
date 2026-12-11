@@ -22,6 +22,9 @@ Each GitHub release shows its own section from this file.
 - **Mod snapshot before each launch** (Settings → Library, off by default): r2modman profiles and CurseForge packs get a snapshot every time you press PLAY, newest 5 kept.
 - **Disk use** in the game details: the game's folder and its mod snapshots in one bar, with "Purge old snapshots" (keeps the newest).
 - **Linux prefixes**: games run with Proton or Wine get "Open drive_c" and "Run Winetricks" in Launch options.
+- **Deadlock mods** in Mods: the .vpk mods in Deadlock's addons folder, each with an On/Off switch (off renames it to .vpk.disabled). Download mods with Deadlock Mod Manager, which also sets the game up to load them.
+- **RimWorld saved mod lists**: on RimWorld's page in Mods, pick a list saved from the game's mod menu or RimSort and press "Use this list" (close RimWorld first). The old list is kept as ModsConfig.xml.hub-backup.
+- **HellForge** in Mods: its installed mods and profiles, an Open button, and "Open the SDK in VSCodium".
 
 ## v0.0.38
 
