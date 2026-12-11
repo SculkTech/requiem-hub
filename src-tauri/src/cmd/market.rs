@@ -18,6 +18,16 @@ pub(crate) fn itad_status() -> String {
     ITAD_STATUS.lock().map(|g| g.clone()).unwrap_or_default()
 }
 
+/// Steam and GOG specials for Market → Deals → Specials.
+#[tauri::command]
+pub(crate) async fn market_specials(app: AppHandle) -> CmdResult<Vec<market::Deal>> {
+    let region = app.state::<Hub>().cfg().market.region;
+    tauri::async_runtime::spawn_blocking(move || market::specials(&region))
+        .await
+        .map_err(|e| err("IO", e.to_string()))?
+        .map_err(|e| err("NETWORK", e))
+}
+
 #[tauri::command]
 pub(crate) async fn market_wishlist(app: AppHandle) -> CmdResult<Vec<market::Deal>> {
     let hub = app.state::<Hub>();

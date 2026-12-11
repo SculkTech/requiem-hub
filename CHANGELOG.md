@@ -14,6 +14,9 @@ Each GitHub release shows its own section from this file.
 - **Clock**: your computer's day, date and time sit at the right end of the status bar.
 - **Notifications moved into Settings**: the bell is gone from the status bar. Settings → Notifications lists price alerts, mod and pack updates, hub updates and friends playing, and the status bar shows "N new" while there's something unread.
 - **Hotkey**: Ctrl+Shift+R brings the hub up from anywhere (even over a game), or minimizes it if it's already in front. Change it or clear it in Settings → General.
+- **Steam + GOG sales** in Market → Deals: both stores' current discounts side by side, biggest first, with Steam and "GOG DRM-Free" badges. A click opens the game in that store's tab. Price alerts work here too.
+- **Setup can pick docked Firefox** (Windows): your real Firefox held inside the Browser tab, next to the built-in browser, external Firefox and off.
+- **HellForge** (offline Helldivers 2 with a modding SDK) is a known tool: found in Documents\HellForge, ticked in setup, and offered on Helldivers 2.
 
 ## v0.0.38
 

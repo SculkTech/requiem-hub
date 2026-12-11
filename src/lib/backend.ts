@@ -246,6 +246,10 @@ export async function modsOpenFolder(gameId: string): Promise<void> {
 }
 
 /** The user's Steam wishlist with current prices. */
+export async function marketSpecials(): Promise<WishDeal[]> {
+  if (!inTauri()) return (await marketWishlist()).map((d, i) => ({ ...d, store: i % 2 ? "gog" : "steam", compare: undefined }));
+  return invoke("market_specials");
+}
 export async function marketWishlist(): Promise<WishDeal[]> {
   if (!inTauri()) {
     const sp = (shop: string, amount: number, regular: number, url = true) => ({

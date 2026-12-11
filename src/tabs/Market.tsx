@@ -5,6 +5,7 @@ import {
   errorText,
   gogWishlist,
   itadStatus,
+  marketSpecials,
   marketWishlist,
   priceHistory,
   type PriceHistory,
@@ -145,7 +146,7 @@ function WishTile({
         <div className="flex items-center gap-2">
           <span className="truncate text-[13px] text-bone">{deal.title}</span>
           {deal.store === "gog" && (
-            <span className="tag shrink-0 px-1 text-[10px]">GOG</span>
+            <span className="tag shrink-0 px-1 text-[10px]">GOG DRM-Free</span>
           )}
           {lowest && (
             <span
@@ -314,7 +315,7 @@ export function Market(props: {
 }
 
 type Sort = "wishlist" | "discount" | "name" | "price" | "alerts";
-type DealsView = "wishlist" | "bundles" | "calendar";
+type DealsView = "wishlist" | "specials" | "bundles" | "calendar";
 type Filters = {
   deck: 0 | 2 | 3;
   tag: string;
@@ -472,7 +473,7 @@ function Deals({
   return (
     <div className="flex h-full flex-col gap-3 px-5 pb-5">
       <div className="flex flex-wrap items-center gap-[8px]">
-        {(["wishlist", "bundles", "calendar"] as DealsView[]).map((v) => (
+        {(["wishlist", "specials", "bundles", "calendar"] as DealsView[]).map((v) => (
           <SmallButton
             key={v}
             className="w-32"
@@ -482,6 +483,7 @@ function Deals({
             {
               {
                 wishlist: "Wishlist",
+                specials: "Steam + GOG sales",
                 bundles: "Bundles",
                 calendar: "Sale calendar",
               }[v]
@@ -662,6 +664,7 @@ function Deals({
           <p className="text-[12px] text-steel-3">Loading your wishlist…</p>
         ))}
       {view === "calendar" && <SaleCalendar onOpen={onOpen} />}
+      {view === "specials" && <Specials onOpen={onOpen} alerts={alerts} setAlert={setAlert} />}
       {view === "wishlist" && (
         <p className="text-[11px] text-steel-3">
           {compared
@@ -677,6 +680,26 @@ function Deals({
           onClose={() => setHistoryFor(null)}
         />
       )}
+    </div>
+  );
+}
+
+/** Steam's and GOG's current sales side by side, biggest discount first (no account needed). */
+function Specials({ onOpen, alerts, setAlert }: { onOpen: (url: string) => void; alerts: Record<string, number>; setAlert: (id: string, v: number | null) => void }) {
+  const [list, setList] = useState<WishDeal[] | null>(null);
+  const [problem, setProblem] = useState("");
+  useEffect(() => {
+    marketSpecials()
+      .then(setList)
+      .catch((e) => setProblem(errorText(e)));
+  }, []);
+  if (problem) return <p className="text-[12px] text-steel-3">Couldn't load the sales: {problem}</p>;
+  if (!list) return <p className="text-[12px] text-steel-3">Loading Steam and GOG sales…</p>;
+  return (
+    <div className="stagger grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-[10px] overflow-x-hidden overflow-y-auto p-1 pr-2">
+      {list.map((d) => (
+        <WishTile key={d.id} deal={d} onOpen={onOpen} target={alerts[d.id]} onTarget={(v) => setAlert(d.id, v)} onHistory={() => {}} />
+      ))}
     </div>
   );
 }

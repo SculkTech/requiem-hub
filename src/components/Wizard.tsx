@@ -179,11 +179,12 @@ export function Wizard({ config, onDone, portable }: { config: AppConfig; onDone
               {(
                 [
                   ["builtin", "Built-in browser panel (recommended)", "Web pages open inside the hub's Browser tab. Nothing extra to install."],
+                  ["docked", "Docked Firefox (Windows)", "Your real Firefox, held inside the hub's Browser tab with no frame."],
                   ["external", "External Firefox", "A separate Firefox window with its own profile. Your normal Firefox is never touched."],
                   ["disabled", "Disabled", "Store links open in your normal default browser."],
                 ] as [BrowserMode, string, string][]
               ).map(([id, title, body]) => {
-                const off = id === "external" && det && !det.firefox.found;
+                const off = (id === "external" || id === "docked") && det && (!det.firefox.found || (id === "docked" && det.sessionType !== "windows"));
                 return (
                   <button
                     key={id}
@@ -193,7 +194,7 @@ export function Wizard({ config, onDone, portable }: { config: AppConfig; onDone
                     className={`well p-3 text-left ${draft.browser.mode === id ? "outline-2 outline-tab" : "hover:outline-2 hover:outline-glow/55"} ${off ? "cursor-not-allowed opacity-45" : ""}`}
                   >
                     <div className={`pixel text-[11px] ${draft.browser.mode === id ? "text-brass-4" : "text-bone"}`}>{title}</div>
-                    <div className="text-[12px] text-steel-3">{off ? "Firefox isn't installed." : body}</div>
+                    <div className="text-[12px] text-steel-3">{off ? (det?.firefox.found ? "Needs Windows." : "Firefox isn't installed.") : body}</div>
                   </button>
                 );
               })}

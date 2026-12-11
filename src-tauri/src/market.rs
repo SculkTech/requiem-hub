@@ -141,6 +141,116 @@ fn parse_items(v: &Value, tag_names: &HashMap<u64, String>) -> Vec<Deal> {
         .collect()
 }
 
+/// Steam's current specials (store "featured categories"), no account needed.
+fn parse_steam_specials(v: &Value) -> Vec<Deal> {
+    let money = |c: Option<u64>, cur: &str| c.map(|c| format!("{:.2} {cur}", c as f64 / 100.0));
+    v.pointer("/specials/items")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|it| {
+            let appid = it.get("id")?.as_u64()?;
+            let cur = it.get("currency").and_then(Value::as_str).unwrap_or("");
+            Some(Deal {
+                id: format!("steam:{appid}"),
+                title: it.get("name")?.as_str()?.to_string(),
+                store: "steam".into(),
+                image: it
+                    .get("header_image")
+                    .and_then(Value::as_str)
+                    .and_then(https_url),
+                price: money(it.get("final_price").and_then(Value::as_u64), cur),
+                original: money(it.get("original_price").and_then(Value::as_u64), cur),
+                discount_pct: it
+                    .get("discount_percent")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(0) as u32,
+                url: format!("https://store.steampowered.com/app/{appid}/"),
+                compare: None,
+                deck: 0,
+                tags: vec![],
+            })
+        })
+        .collect()
+}
+
+/// GOG's discounted games from its public store catalog, no account needed.
+fn parse_gog_specials(v: &Value) -> Vec<Deal> {
+    v.get("products")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|p| {
+            let slug = p.get("slug")?.as_str()?;
+            let price = |k: &str| {
+                p.pointer(&format!("/price/{k}"))
+                    .and_then(Value::as_str)
+                    .map(String::from)
+            };
+            let discount = price("discount")
+                .and_then(|d| d.trim_matches(|c: char| !c.is_ascii_digit()).parse().ok())
+                .unwrap_or(0);
+            Some(Deal {
+                id: format!(
+                    "gog:{}",
+                    p.get("id")
+                        .map(|i| i.to_string().replace('"', ""))
+                        .unwrap_or_default()
+                ),
+                title: p.get("title")?.as_str()?.to_string(),
+                store: "gog".into(),
+                image: p
+                    .get("coverHorizontal")
+                    .and_then(Value::as_str)
+                    .and_then(https_url),
+                price: price("final"),
+                original: price("base").filter(|_| discount > 0),
+                discount_pct: discount,
+                url: format!("https://www.gog.com/en/game/{slug}"),
+                compare: None,
+                deck: 0,
+                tags: vec![],
+            })
+        })
+        .collect()
+}
+
+/// Only https pictures (pages can't load http ones anyway).
+fn https_url(u: &str) -> Option<String> {
+    u.starts_with("https://").then(|| u.to_string())
+}
+
+/// Steam + GOG specials side by side (biggest discount first). One store failing
+/// still shows the other; both failing is an error.
+pub fn specials(region: &str) -> Result<Vec<Deal>, String> {
+    let steam = get_json(
+        "https://store.steampowered.com/api/featuredcategories",
+        &[("cc", region.into()), ("l", "english".into())],
+    )
+    .map(|v| parse_steam_specials(&v));
+    let gog = get_json(
+        "https://catalog.gog.com/v1/catalog",
+        &[
+            ("limit", "48".into()),
+            ("order", "desc:trending".into()),
+            ("discounted", "eq:true".into()),
+            ("countryCode", region.into()),
+            ("locale", "en-US".into()),
+        ],
+    )
+    .map(|v| parse_gog_specials(&v));
+    if let (Err(a), Err(b)) = (&steam, &gog) {
+        return Err(format!("Steam: {a}. GOG: {b}"));
+    }
+    let mut all: Vec<Deal> = steam
+        .unwrap_or_default()
+        .into_iter()
+        .chain(gog.unwrap_or_default())
+        .collect();
+    all.sort_by_key(|d| std::cmp::Reverse(d.discount_pct));
+    Ok(all)
+}
+
 pub fn steam_wishlist(account_id: &str, region: &str) -> Result<Vec<Deal>, String> {
     let sid =
         steamid64(account_id).ok_or("No Steam account found yet. Rescan the library first.")?;
@@ -405,6 +515,26 @@ pub fn gog_wishlist(cookie: &str) -> Result<Vec<Deal>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_specials() {
+        let steam = serde_json::json!({"specials": {"items": [
+            {"id": 10, "name": "A", "discount_percent": 50, "original_price": 1999, "final_price": 999,
+             "currency": "USD", "header_image": "https://x/a.jpg"}]}});
+        let d = &parse_steam_specials(&steam)[0];
+        assert_eq!(
+            (d.id.as_str(), d.discount_pct, d.price.as_deref()),
+            ("steam:10", 50, Some("9.99 USD"))
+        );
+        let gog = serde_json::json!({"products": [{"id": "123", "slug": "b_game", "title": "B",
+            "coverHorizontal": "http://bad", "price": {"final": "$4.99", "base": "$9.99", "discount": "-50%"}}]});
+        let d = &parse_gog_specials(&gog)[0];
+        assert_eq!(
+            (d.id.as_str(), d.discount_pct, d.image.clone()),
+            ("gog:123", 50, None)
+        );
+        assert_eq!(d.url, "https://www.gog.com/en/game/b_game");
+    }
 
     #[test]
     fn reads_steam_app_details() {

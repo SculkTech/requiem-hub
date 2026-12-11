@@ -243,6 +243,7 @@ pub fn run() {
             mod_set,
             mods_open_folder,
             market_wishlist,
+            market_specials,
             itad_status,
             steam_app_info,
             price_history,
