@@ -29,7 +29,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   market: { enabled: true, source: "itad", region: "US", allow_direct_endpoints: false, default_subview: "unified" },
   discord: { enabled: true, drawer: true, rich_presence: true, show_game_name: true, app_id: "1579302704759705720" },
   ui: {
-    theme: "requiem",
+    theme: "deadlock",
     reduce_motion: false,
     animated_background: true,
     nav_default: "library",
@@ -39,6 +39,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     nav_hidden: [],
     custom_colors: { background: "#0d0a14", panel: "#42434b", accent: "#8e6ad6", action: "#d0a044", text: "#d6d0bd" },
     look: DEFAULT_LOOK,
+    hotkey: "Ctrl+Shift+R",
   },
   library: {
     steam: { enabled: true, root_override: "", userdata_id: "" },

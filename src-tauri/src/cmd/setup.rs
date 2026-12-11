@@ -20,6 +20,9 @@ pub(crate) fn config_set(
     } else if !config.discord.rich_presence {
         presence::stop();
     }
+    if config.ui.hotkey != hub.cfg().ui.hotkey {
+        set_hotkey(&app, &config.ui.hotkey);
+    }
     hub.update(|c| *c = config)
 }
 

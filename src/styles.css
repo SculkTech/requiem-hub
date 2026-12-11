@@ -1008,6 +1008,7 @@ html[data-theme="steam"] {
 }
 /* Custom and the console/app presets: five colours, everything else mixed from them. */
 html[data-theme="custom"],
+html[data-theme="deadlock"],
 html[data-theme="discord"],
 html[data-theme="nitro"],
 html[data-theme="xbox"],
@@ -1059,6 +1060,39 @@ html[data-theme="custom"] {
   --c-action: #d0a044;
   --c-text: #d6d0bd;
 }
+/* Deadlock-inspired occult noir: soot charcoal, tarnished brass, spectral teal, bone text,
+   brass hairlines, 2px corners, serif headings and brass corner ticks (no logos or art). */
+html[data-theme="deadlock"] {
+  --c-bg: #111317;
+  --c-panel: #20242c;
+  --c-accent: #56b3ab;
+  --c-action: #d4b483;
+  --c-text: #e6dfd3;
+  --color-steel-3: #8e8b84;
+  --ae-line: #3a352c;
+  --r: 2px;
+  --r-sm: 2px;
+}
+html[data-theme="deadlock"] .pixel {
+  font-family: "Cinzel", "Constantia", "Georgia", serif;
+  letter-spacing: 0.1em;
+}
+html[data-theme="deadlock"] .slab-play,
+html[data-theme="deadlock"] .terminal {
+  outline: 1px solid #3a352c;
+  outline-offset: -1px;
+}
+/* Seal corner ticks on PLAY (top left, bottom right). */
+html[data-theme="deadlock"] .slab-play::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  pointer-events: none;
+  --t: linear-gradient(#e6dfd3, #e6dfd3);
+  background: var(--t) 0 0 / 10px 1px no-repeat, var(--t) 0 0 / 1px 10px no-repeat, var(--t) 100% 100% / 10px 1px no-repeat, var(--t) 100% 100% / 1px 10px no-repeat;
+  opacity: 0.7;
+}
+
 /* Presets inspired by consoles and apps: colours and corner feel only (no logos or art). */
 html[data-theme="discord"] {
   --c-bg: #1e1f22;

@@ -102,12 +102,48 @@ fn app_dirs(app: &tauri::App) -> tauri::Result<(PathBuf, PathBuf)> {
     Ok((app.path().app_config_dir()?, app.path().app_data_dir()?))
 }
 
+/// The global hotkey: bring the hub up and focus it, or minimize it if it's already in front.
+fn summon(app: &AppHandle) {
+    let Some(w) = app.get_window("main") else {
+        return;
+    };
+    if w.is_focused().unwrap_or(false) && !w.is_minimized().unwrap_or(false) {
+        let _ = w.minimize();
+    } else {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
+/// (Re)register the hotkey ("Ctrl+Shift+R"); empty turns it off. A combo another
+/// program already owns just doesn't register.
+pub(crate) fn set_hotkey(app: &AppHandle, combo: &str) {
+    use tauri_plugin_global_shortcut::GlobalShortcutExt;
+    let gs = app.global_shortcut();
+    let _ = gs.unregister_all();
+    if !combo.trim().is_empty() {
+        if let Err(e) = gs.register(combo.trim()) {
+            eprintln!("[hotkey] {combo}: {e}");
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _, ev| {
+                    if ev.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                        summon(app);
+                    }
+                })
+                .build(),
+        )
         .setup(|app| {
             let (config_dir, app_data) = app_dirs(app)?;
             secrets::init(&app_data);
@@ -121,6 +157,7 @@ pub fn run() {
             // "See-through" background. A window can only be made able to show through when
             // it's created, so on Windows it always is; the page's own background and the
             // window colour keep it solid until you turn see-through on (switchable live).
+            set_hotkey(app.handle(), &cfg.ui.hotkey);
             let clear = cfg.ui.look.background == "desktop";
             let window = tauri::window::WindowBuilder::new(app, "main")
                 .title("Requiem Hub")

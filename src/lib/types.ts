@@ -162,6 +162,7 @@ export interface AppConfig {
     custom_colors: ThemeColors;
     theme_colors?: Record<string, ThemeColors>;
     look: Look;
+    hotkey: string;
   };
   library: {
     steam: { enabled: boolean; root_override: string; userdata_id: string };

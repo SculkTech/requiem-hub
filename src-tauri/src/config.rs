@@ -117,6 +117,8 @@ pub struct UiCfg {
     pub theme_colors: BTreeMap<String, ThemeColors>,
     /// Background, fonts, corners, glass and the rest of Settings → Appearance.
     pub look: Look,
+    /// Key combo that brings the hub up (or minimizes it) from anywhere, e.g. over a game. Empty = off.
+    pub hotkey: String,
 }
 
 /// Settings → Appearance customization.
@@ -222,9 +224,9 @@ impl Look {
 }
 
 /// Themes the hub ships with ("custom" uses `UiCfg::custom_colors`).
-pub const THEMES: [&str; 14] = [
-    "requiem", "ae2", "steam", "discord", "nitro", "xbox", "xboxsx", "ps5", "ps3", "gamecube",
-    "steamos", "donut", "matrix", "custom",
+pub const THEMES: [&str; 15] = [
+    "deadlock", "requiem", "ae2", "steam", "discord", "nitro", "xbox", "xboxsx", "ps5", "ps3",
+    "gamecube", "steamos", "donut", "matrix", "custom",
 ];
 
 /// The custom theme's five picks, as "#rrggbb".
@@ -273,7 +275,7 @@ pub const NAV_BUTTONS: [&str; 14] = [
 impl Default for UiCfg {
     fn default() -> Self {
         Self {
-            theme: "requiem".into(),
+            theme: "deadlock".into(),
             reduce_motion: false,
             animated_background: true,
             nav_default: "library".into(),
@@ -284,6 +286,7 @@ impl Default for UiCfg {
             custom_colors: ThemeColors::default(),
             theme_colors: BTreeMap::new(),
             look: Look::default(),
+            hotkey: "Ctrl+Shift+R".into(),
         }
     }
 }
@@ -556,12 +559,19 @@ impl AppConfig {
             .retain(|k, v| !k.is_empty() && v.to_lowercase().ends_with(".wabbajack"));
         if !THEMES.contains(&self.ui.theme.as_str()) {
             warn.push(format!(
-                "ui.theme '{}' is unknown; using requiem",
+                "ui.theme '{}' is unknown; using deadlock",
                 self.ui.theme
             ));
-            self.ui.theme = "requiem".into();
+            self.ui.theme = "deadlock".into();
         }
         self.ui.look.sanitize();
+        self.ui.hotkey = self
+            .ui
+            .hotkey
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(40)
+            .collect();
         let def = ThemeColors::default();
         let c = &mut self.ui.custom_colors;
         for (v, d) in [
@@ -856,7 +866,7 @@ mod tests {
         let (cfg, _) = parse(
             "[ui]\ntheme = \"neon\"\n[ui.custom_colors]\naccent = \"red\"\ntext = \"#AABBCC\"\n",
         );
-        assert_eq!(cfg.ui.theme, "requiem");
+        assert_eq!(cfg.ui.theme, "deadlock");
         assert_eq!(cfg.ui.custom_colors.accent, "#8e6ad6");
         assert_eq!(cfg.ui.custom_colors.text, "#AABBCC");
         assert_eq!(cfg.ui.look, Look::default());

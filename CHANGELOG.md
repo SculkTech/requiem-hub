@@ -10,6 +10,10 @@ Each GitHub release shows its own section from this file.
 - **Discord stays gone when it's off**: switching Discord off in Settings now closes the Discord page, any popped-out Discord window and the "Playing …" status, instead of only hiding the panel.
 - **Steam friends without the Web API**: when Steam's Web API fails (or there's no key), the friends list comes from the copy Steam keeps on your PC. It shows names only, without online status.
 - **Smaller download**: the app is built for size.
+- **Deadlock theme (new default)**: soot charcoal, tarnished brass and spectral teal with bone text, brass hairlines, 2px corners, serif headings and seal corner ticks on PLAY. Inspired by the game's look, with no logos or artwork. If you already use another theme, pick Deadlock in Settings → Appearance.
+- **Clock**: your computer's day, date and time sit at the right end of the status bar.
+- **Notifications moved into Settings**: the bell is gone from the status bar. Settings → Notifications lists price alerts, mod and pack updates, hub updates and friends playing, and the status bar shows "N new" while there's something unread.
+- **Hotkey**: Ctrl+Shift+R brings the hub up from anywhere (even over a game), or minimizes it if it's already in front. Change it or clear it in Settings → General.
 
 ## v0.0.38
 
