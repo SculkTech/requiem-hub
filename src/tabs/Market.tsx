@@ -476,7 +476,7 @@ function Deals({
         {(["wishlist", "specials", "bundles", "calendar"] as DealsView[]).map((v) => (
           <SmallButton
             key={v}
-            className="w-32"
+            className={v === "specials" ? "w-44" : "w-32"}
             selected={view === v}
             onClick={() => setView(v)}
           >
