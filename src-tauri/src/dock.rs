@@ -6,7 +6,7 @@
 //! - hide its frame while docked (restored on undock),
 //! - move/resize it with SetWindowPos,
 //! - make the hub its owner (GWLP_HWNDPARENT), so Windows always keeps it above
-//!   the hub. It stays a top-level popup (never WS_CHILD / SetParent), so menus
+//!   the hub. It stays a top-level popup (never reparented into the hub), so menus
 //!   and dropdowns in WPF tools like the Nolvus Dashboard keep working.
 //!
 //! An owner link joins the two programs' input queues (Raymond Chen, The Old New
