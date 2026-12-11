@@ -17,6 +17,11 @@ Each GitHub release shows its own section from this file.
 - **Steam + GOG sales** in Market → Deals: both stores' current discounts side by side, biggest first, with Steam and "GOG DRM-Free" badges. A click opens the game in that store's tab. Price alerts work here too.
 - **Setup can pick docked Firefox** (Windows): your real Firefox held inside the Browser tab, next to the built-in browser, external Firefox and off.
 - **HellForge** (offline Helldivers 2 with a modding SDK) is a known tool: found in Documents\HellForge, ticked in setup, and offered on Helldivers 2.
+- **Before and after commands**: in a game's Launch options, a program to run before it starts (the hub waits for it, up to 2 minutes) and one to run after it closes. Never run through a shell.
+- **Play sessions and crash notice**: the hub follows games it starts (Steam games and programs) until they close, counts the sessions and time in the game's details, and puts a notification up when a game closes within 20 seconds of starting.
+- **Mod snapshot before each launch** (Settings → Library, off by default): r2modman profiles and CurseForge packs get a snapshot every time you press PLAY, newest 5 kept.
+- **Disk use** in the game details: the game's folder and its mod snapshots in one bar, with "Purge old snapshots" (keeps the newest).
+- **Linux prefixes**: games run with Proton or Wine get "Open drive_c" and "Run Winetricks" in Launch options.
 
 ## v0.0.38
 

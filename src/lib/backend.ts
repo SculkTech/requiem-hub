@@ -101,6 +101,26 @@ export async function gameLaunch(gameId: string, toolId?: string): Promise<void>
   return invoke("game_launch", { gameId, toolId: toolId ?? null });
 }
 
+/** A game the hub started has closed: how long it ran. */
+export async function onGameSession(cb: (s: { gameId: string; secs: number }) => void): Promise<() => void> {
+  if (!inTauri()) return () => {};
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen<{ gameId: string; secs: number }>("game:session", (e) => cb(e.payload));
+}
+export type DiskUse = { game: number; snapshots: number; snapshotCount: number };
+export async function gameDisk(gameId: string): Promise<DiskUse> {
+  if (!inTauri()) return { game: 42_000_000_000, snapshots: 1_200_000_000, snapshotCount: 4 };
+  return invoke("game_disk", { gameId });
+}
+export async function snapshotsPurge(gameId: string): Promise<void> {
+  if (inTauri()) return invoke("snapshots_purge", { gameId });
+}
+export async function prefixOpen(gameId: string): Promise<void> {
+  if (inTauri()) return invoke("prefix_open", { gameId });
+}
+export async function prefixWinetricks(gameId: string): Promise<void> {
+  if (inTauri()) return invoke("prefix_winetricks", { gameId });
+}
 export async function gameOpenFolder(gameId: string): Promise<void> {
   if (!inTauri()) return;
   return invoke("game_open_folder", { gameId });

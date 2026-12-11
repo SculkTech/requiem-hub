@@ -257,6 +257,12 @@ export function Settings({
           {cat === "library" && (
             <div className="mt-6">
               <Toggle
+                label="Save a mod snapshot before each launch"
+                checked={!!draft.library.snapshot_before_launch}
+                onChange={(v) => setDraft((d) => ({ ...d, library: { ...d.library, snapshot_before_launch: v } }))}
+                hint="For r2modman profiles and CurseForge packs. Keeps the newest 5, so a bad update can be undone from the game's details."
+              />
+              <Toggle
                 label="Read my GOG library"
                 checked={draft.library.gog.enabled}
                 onChange={(v) => setDraft((d) => ({ ...d, library: { ...d.library, gog: { enabled: v } } }))}

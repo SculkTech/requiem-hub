@@ -297,15 +297,36 @@ fn game_launch_now(app: &AppHandle, game_id: String, tool_id: Option<String>) ->
     let via_tool = tool_id
         .as_deref()
         .is_some_and(|t| !t.is_empty() && t != "default");
+    let cfg = hub.cfg();
+    let opts = cfg
+        .library
+        .launch
+        .get(&game_id)
+        .cloned()
+        .unwrap_or_default();
+    if cfg.library.snapshot_before_launch && !via_tool {
+        if let Ok((kind, dir)) = super::hubdata::snapshot_target(&hub, &game_id) {
+            let _ =
+                hubdata::snapshot_take(&hub.app_data, &game_id, kind, &dir, super::hubdata::now());
+        }
+    }
+    if !via_tool && !opts.pre.trim().is_empty() {
+        launchopts::run_hook(&opts.pre)
+            .map_err(|e| err("IO", format!("Pre-launch command: {e}")))?;
+    }
     let (game, pid) = launch_game(app, &hub, game_id, tool_id)?;
+    let watch = match (game.source, pid) {
+        _ if via_tool => None,
+        (SourceKind::Steam, _) => game.native_id.parse().ok().map(presence::Watch::SteamApp),
+        (_, Some(pid)) => Some(presence::Watch::Pid(pid)),
+        _ => None,
+    };
+    if let Some(w) = watch.clone() {
+        watch_session(app.clone(), game.id.clone(), w, opts.post);
+    }
     // Discord "Playing ..." (only when we can tell when the game closes).
-    let d = hub.cfg().discord;
-    if d.enabled && d.rich_presence && !via_tool {
-        let watch = match (game.source, pid) {
-            (SourceKind::Steam, _) => game.native_id.parse().ok().map(presence::Watch::SteamApp),
-            (_, Some(pid)) => Some(presence::Watch::Pid(pid)),
-            _ => None,
-        };
+    let d = cfg.discord;
+    if d.enabled && d.rich_presence {
         if let Some(w) = watch {
             let image = game
                 .header_url
@@ -331,6 +352,48 @@ fn game_launch_now(app: &AppHandle, game_id: String, tool_id: Option<String>) ->
 }
 
 /// Start a game; returns it and the process id when the hub started a program itself.
+#[derive(serde::Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct Session {
+    game_id: String,
+    secs: u64,
+}
+
+/// Follow a game the hub started until it closes: report the session (time played,
+/// and a very short one may be a crash) and run its post-exit command.
+fn watch_session(app: AppHandle, game_id: String, watch: presence::Watch, post: String) {
+    std::thread::spawn(move || {
+        let running = || match &watch {
+            presence::Watch::SteamApp(id) => presence::steam_running_app() == Some(*id),
+            presence::Watch::Pid(pid) => presence::pid_alive(*pid),
+        };
+        // Steam takes a moment to start the game: give it two minutes to show up.
+        let mut started = None;
+        for _ in 0..60 {
+            if running() {
+                started = Some(std::time::Instant::now());
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_secs(2));
+        }
+        let Some(t) = started else { return };
+        while running() {
+            std::thread::sleep(std::time::Duration::from_secs(2));
+        }
+        use tauri::Emitter;
+        let _ = app.emit(
+            "game:session",
+            Session {
+                game_id,
+                secs: t.elapsed().as_secs(),
+            },
+        );
+        if !post.trim().is_empty() {
+            let _ = launchopts::run_hook(&post);
+        }
+    });
+}
+
 fn launch_game(
     app: &AppHandle,
     hub: &Hub,
@@ -568,5 +631,68 @@ pub(crate) fn r2modman_modded(hub: &Hub, game: &Game) -> CmdResult<Option<Launch
         &game.native_id,
     )
     .map(Some)
+    .map_err(|e| err("IO", e))
+}
+
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DiskUse {
+    game: u64,
+    snapshots: u64,
+    snapshot_count: usize,
+}
+
+/// How much disk a game takes: its folder and the hub's mod snapshots of it.
+#[tauri::command]
+pub(crate) async fn game_disk(app: AppHandle, game_id: String) -> CmdResult<DiskUse> {
+    let hub = app.state::<Hub>();
+    let dir = find_any_game(&hub, &game_id)?.install_dir;
+    let data = hub.app_data.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let snaps = hubdata::snapshots_dir(&data, &game_id);
+        DiskUse {
+            game: dir
+                .map(|d| backups::dir_size(std::path::Path::new(&d)))
+                .unwrap_or(0),
+            snapshots: backups::dir_size(&snaps),
+            snapshot_count: hubdata::snapshot_list(&data, &game_id).len(),
+        }
+    })
+    .await
+    .map_err(|e| err("IO", e.to_string()))
+}
+
+/// Delete every mod snapshot of a game but the newest.
+#[tauri::command]
+pub(crate) fn snapshots_purge(hub: State<'_, Hub>, game_id: String) {
+    backups::prune(&hubdata::snapshots_dir(&hub.app_data, &game_id), 1);
+}
+
+/// Linux: open the game's own Windows folder (C: drive of its prefix).
+#[tauri::command]
+pub(crate) fn prefix_open(app: AppHandle, game_id: String) -> CmdResult<()> {
+    let c = proton_prefix(&app, &game_id)?.join("pfx/drive_c");
+    std::fs::create_dir_all(&c).map_err(|e| err("IO", e.to_string()))?;
+    app.opener()
+        .open_path(c.display().to_string(), None::<&str>)
+        .map_err(|e| err("IO", e.to_string()))
+}
+
+/// Linux: start Winetricks on the game's prefix.
+#[tauri::command]
+pub(crate) fn prefix_winetricks(app: AppHandle, game_id: String) -> CmdResult<()> {
+    let prefix = proton_prefix(&app, &game_id)?.join("pfx");
+    let wt = tools::which("winetricks")
+        .ok_or_else(|| err("NOT_FOUND", "Winetricks isn't installed (on Bazzite it's already there; elsewhere install the winetricks package)."))?;
+    let spec = LaunchSpec::Exec {
+        exe: wt.display().to_string(),
+        args: vec!["--gui".into()],
+    };
+    tools::spawn_with(
+        &spec,
+        &[("WINEPREFIX".into(), prefix.display().to_string())],
+        None,
+    )
+    .map(|_| ())
     .map_err(|e| err("IO", e))
 }

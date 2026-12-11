@@ -1,16 +1,17 @@
 import { useEffect, useState } from "react";
 import type { Game, LaunchOpts } from "../../lib/types";
-import { protonList, type ProtonInfo } from "../../lib/backend";
+import { errorText, prefixOpen, prefixWinetricks, protonList, type ProtonInfo } from "../../lib/backend";
 import { SmallButton } from "../Slab";
 
-const EMPTY: LaunchOpts = { args: "", env: "", proton: "" };
+const EMPTY: LaunchOpts = { args: "", env: "", proton: "", pre: "", post: "" };
 
 /** Extra arguments, environment variables and (Linux) Proton or Wine for one game. Used only when the hub starts it. */
 export function LaunchOptions({ game, opts, onSave, os }: { game: Game; opts?: LaunchOpts; onSave: (o: LaunchOpts | null) => void; os: string }) {
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<LaunchOpts>(opts ?? EMPTY);
+  const [draft, setDraft] = useState<LaunchOpts>({ ...EMPTY, ...opts });
+  const [note, setNote] = useState("");
   const [proton, setProton] = useState<ProtonInfo | null>(null);
-  useEffect(() => setDraft(opts ?? EMPTY), [opts, game.id]);
+  useEffect(() => setDraft({ ...EMPTY, ...opts }), [opts, game.id]);
   const steam = game.source === "steam";
   const exe = game.launch.type === "exec" && /\.exe$/i.test(game.launch.exe);
   const linux = os !== "windows";
@@ -21,8 +22,9 @@ export function LaunchOptions({ game, opts, onSave, os }: { game: Game; opts?: L
         .catch(() => setProton({ protons: [], steamPicks: {} }));
   }, [open, linux, proton]);
   const set = (k: keyof LaunchOpts, v: string) => setDraft((d) => ({ ...d, [k]: v }));
-  const changed = JSON.stringify(draft) !== JSON.stringify(opts ?? EMPTY);
-  const active = opts && (opts.args || opts.env || opts.proton);
+  const changed = JSON.stringify(draft) !== JSON.stringify({ ...EMPTY, ...opts });
+  const used = (o: LaunchOpts) => !!(o.args || o.env || o.proton || o.pre || o.post);
+  const active = opts && used(opts);
   const steamPick = steam ? proton?.steamPicks[game.nativeId] : undefined;
 
   if (game.source === "r2modman") return null;
@@ -61,6 +63,23 @@ export function LaunchOptions({ game, opts, onSave, os }: { game: Game; opts?: L
               />
             </label>
           )}
+          {(["pre", "post"] as const).map((k) => (
+            <label key={k} className="text-steel-3">
+              {k === "pre" ? "Run before the game starts (the hub waits for it, up to 2 minutes)" : "Run after the game closes"}
+              <input className="field mt-1 block w-full font-mono text-[11px]" value={draft[k] ?? ""} onChange={(e) => set(k, e.target.value)} placeholder={k === "pre" ? '"C:\\Tools\\backup.bat" --quick' : "notify-send 'Game closed'"} spellCheck={false} />
+            </label>
+          ))}
+          {linux && exe && opts?.proton && (
+            <div className="flex flex-wrap gap-2">
+              <SmallButton onClick={() => prefixOpen(game.id).catch((e) => setNote(errorText(e)))} title="This game's own C: drive">
+                Open drive_c
+              </SmallButton>
+              <SmallButton onClick={() => prefixWinetricks(game.id).catch((e) => setNote(errorText(e)))} title="Install Windows parts (fonts, runtimes) into this game's prefix">
+                Run Winetricks
+              </SmallButton>
+              {note && <span className="text-[11px] text-danger">{note}</span>}
+            </div>
+          )}
           {linux && exe && (
             <label className="text-steel-3">
               Run with
@@ -85,7 +104,7 @@ export function LaunchOptions({ game, opts, onSave, os }: { game: Game; opts?: L
             </label>
           )}
           <div className="flex gap-2">
-            <SmallButton disabled={!changed} onClick={() => onSave(draft.args || draft.env || draft.proton ? draft : null)}>
+            <SmallButton disabled={!changed} onClick={() => onSave(used(draft) ? draft : null)}>
               Save
             </SmallButton>
             {active && <SmallButton onClick={() => onSave(null)}>Clear</SmallButton>}

@@ -82,6 +82,21 @@ pub fn snapshot(name: &str, src: &Path, target: &Path, keep: u32, now: u64) -> R
     Ok(bytes)
 }
 
+/// Bytes in a folder and everything under it (links aren't followed).
+pub fn dir_size(p: &Path) -> u64 {
+    std::fs::read_dir(p)
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| match e.file_type() {
+                    Ok(t) if t.is_dir() => dir_size(&e.path()),
+                    Ok(t) if t.is_file() => e.metadata().map(|m| m.len()).unwrap_or(0),
+                    _ => 0,
+                })
+                .sum()
+        })
+        .unwrap_or(0)
+}
+
 /// Keep only the newest `keep` dated folders in `base`.
 pub fn prune(base: &Path, keep: u32) {
     let mut old: Vec<PathBuf> = std::fs::read_dir(base)

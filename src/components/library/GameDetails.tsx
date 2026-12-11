@@ -4,6 +4,7 @@ import type { Folder, Game, LaunchOpts, Soundtrack, ToolInfo } from "../../lib/t
 import { SoundtrackList } from "./SoundtrackList";
 import { AboutGame } from "./AboutGame";
 import { LaunchOptions } from "./LaunchOptions";
+import { DiskBox } from "./DiskBox";
 import { GameNews } from "./GameNews";
 import { TimeToBeat } from "./TimeToBeat";
 import { AchievementsBox } from "./AchievementsBox";
@@ -265,6 +266,7 @@ export function GameDetails({
       {game.source === "curseforge" && <ProfileBox game={game} onError={onError} />}
       {game.source === "curseforge" && <SnapshotBox game={game} onError={onError} />}
       <LaunchOptions game={game} opts={launch} onSave={onLaunch} os={os} />
+      <DiskBox game={game} />
       {steamId && <AboutGame appId={steamId} />}
       {steamId && <AchievementsBox appId={steamId} />}
       {!["curseforge", "prism", "modrinth", "r2modman"].includes(game.source) && <GameNews gameId={game.id} />}

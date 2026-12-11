@@ -382,6 +382,8 @@ pub struct LibraryCfg {
     pub hidden: Vec<String>,
     /// Your launch options per game id (used when the hub starts the game).
     pub launch: std::collections::BTreeMap<String, LaunchOptsCfg>,
+    /// Save a mod snapshot (r2modman profiles, CurseForge packs) before each launch.
+    pub snapshot_before_launch: bool,
 }
 
 /// Extra launch settings for one game. Only applied when the hub starts it;
@@ -395,6 +397,10 @@ pub struct LaunchOptsCfg {
     pub env: String,
     /// Linux: Proton build folder name for a Windows game you added (empty = Wine).
     pub proton: String,
+    /// Program + arguments run (and waited for, up to 2 minutes) before the game starts.
+    pub pre: String,
+    /// Program + arguments run after the game closes.
+    pub post: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
@@ -682,6 +688,9 @@ impl AppConfig {
             self.discord.app_id = DEFAULT_DISCORD_APP.into();
         }
         self.library.launch.retain(|id, o| {
+            for h in [&mut o.pre, &mut o.post] {
+                *h = h.chars().filter(|c| !c.is_control()).take(500).collect();
+            }
             o.args = o
                 .args
                 .chars()
