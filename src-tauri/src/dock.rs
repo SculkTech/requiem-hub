@@ -4,14 +4,15 @@
 //! The tool stays its own program in its own top-level window. We only:
 //! - find its window (by the program's file name),
 //! - hide its frame while docked (restored on undock),
-//! - move/resize it with SetWindowPos and keep it just above the hub.
+//! - move/resize it with SetWindowPos,
+//! - make the hub its owner (GWLP_HWNDPARENT), so Windows always keeps it above
+//!   the hub. It stays a top-level popup (never WS_CHILD / SetParent), so menus
+//!   and dropdowns in WPF tools like the Nolvus Dashboard keep working.
 //!
-//! No parent or owner link: Windows joins the input queues of linked windows
-//! from different threads, which is what causes click lag and shared freezes
-//! (Raymond Chen, The Old New Thing, 2013-04-12 and 2013-06-07). Every call on
-//! the tool's window is asynchronous (SWP_ASYNCWINDOWPOS, ShowWindowAsync), so
-//! a busy or frozen tool can't stall the hub. A tool that stops responding
-//! (IsHungAppWindow) is undocked.
+//! An owner link joins the two programs' input queues (Raymond Chen, The Old New
+//! Thing, 2013-04-12), so every call on the tool's window is asynchronous
+//! (SWP_ASYNCWINDOWPOS, ShowWindowAsync) and a tool that stops responding
+//! (IsHungAppWindow) is undocked at once.
 //!
 //! Undocking gives the window back exactly as a normal window.
 
@@ -59,6 +60,10 @@ mod imp {
     use std::sync::Mutex;
     use windows::core::{BOOL, PWSTR};
     use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, RECT};
+    use windows::Win32::Graphics::Dwm::{
+        DwmSetWindowAttribute, DWMNCRP_DISABLED, DWMNCRP_USEWINDOWSTYLE, DWMWA_BORDER_COLOR,
+        DWMWA_NCRENDERING_POLICY,
+    };
     use windows::Win32::System::Threading::{
         OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
         PROCESS_QUERY_LIMITED_INFORMATION,
@@ -66,9 +71,11 @@ mod imp {
     use windows::Win32::UI::WindowsAndMessaging::{
         EnumWindows, GetClassNameW, GetWindow, GetWindowLongPtrW, GetWindowRect,
         GetWindowThreadProcessId, IsHungAppWindow, IsIconic, IsWindow, IsWindowVisible, IsZoomed,
-        SetWindowLongPtrW, SetWindowPos, ShowWindowAsync, GWL_STYLE, GW_OWNER, HWND_TOP,
-        SWP_ASYNCWINDOWPOS, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
-        SWP_SHOWWINDOW, SW_HIDE, SW_RESTORE, SW_SHOWNA, WS_CAPTION, WS_THICKFRAME,
+        SetWindowLongPtrW, SetWindowPos, ShowWindowAsync, GWLP_HWNDPARENT, GWL_EXSTYLE, GWL_STYLE,
+        GW_OWNER, SWP_ASYNCWINDOWPOS, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+        SWP_NOZORDER, SWP_SHOWWINDOW, SW_HIDE, SW_RESTORE, SW_SHOWNA, WS_CAPTION, WS_EX_CLIENTEDGE,
+        WS_EX_DLGMODALFRAME, WS_EX_STATICEDGE, WS_EX_WINDOWEDGE, WS_MAXIMIZEBOX, WS_MINIMIZEBOX,
+        WS_SYSMENU, WS_THICKFRAME,
     };
 
     #[derive(Default)]
@@ -79,10 +86,14 @@ mod imp {
         /// Process the hub started (0 = unknown).
         pub pid: u32,
         pub hwnd: isize,
-        /// The tool window's own style before docking, put back on undock.
+        /// The tool window's own style and extended style before docking, put back on undock.
         pub style: isize,
+        pub exstyle: isize,
         /// Last box in screen pixels; None = hidden.
         pub rect: Option<(i32, i32, i32, i32)>,
+        /// Box last sent to the window, so an unchanged box isn't sent again (re-sending
+        /// every few seconds closed open menus in tools like the Nolvus Dashboard).
+        pub applied: Option<(i32, i32, i32, i32)>,
         pub waiting: bool,
         /// Windows of this program that were open before we started it. Browsers like
         /// Firefox hand a launch to the copy already running (or to a launcher process),
@@ -232,7 +243,31 @@ mod imp {
         alive(hwnd) && unsafe { IsHungAppWindow(h(hwnd)).as_bool() }
     }
 
-    const FRAME: isize = (WS_CAPTION.0 | WS_THICKFRAME.0) as isize;
+    const FRAME: isize =
+        (WS_CAPTION.0 | WS_THICKFRAME.0 | WS_MINIMIZEBOX.0 | WS_MAXIMIZEBOX.0 | WS_SYSMENU.0)
+            as isize;
+    const EDGES: isize =
+        (WS_EX_DLGMODALFRAME.0 | WS_EX_WINDOWEDGE.0 | WS_EX_CLIENTEDGE.0 | WS_EX_STATICEDGE.0)
+            as isize;
+
+    /// Hide (or give back) the border Windows draws around the window: the thin
+    /// white line seen around docked Firefox.
+    unsafe fn dwm_frame(hwnd: isize, off: bool) {
+        let policy = if off {
+            DWMNCRP_DISABLED
+        } else {
+            DWMNCRP_USEWINDOWSTYLE
+        };
+        // Windows 11 border colour: DWMWA_COLOR_NONE / DWMWA_COLOR_DEFAULT.
+        let colour: u32 = if off { 0xFFFF_FFFE } else { 0xFFFF_FFFF };
+        let _ = DwmSetWindowAttribute(
+            h(hwnd),
+            DWMWA_NCRENDERING_POLICY,
+            &policy as *const _ as _,
+            std::mem::size_of_val(&policy) as u32,
+        );
+        let _ = DwmSetWindowAttribute(h(hwnd), DWMWA_BORDER_COLOR, &colour as *const _ as _, 4);
+    }
 
     pub fn attach(d: &mut Dock, hwnd: isize) {
         let mut pid = 0u32;
@@ -252,34 +287,21 @@ mod imp {
                 if IsZoomed(h(hwnd)).as_bool() || IsIconic(h(hwnd)).as_bool() {
                     let _ = ShowWindowAsync(h(hwnd), SW_RESTORE);
                 }
-                // Hide the title bar and resize border while docked.
+                // Hide the title bar, buttons, borders and edges while docked.
                 d.style = GetWindowLongPtrW(h(hwnd), GWL_STYLE);
+                d.exstyle = GetWindowLongPtrW(h(hwnd), GWL_EXSTYLE);
                 SetWindowLongPtrW(h(hwnd), GWL_STYLE, d.style & !FRAME);
+                SetWindowLongPtrW(h(hwnd), GWL_EXSTYLE, d.exstyle & !EDGES);
+                dwm_frame(hwnd, true);
+                // The hub owns it: Windows keeps an owned window above its owner.
+                SetWindowLongPtrW(h(hwnd), GWLP_HWNDPARENT, super::hub_hwnd());
             }
         }
+        d.applied = None;
         apply(d);
-        raise(d);
     }
 
-    /// Put the tool just above the hub (call when the hub comes to the front).
-    pub fn raise(d: &Dock) {
-        if d.rect.is_none() || !alive(d.hwnd) {
-            return;
-        }
-        unsafe {
-            let _ = SetWindowPos(
-                h(d.hwnd),
-                Some(HWND_TOP),
-                0,
-                0,
-                0,
-                0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS,
-            );
-        }
-    }
-
-    pub fn apply(d: &Dock) {
+    pub fn apply(d: &mut Dock) {
         if !alive(d.hwnd) {
             return;
         }
@@ -289,6 +311,7 @@ mod imp {
                     // Programs like Firefox restore their saved size (often maximized) a
                     // moment after their window appears, and a maximized window ignores
                     // moves; some also put their frame back. Undo both each time.
+                    let mut changed = d.applied != d.rect || !IsWindowVisible(h(d.hwnd)).as_bool();
                     if !hung(d.hwnd) {
                         if IsZoomed(h(d.hwnd)).as_bool() || IsIconic(h(d.hwnd)).as_bool() {
                             log(format!(
@@ -296,12 +319,18 @@ mod imp {
                                 d.exe_name
                             ));
                             let _ = ShowWindowAsync(h(d.hwnd), SW_RESTORE);
+                            changed = true;
                         }
                         let now = GetWindowLongPtrW(h(d.hwnd), GWL_STYLE);
                         if now & FRAME != 0 {
                             SetWindowLongPtrW(h(d.hwnd), GWL_STYLE, now & !FRAME);
+                            changed = true;
                         }
                     }
+                    if !changed {
+                        return;
+                    }
+                    d.applied = d.rect;
                     let _ = SetWindowPos(
                         h(d.hwnd),
                         None,
@@ -317,6 +346,7 @@ mod imp {
                     );
                 }
                 None => {
+                    d.applied = None;
                     let _ = ShowWindowAsync(h(d.hwnd), SW_HIDE);
                 }
             }
@@ -330,7 +360,10 @@ mod imp {
         unsafe {
             // Style changes wait for the tool to answer, so skip them if it's frozen.
             if d.style != 0 && !hung(d.hwnd) {
+                SetWindowLongPtrW(h(d.hwnd), GWLP_HWNDPARENT, 0);
                 SetWindowLongPtrW(h(d.hwnd), GWL_STYLE, d.style);
+                SetWindowLongPtrW(h(d.hwnd), GWL_EXSTYLE, d.exstyle);
+                dwm_frame(d.hwnd, false);
                 let _ = SetWindowPos(
                     h(d.hwnd),
                     None,
@@ -472,64 +505,18 @@ pub fn place(slot: &str, rect: Option<(i32, i32, i32, i32)>) {
     }
 }
 
-/// The hub came to the front: lift docked windows back above it. Done twice (now and
-/// a moment later) because Windows may still be finishing the hub's own activation.
-#[cfg(windows)]
-pub fn bring_to_front() {
-    fn lift() {
-        if let Ok(g) = DOCKS.lock() {
-            g.values().for_each(raise);
-        }
-    }
-    lift();
-    std::thread::spawn(|| {
-        std::thread::sleep(std::time::Duration::from_millis(120));
-        lift();
-    });
-}
-
-/// Hub's own window, for the foreground watcher.
+/// Hub's own window: the owner of docked windows.
 #[cfg(windows)]
 static HUB: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
 
-/// Watch which window is in front (a WinEvent hook, which only listens and changes
-/// nothing): whenever the hub becomes the front window, lift docked windows above
-/// it, so a click on the hub doesn't bury them. Must be called on the UI thread.
 #[cfg(windows)]
-pub fn watch_foreground(hub_hwnd: isize) {
-    use windows::Win32::Foundation::HWND;
-    use windows::Win32::UI::Accessibility::{SetWinEventHook, HWINEVENTHOOK};
-    use windows::Win32::UI::WindowsAndMessaging::{EVENT_SYSTEM_FOREGROUND, WINEVENT_OUTOFCONTEXT};
-    unsafe extern "system" fn on_front(
-        _: HWINEVENTHOOK,
-        _: u32,
-        hwnd: HWND,
-        _: i32,
-        _: i32,
-        _: u32,
-        _: u32,
-    ) {
-        let hub = HUB.load(std::sync::atomic::Ordering::Relaxed);
-        if hub != 0 && hwnd.0 as isize == hub {
-            bring_to_front();
-        }
-    }
+pub fn set_hub(hub_hwnd: isize) {
     HUB.store(hub_hwnd, std::sync::atomic::Ordering::Relaxed);
-    let hook = unsafe {
-        SetWinEventHook(
-            EVENT_SYSTEM_FOREGROUND,
-            EVENT_SYSTEM_FOREGROUND,
-            None,
-            Some(on_front),
-            0,
-            0,
-            WINEVENT_OUTOFCONTEXT,
-        )
-    };
-    log(format!(
-        "foreground watcher {}",
-        if hook.is_invalid() { "failed" } else { "on" }
-    ));
+}
+
+#[cfg(windows)]
+fn hub_hwnd() -> isize {
+    HUB.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// Give a slot's window back (or every slot's, with None).
@@ -573,8 +560,6 @@ pub fn poll(_slot: &str) -> DockState {
 }
 #[cfg(not(windows))]
 pub fn place(_slot: &str, _rect: Option<(i32, i32, i32, i32)>) {}
-#[cfg(not(windows))]
-pub fn bring_to_front() {}
 #[cfg(not(windows))]
 pub fn undock(_slot: Option<&str>) -> DockState {
     DockState::default()

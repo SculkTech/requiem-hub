@@ -156,6 +156,11 @@ fn pid_alive(pid: u32) -> bool {
     }
 }
 
+/// Stop the current watcher; its connection closes, which clears the status.
+pub fn stop() {
+    GENERATION.fetch_add(1, Ordering::SeqCst);
+}
+
 /// Show "Playing <title>" until the game closes (runs on its own thread).
 pub fn start(app_id: String, title: Option<String>, image: Option<String>, watch: Watch) {
     let gen = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;

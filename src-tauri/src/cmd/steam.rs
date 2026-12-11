@@ -163,12 +163,44 @@ pub(crate) async fn steam_achievement_totals(
     .await
 }
 
-/// Steam friends who are online, players first (needs your API key).
+/// Steam friends who are online, players first (needs your API key). When the Web API
+/// fails or there's no key, the friends list Steam keeps on this PC (names only).
 #[tauri::command]
 pub(crate) async fn steam_friends(app: AppHandle) -> CmdResult<Vec<steamweb::Friend>> {
-    let me = my_steamid(&app.state::<Hub>())?;
-    let key = api_key()?;
-    blocking(move || steamweb::friends(&key, me)).await
+    let hub = app.state::<Hub>();
+    let me = my_steamid(&hub)?;
+    let root = hub.cfg().library.steam.root_override;
+    let account = hub
+        .steam_account
+        .lock()
+        .map(|a| a.clone())
+        .unwrap_or_default()
+        .unwrap_or_default();
+    let web = match api_key() {
+        Ok(key) => blocking(move || steamweb::friends(&key, me)).await,
+        Err(e) => Err(e),
+    };
+    if web.is_ok() {
+        return web;
+    }
+    let local = tauri::async_runtime::spawn_blocking(move || steam::local_friends(&root, &account))
+        .await
+        .unwrap_or_default();
+    if local.is_empty() {
+        return web;
+    }
+    Ok(local
+        .into_iter()
+        .map(|(id, name)| steamweb::Friend {
+            name,
+            avatar: None,
+            game: None,
+            game_id: None,
+            status: "unknown".into(),
+            profile: Some(format!("https://steamcommunity.com/profiles/{id}")),
+            steamid: Some(id.to_string()),
+        })
+        .collect())
 }
 
 /// Where each API key comes from: "mine", "builtin" or "none" (never the keys themselves).

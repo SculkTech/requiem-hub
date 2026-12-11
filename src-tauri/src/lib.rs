@@ -148,10 +148,10 @@ pub fn run() {
                 tauri::LogicalPosition::new(0.0, 0.0),
                 size,
             )?;
-            // Lift docked windows whenever the hub comes to the front.
+            // Docked windows are owned by the hub, so they stay above it.
             #[cfg(windows)]
             if let Ok(hwnd) = window.hwnd() {
-                dock::watch_foreground(hwnd.0 as isize);
+                dock::set_hub(hwnd.0 as isize);
             }
             // Keep a docked tool glued to the hub when the hub moves or resizes.
             window.on_window_event({
@@ -162,7 +162,6 @@ pub fn run() {
                             place_dock(&w, &hub);
                         }
                     }
-                    tauri::WindowEvent::Focused(true) => dock::bring_to_front(),
                     // Give the tool its frame back before the hub goes away.
                     tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed => {
                         dock::undock(None);

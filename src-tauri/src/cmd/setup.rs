@@ -10,8 +10,29 @@ pub(crate) fn config_get(hub: State<'_, Hub>) -> AppConfig {
 }
 
 #[tauri::command]
-pub(crate) fn config_set(hub: State<'_, Hub>, config: AppConfig) -> CmdResult<AppConfig> {
+pub(crate) fn config_set(
+    app: AppHandle,
+    hub: State<'_, Hub>,
+    config: AppConfig,
+) -> CmdResult<AppConfig> {
+    if !config.discord.enabled {
+        discord_off(&app);
+    } else if !config.discord.rich_presence {
+        presence::stop();
+    }
     hub.update(|c| *c = config)
+}
+
+/// Discord switched off: close its page (a hidden page could still show itself or
+/// play sounds), any popped-out Discord window, and the "Playing ..." status.
+fn discord_off(app: &AppHandle) {
+    panels::rebuild(app, panels::Kind::Discord);
+    for (_, v) in app.webviews() {
+        if v.url().is_ok_and(|u| u.query() == Some("solo=discord")) {
+            let _ = v.window().close();
+        }
+    }
+    presence::stop();
 }
 
 // ---------- system ----------

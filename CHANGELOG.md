@@ -2,6 +2,15 @@
 
 Each GitHub release shows its own section from this file.
 
+## v0.0.39
+
+- **Docked Firefox has no white border**: the hub now removes every edge and the thin border Windows draws, not just the title bar.
+- **Docked windows stay on top of the hub**: Firefox and docked tools now belong to the hub window, so Windows always keeps them above it (no more falling behind when you click the hub).
+- **Nolvus Dashboard menus work while docked**: the hub only moves a docked window when its spot really changes. It used to move it every few seconds, which closed open menus and dropdowns.
+- **Discord stays gone when it's off**: switching Discord off in Settings now closes the Discord page, any popped-out Discord window and the "Playing …" status, instead of only hiding the panel.
+- **Steam friends without the Web API**: when Steam's Web API fails (or there's no key), the friends list comes from the copy Steam keeps on your PC. It shows names only, without online status.
+- **Smaller download**: the app is built for size.
+
 ## v0.0.38
 
 - **Mods launchers in one dropdown**: r2modman, Vortex, Mod Organizer 2, Wabbajack, Nolvus, OpenMW, GenLauncher and RimSort, with installed ones listed first and the rest under "Not installed". OpenMW, GenLauncher, Nolvus and Wabbajack each get a pane that opens (and docks) the launcher.
