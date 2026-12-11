@@ -52,7 +52,12 @@ export function applyTheme(ui: AppConfig["ui"]) {
 export const DEFAULT_COLORS = { background: "#0d0a14", panel: "#42434b", accent: "#8e6ad6", action: "#d0a044", text: "#d6d0bd" };
 
 export const THEMES: { id: string; label: string; hint: string }[] = [
-  { id: "deadlock", label: "Deadlock", hint: "Occult noir: soot charcoal, tarnished brass and spectral teal, serif headings (the default)." },
+  { id: "deadlock", label: "Deadlock", hint: "Occult noir: night-green city glow, tarnished brass and bone, serif headings (the default)." },
+  { id: "dl-mina", label: "Deadlock · Mina", hint: "Midnight navy and umbrella red with sharp high-contrast serifs." },
+  { id: "dl-rem", label: "Deadlock · Rem", hint: "Dreamy indigo with ghost-cyan glow and handwritten headings." },
+  { id: "dl-bebop", label: "Deadlock · Bebop", hint: "Slate steel, rust orange and robot-eye green, art deco lettering." },
+  { id: "dl-venator", label: "Deadlock · Venator", hint: "Black and violet smoke with a flame-orange PLAY and blackletter title." },
+  { id: "dl-silver", label: "Deadlock · Silver", hint: "Blood-moon orange and gold eyes on soot black." },
   { id: "requiem", label: "Requiem", hint: "Graphite, purple tabs and brass." },
   { id: "ae2", label: "AE2", hint: "Blackout terminal: near-black slate with ME-blue highlights." },
   { id: "steam", label: "Steam dark", hint: "Steam's navy and blue, with a green main button." },

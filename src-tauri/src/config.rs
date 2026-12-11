@@ -224,8 +224,8 @@ impl Look {
 }
 
 /// Themes the hub ships with ("custom" uses `UiCfg::custom_colors`).
-pub const THEMES: [&str; 15] = [
-    "deadlock", "requiem", "ae2", "steam", "discord", "nitro", "xbox", "xboxsx", "ps5", "ps3",
+pub const THEMES: [&str; 20] = [
+    "deadlock", "dl-mina", "dl-rem", "dl-bebop", "dl-venator", "dl-silver", "requiem", "ae2", "steam", "discord", "nitro", "xbox", "xboxsx", "ps5", "ps3",
     "gamecube", "steamos", "donut", "matrix", "custom",
 ];
 

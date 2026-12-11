@@ -1009,6 +1009,7 @@ html[data-theme="steam"] {
 /* Custom and the console/app presets: five colours, everything else mixed from them. */
 html[data-theme="custom"],
 html[data-theme="deadlock"],
+html[data-theme^="dl-"],
 html[data-theme="discord"],
 html[data-theme="nitro"],
 html[data-theme="xbox"],
@@ -1060,37 +1061,135 @@ html[data-theme="custom"] {
   --c-action: #d0a044;
   --c-text: #d6d0bd;
 }
-/* Deadlock-inspired occult noir: soot charcoal, tarnished brass, spectral teal, bone text,
-   brass hairlines, 2px corners, serif headings and brass corner ticks (no logos or art). */
+/* Deadlock family: the game and five heroes. Colours, fonts and a geometric side panel
+   inspired by the key art; the seal mark and patterns are our own (no logos or artwork). */
 html[data-theme="deadlock"] {
-  --c-bg: #111317;
-  --c-panel: #20242c;
-  --c-accent: #56b3ab;
+  --dl-hue: -125deg;
+  --c-bg: #10161a;
+  --c-panel: #1f2b2e;
+  --c-accent: #5fcf8e;
   --c-action: #d4b483;
-  --c-text: #e6dfd3;
-  --color-steel-3: #8e8b84;
-  --ae-line: #3a352c;
+  --c-text: #ecdfc6;
+  --dl-head: "Cinzel", "Constantia", Georgia, serif;
+  --dl-title: "Cinzel Decorative", "Perpetua Titling MT", "Constantia", Georgia, serif;
+  --dl-side: #1d3b33;
+}
+html[data-theme="dl-mina"] {
+  --dl-hue: -50deg;
+  --c-bg: #0f1422;
+  --c-panel: #22304a;
+  --c-accent: #e0313b;
+  --c-action: #c8102e;
+  --c-text: #f4e9dc;
+  --dl-head: "Bodoni MT", "Didot", "Bodoni 72", Georgia, serif;
+  --dl-title: "Bodoni MT Black", "Bodoni MT", "Didot", Georgia, serif;
+  --dl-side: #2a3b62;
+}
+html[data-theme="dl-rem"] {
+  --dl-hue: -15deg;
+  --c-bg: #121122;
+  --c-panel: #2c2a52;
+  --c-accent: #7ef0e4;
+  --c-action: #6f86f0;
+  --c-text: #f1e6d2;
+  --dl-head: "Segoe Print", "Bradley Hand", "Comic Neue", cursive;
+  --dl-title: "Segoe Print", "Bradley Hand", "Comic Neue", cursive;
+  --dl-side: #3a2f6a;
+}
+html[data-theme="dl-bebop"] {
+  --dl-hue: 110deg;
+  --c-bg: #131816;
+  --c-panel: #2d3a36;
+  --c-accent: #66e08f;
+  --c-action: #c0582f;
+  --c-text: #f2e3c8;
+  --dl-head: "Bahnschrift Condensed", "Bahnschrift", "Oswald", "Arial Narrow", sans-serif;
+  --dl-title: "Broadway", "Bauhaus 93", "Bahnschrift", sans-serif;
+  --dl-side: #4a3a2a;
+}
+html[data-theme="dl-venator"] {
+  --dl-hue: 10deg;
+  --c-bg: #0b0a0e;
+  --c-panel: #221c2a;
+  --c-accent: #b060e0;
+  --c-action: #ff6a2b;
+  --c-text: #efe3cc;
+  --dl-head: "Constantia", Georgia, serif;
+  --dl-title: "Old English Text MT", "UnifrakturMaguntia", "Constantia", serif;
+  --dl-side: #3b1d52;
+}
+html[data-theme="dl-silver"] {
+  --dl-hue: 105deg;
+  --c-bg: #0f0d0c;
+  --c-panel: #2a1f1b;
+  --c-accent: #e0b44a;
+  --c-action: #d4532c;
+  --c-text: #f1e6d2;
+  --dl-head: "Perpetua", "Cinzel", "Constantia", Georgia, serif;
+  --dl-title: "Perpetua Titling MT", "Cinzel", "Constantia", serif;
+  --dl-side: #5a2416;
+}
+html:is([data-theme="deadlock"], [data-theme^="dl-"]) {
+  --color-steel-3: color-mix(in srgb, var(--c-text) 55%, #6b6b6b);
+  --ae-line: color-mix(in srgb, var(--c-action) 25%, var(--c-bg));
   --r: 2px;
   --r-sm: 2px;
 }
-html[data-theme="deadlock"] .pixel {
-  font-family: "Cinzel", "Constantia", "Georgia", serif;
+html:is([data-theme="deadlock"], [data-theme^="dl-"]) .pixel {
+  font-family: var(--dl-head);
   letter-spacing: 0.1em;
 }
-html[data-theme="deadlock"] .slab-play,
-html[data-theme="deadlock"] .terminal {
-  outline: 1px solid #3a352c;
+html:is([data-theme="deadlock"], [data-theme^="dl-"]) .slab-play,
+html:is([data-theme="deadlock"], [data-theme^="dl-"]) .terminal {
+  outline: 1px solid var(--ae-line);
   outline-offset: -1px;
 }
 /* Seal corner ticks on PLAY (top left, bottom right). */
-html[data-theme="deadlock"] .slab-play::before {
+html:is([data-theme="deadlock"], [data-theme^="dl-"]) .slab-play::before {
   content: "";
   position: absolute;
   inset: 4px;
   pointer-events: none;
-  --t: linear-gradient(#e6dfd3, #e6dfd3);
+  --t: linear-gradient(var(--c-text), var(--c-text));
   background: var(--t) 0 0 / 10px 1px no-repeat, var(--t) 0 0 / 1px 10px no-repeat, var(--t) 100% 100% / 10px 1px no-repeat, var(--t) 100% 100% / 1px 10px no-repeat;
   opacity: 0.7;
+}
+/* Side panel: the theme's colour fading into soot, with faint occult geometry. */
+html:is([data-theme="deadlock"], [data-theme^="dl-"]) .side-nav {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='236' height='300'%3E%3Cg fill='none' stroke='%23f1e6d2' stroke-opacity='0.07'%3E%3Ccircle cx='118' cy='150' r='110'/%3E%3Ccircle cx='118' cy='150' r='70'/%3E%3Cpath d='M118 40L213 205H23Z'/%3E%3Cpath d='M118 0v300M0 150h236'/%3E%3C/g%3E%3C/svg%3E") center 40% / 236px 300px repeat-y,
+    linear-gradient(180deg, color-mix(in srgb, var(--dl-side) 92%, transparent), color-mix(in srgb, var(--c-bg) 96%, transparent) 70%);
+}
+html:is([data-theme="deadlock"], [data-theme^="dl-"]) .side-brand {
+  border-bottom: 2px solid color-mix(in srgb, var(--c-accent) 70%, transparent);
+  box-shadow: 0 6px 18px -10px var(--c-accent);
+}
+html:is([data-theme="deadlock"], [data-theme^="dl-"]) .side-brand .pixel {
+  font-family: var(--dl-title);
+  font-weight: 700;
+  color: var(--c-text);
+  text-shadow: 0 0 10px color-mix(in srgb, var(--c-accent) 45%, transparent) !important;
+}
+html:is([data-theme="deadlock"], [data-theme^="dl-"]) .side-brand .pixel + .pixel {
+  font-family: var(--dl-head);
+  color: var(--c-accent);
+  text-shadow: none !important;
+}
+html[data-theme="dl-venator"] .side-brand .pixel:first-child,
+html[data-theme="dl-rem"] .side-brand .pixel:first-child {
+  text-transform: none;
+  letter-spacing: 0.02em;
+  font-size: 22px;
+}
+/* The gear-core background, turned to the theme's colours. */
+html:is([data-theme="deadlock"], [data-theme^="dl-"]) .eye-bg {
+  filter: hue-rotate(var(--dl-hue)) saturate(0.7) brightness(0.85);
+}
+html:is([data-theme="deadlock"], [data-theme^="dl-"]) .mark-gear {
+  display: none;
+}
+html:is([data-theme="deadlock"], [data-theme^="dl-"]) .mark-seal {
+  display: inline;
 }
 
 /* Presets inspired by consoles and apps: colours and corner feel only (no logos or art). */
@@ -1186,6 +1285,7 @@ html[data-theme="matrix"] {
   --font-sans: "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
 }
 .mark-donut,
+.mark-seal,
 html[data-theme="donut"] .mark-gear {
   display: none;
 }
