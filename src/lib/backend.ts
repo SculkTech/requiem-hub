@@ -29,7 +29,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   market: { enabled: true, source: "itad", region: "US", allow_direct_endpoints: false, default_subview: "unified" },
   discord: { enabled: true, drawer: true, rich_presence: true, show_game_name: true, app_id: "1579302704759705720" },
   ui: {
-    theme: "requiem",
+    theme: "deadlock",
     reduce_motion: false,
     animated_background: true,
     nav_default: "library",
@@ -39,6 +39,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     nav_hidden: [],
     custom_colors: { background: "#0d0a14", panel: "#42434b", accent: "#8e6ad6", action: "#d0a044", text: "#d6d0bd" },
     look: DEFAULT_LOOK,
+    hotkey: "Ctrl+Shift+R",
   },
   library: {
     steam: { enabled: true, root_override: "", userdata_id: "" },
@@ -100,6 +101,26 @@ export async function gameLaunch(gameId: string, toolId?: string): Promise<void>
   return invoke("game_launch", { gameId, toolId: toolId ?? null });
 }
 
+/** A game the hub started has closed: how long it ran. */
+export async function onGameSession(cb: (s: { gameId: string; secs: number }) => void): Promise<() => void> {
+  if (!inTauri()) return () => {};
+  const { listen } = await import("@tauri-apps/api/event");
+  return listen<{ gameId: string; secs: number }>("game:session", (e) => cb(e.payload));
+}
+export type DiskUse = { game: number; snapshots: number; snapshotCount: number };
+export async function gameDisk(gameId: string): Promise<DiskUse> {
+  if (!inTauri()) return { game: 42_000_000_000, snapshots: 1_200_000_000, snapshotCount: 4 };
+  return invoke("game_disk", { gameId });
+}
+export async function snapshotsPurge(gameId: string): Promise<void> {
+  if (inTauri()) return invoke("snapshots_purge", { gameId });
+}
+export async function prefixOpen(gameId: string): Promise<void> {
+  if (inTauri()) return invoke("prefix_open", { gameId });
+}
+export async function prefixWinetricks(gameId: string): Promise<void> {
+  if (inTauri()) return invoke("prefix_winetricks", { gameId });
+}
 export async function gameOpenFolder(gameId: string): Promise<void> {
   if (!inTauri()) return;
   return invoke("game_open_folder", { gameId });
@@ -235,6 +256,20 @@ export async function modsList(gameId: string): Promise<ModInfo[]> {
     ];
   return invoke<ModInfo[]>("mods_list", { gameId });
 }
+export async function rimworldModlists(): Promise<string[]> {
+  if (!inTauri()) return ["Vanilla+", "Big colony"];
+  return invoke("rimworld_modlists");
+}
+export async function rimworldModlistApply(name: string): Promise<void> {
+  if (inTauri()) return invoke("rimworld_modlist_apply", { name });
+}
+export async function hellforgeInfo(): Promise<{ mods: string[]; profiles: string[] }> {
+  if (!inTauri()) return { mods: ["hell-forge", "hellforge-editor", "vanilla-plus"], profiles: ["default"] };
+  return invoke("hellforge_info");
+}
+export async function hellforgeSdk(): Promise<void> {
+  if (inTauri()) return invoke("hellforge_sdk");
+}
 export async function modSet(gameId: string, file: string, enabled: boolean): Promise<ModInfo[]> {
   if (!inTauri()) return modsList(gameId);
   return invoke<ModInfo[]>("mod_set", { gameId, file, enabled });
@@ -245,6 +280,10 @@ export async function modsOpenFolder(gameId: string): Promise<void> {
 }
 
 /** The user's Steam wishlist with current prices. */
+export async function marketSpecials(): Promise<WishDeal[]> {
+  if (!inTauri()) return (await marketWishlist()).map((d, i) => ({ ...d, store: i % 2 ? "gog" : "steam", compare: undefined }));
+  return invoke("market_specials");
+}
 export async function marketWishlist(): Promise<WishDeal[]> {
   if (!inTauri()) {
     const sp = (shop: string, amount: number, regular: number, url = true) => ({

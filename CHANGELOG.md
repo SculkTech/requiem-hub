@@ -2,6 +2,30 @@
 
 Each GitHub release shows its own section from this file.
 
+## v0.0.39
+
+- **Docked Firefox has no white border**: the hub now removes every edge and the thin border Windows draws, not just the title bar.
+- **Docked windows stay on top of the hub**: Firefox and docked tools now belong to the hub window, so Windows always keeps them above it (no more falling behind when you click the hub).
+- **Nolvus Dashboard menus work while docked**: the hub only moves a docked window when its spot really changes. It used to move it every few seconds, which closed open menus and dropdowns.
+- **Discord stays gone when it's off**: switching Discord off in Settings now closes the Discord page, any popped-out Discord window and the "Playing …" status, instead of only hiding the panel.
+- **Steam friends without the Web API**: when Steam's Web API fails (or there's no key), the friends list comes from the copy Steam keeps on your PC. It shows names only, without online status.
+- **Smaller download**: the app is built for size.
+- **Deadlock themes (new default)**: six of them, inspired by the game's key art. Deadlock has a night-green city glow with brass and bone. Mina is midnight navy and umbrella red with sharp serifs. Rem is dreamy indigo with ghost-cyan and handwritten headings. Bebop is slate, rust and robot-eye green with art deco lettering. Venator is black and violet smoke with a flame-orange PLAY and a blackletter title. Silver is blood-moon orange with gold. Each one recolours the side panel (faint occult geometry behind it), swaps the gear logo for an occult seal, and tints the gear background. All use 2px corners, brass hairlines and corner ticks on PLAY. No logos or artwork from the game are used. If you already use another theme, pick one in Settings → Appearance.
+- **Clock**: your computer's day, date and time sit at the right end of the status bar.
+- **Notifications moved into Settings**: the bell is gone from the status bar. Settings → Notifications lists price alerts, mod and pack updates, hub updates and friends playing, and the status bar shows "N new" while there's something unread.
+- **Hotkey**: Ctrl+Shift+R brings the hub up from anywhere (even over a game), or minimizes it if it's already in front. Change it or clear it in Settings → General.
+- **Steam + GOG sales** in Market → Deals: both stores' current discounts side by side, biggest first, with Steam and "GOG DRM-Free" badges. A click opens the game in that store's tab. Price alerts work here too.
+- **Setup can pick docked Firefox** (Windows): your real Firefox held inside the Browser tab, next to the built-in browser, external Firefox and off.
+- **HellForge** (offline Helldivers 2 with a modding SDK) is a known tool: found in Documents\HellForge, ticked in setup, and offered on Helldivers 2.
+- **Before and after commands**: in a game's Launch options, a program to run before it starts (the hub waits for it, up to 2 minutes) and one to run after it closes. Never run through a shell.
+- **Play sessions and crash notice**: the hub follows games it starts (Steam games and programs) until they close, counts the sessions and time in the game's details, and puts a notification up when a game closes within 20 seconds of starting.
+- **Mod snapshot before each launch** (Settings → Library, off by default): r2modman profiles and CurseForge packs get a snapshot every time you press PLAY, newest 5 kept.
+- **Disk use** in the game details: the game's folder and its mod snapshots in one bar, with "Purge old snapshots" (keeps the newest).
+- **Linux prefixes**: games run with Proton or Wine get "Open drive_c" and "Run Winetricks" in Launch options.
+- **Deadlock mods** in Mods: the .vpk mods in Deadlock's addons folder, each with an On/Off switch (off renames it to .vpk.disabled). Download mods with Deadlock Mod Manager, which also sets the game up to load them.
+- **RimWorld saved mod lists**: on RimWorld's page in Mods, pick a list saved from the game's mod menu or RimSort and press "Use this list" (close RimWorld first). The old list is kept as ModsConfig.xml.hub-backup.
+- **HellForge** in Mods: its installed mods and profiles, an Open button, and "Open the SDK in VSCodium".
+
 ## v0.0.38
 
 - **Mods launchers in one dropdown**: r2modman, Vortex, Mod Organizer 2, Wabbajack, Nolvus, OpenMW, GenLauncher and RimSort, with installed ones listed first and the rest under "Not installed". OpenMW, GenLauncher, Nolvus and Wabbajack each get a pane that opens (and docks) the launcher.

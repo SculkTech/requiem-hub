@@ -6,6 +6,7 @@ mod cmd;
 mod config;
 mod curseforge;
 mod dbcopy;
+mod deadlock;
 mod dock;
 mod firefox;
 mod gog;
@@ -102,12 +103,48 @@ fn app_dirs(app: &tauri::App) -> tauri::Result<(PathBuf, PathBuf)> {
     Ok((app.path().app_config_dir()?, app.path().app_data_dir()?))
 }
 
+/// The global hotkey: bring the hub up and focus it, or minimize it if it's already in front.
+fn summon(app: &AppHandle) {
+    let Some(w) = app.get_window("main") else {
+        return;
+    };
+    if w.is_focused().unwrap_or(false) && !w.is_minimized().unwrap_or(false) {
+        let _ = w.minimize();
+    } else {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
+/// (Re)register the hotkey ("Ctrl+Shift+R"); empty turns it off. A combo another
+/// program already owns just doesn't register.
+pub(crate) fn set_hotkey(app: &AppHandle, combo: &str) {
+    use tauri_plugin_global_shortcut::GlobalShortcutExt;
+    let gs = app.global_shortcut();
+    let _ = gs.unregister_all();
+    if !combo.trim().is_empty() {
+        if let Err(e) = gs.register(combo.trim()) {
+            eprintln!("[hotkey] {combo}: {e}");
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _, ev| {
+                    if ev.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                        summon(app);
+                    }
+                })
+                .build(),
+        )
         .setup(|app| {
             let (config_dir, app_data) = app_dirs(app)?;
             secrets::init(&app_data);
@@ -121,6 +158,7 @@ pub fn run() {
             // "See-through" background. A window can only be made able to show through when
             // it's created, so on Windows it always is; the page's own background and the
             // window colour keep it solid until you turn see-through on (switchable live).
+            set_hotkey(app.handle(), &cfg.ui.hotkey);
             let clear = cfg.ui.look.background == "desktop";
             let window = tauri::window::WindowBuilder::new(app, "main")
                 .title("Requiem Hub")
@@ -148,10 +186,10 @@ pub fn run() {
                 tauri::LogicalPosition::new(0.0, 0.0),
                 size,
             )?;
-            // Lift docked windows whenever the hub comes to the front.
+            // Docked windows are owned by the hub, so they stay above it.
             #[cfg(windows)]
             if let Ok(hwnd) = window.hwnd() {
-                dock::watch_foreground(hwnd.0 as isize);
+                dock::set_hub(hwnd.0 as isize);
             }
             // Keep a docked tool glued to the hub when the hub moves or resizes.
             window.on_window_event({
@@ -162,7 +200,6 @@ pub fn run() {
                             place_dock(&w, &hub);
                         }
                     }
-                    tauri::WindowEvent::Focused(true) => dock::bring_to_front(),
                     // Give the tool its frame back before the hub goes away.
                     tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed => {
                         dock::undock(None);
@@ -189,6 +226,10 @@ pub fn run() {
             library_scan,
             game_launch,
             game_open_folder,
+            game_disk,
+            snapshots_purge,
+            prefix_open,
+            prefix_winetricks,
             tools_list,
             tool_launch,
             tool_browse,
@@ -204,9 +245,14 @@ pub fn run() {
             window_fullscreen,
             window_split,
             mods_list,
+            rimworld_modlists,
+            rimworld_modlist_apply,
+            hellforge_info,
+            hellforge_sdk,
             mod_set,
             mods_open_folder,
             market_wishlist,
+            market_specials,
             itad_status,
             steam_app_info,
             price_history,

@@ -107,7 +107,7 @@ pub fn activity(title: Option<&str>, image: Option<&str>, started: u64) -> Value
     a
 }
 
-fn steam_running_app() -> Option<u64> {
+pub(crate) fn steam_running_app() -> Option<u64> {
     #[cfg(windows)]
     {
         use winreg::{enums::HKEY_CURRENT_USER, RegKey};
@@ -133,7 +133,7 @@ fn steam_running_app() -> Option<u64> {
     }
 }
 
-fn pid_alive(pid: u32) -> bool {
+pub(crate) fn pid_alive(pid: u32) -> bool {
     #[cfg(windows)]
     {
         use windows::Win32::Foundation::CloseHandle;
@@ -154,6 +154,11 @@ fn pid_alive(pid: u32) -> bool {
     {
         std::path::Path::new(&format!("/proc/{pid}")).exists()
     }
+}
+
+/// Stop the current watcher; its connection closes, which clears the status.
+pub fn stop() {
+    GENERATION.fetch_add(1, Ordering::SeqCst);
 }
 
 /// Show "Playing <title>" until the game closes (runs on its own thread).

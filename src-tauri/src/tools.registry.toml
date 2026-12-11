@@ -61,6 +61,14 @@ windows = { registry_display_names = ["Deadlock Mod Manager"], paths = ['%LOCALA
 linux = { flatpak_ids = ["dev.stormix.deadlock-mod-manager"], desktop_ids = ["dev.stormix.deadlock-mod-manager.desktop", "deadlock-mod-manager.desktop"], exec = ["deadlock-mod-manager"] }
 
 [[tool]]
+id = "hellforge"
+name = "HellForge"
+kind = "mod_manager"
+bind_games = ["steam:553850"]
+os = { windows = true, linux = false, linux_note = "Windows only." }
+windows = { paths = ['%USERPROFILE%\Documents\HellForge\HellForge.exe'] }
+
+[[tool]]
 id = "genlauncher"
 name = "GenLauncher"
 kind = "launcher"

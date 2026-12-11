@@ -326,6 +326,7 @@ export default function App() {
           }}
           onRunWizard={() => setWizard(true)}
           onConfig={setConfig}
+          onTab={setTab}
         />
       )}
     </div>

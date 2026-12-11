@@ -44,6 +44,14 @@ function Mark({ size = 30 }: { size?: number }) {
         <circle cx="16" cy="16" r="5.2" fill="var(--color-eye-teal, #3fc7b8)" opacity="0.9" />
         <rect x="15" y="11.5" width="2" height="9" rx="1" fill="#0b1416" />
       </g>
+      <g className="mark-seal" fill="none" stroke="var(--c-text)" strokeWidth="1.3">
+        <circle cx="16" cy="16" r="13.5" />
+        <circle cx="16" cy="16" r="10.5" strokeOpacity="0.5" />
+        <path d="M16 5.5L25.1 21.25H6.9Z" />
+        <path d="M16 1v4M16 27v4M1 16h4M27 16h4" strokeOpacity="0.7" />
+        <circle cx="16" cy="16" r="3.4" fill="var(--c-accent)" stroke="none" />
+        <circle cx="16" cy="16" r="1.2" fill="var(--c-bg)" stroke="none" />
+      </g>
       <g className="mark-donut">
         <circle cx="16" cy="16" r="14" fill="#e9a35c" />
         <path

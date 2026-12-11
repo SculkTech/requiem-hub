@@ -239,6 +239,30 @@ fn pick_userdata(root: &Path, wanted: &str) -> Option<(String, PathBuf)> {
         .map(|(_, id, f)| (id, f))
 }
 
+/// Your Steam friends (SteamID64, name) from localconfig.vdf, which Steam keeps
+/// offline. No key or internet needed, but no online status either.
+pub fn local_friends(root_override: &str, account: &str) -> Vec<(u64, String)> {
+    let Some((_, f)) = candidate_roots(root_override)
+        .iter()
+        .find_map(|r| pick_userdata(r, account))
+    else {
+        return vec![];
+    };
+    let doc = vdf::parse(&fs::read_to_string(f).unwrap_or_default());
+    let Some(friends) = doc.path(&["UserLocalConfigStore", "friends"]) else {
+        return vec![];
+    };
+    friends
+        .entries()
+        .iter()
+        .filter_map(|(id, n)| {
+            let id: u64 = id.parse().ok()?;
+            let name = n.get_str("NickName").or(n.get_str("name"))?;
+            Some((76561197960265728 + id, name.to_string()))
+        })
+        .collect()
+}
+
 fn playtimes(localconfig: &Path) -> HashMap<u64, PlayStats> {
     let mut out = HashMap::new();
     let Ok(text) = fs::read_to_string(localconfig) else {
@@ -482,6 +506,25 @@ mod tests {
     fn write(p: &Path, s: &str) {
         fs::create_dir_all(p.parent().unwrap()).unwrap();
         fs::write(p, s).unwrap();
+    }
+
+    #[test]
+    fn reads_local_friends() {
+        let t = tempfile::tempdir().unwrap();
+        fs::create_dir_all(t.path().join("steamapps")).unwrap();
+        write(
+            &t.path().join("userdata/123/config/localconfig.vdf"),
+            r#""UserLocalConfigStore" { "friends" { "PersonaName" "me"
+               "22202" { "name" "Ann" } "44" { "name" "Bo" "NickName" "Bobby" } } }"#,
+        );
+        let root = t.path().to_string_lossy();
+        assert_eq!(
+            local_friends(&root, "123"),
+            vec![
+                (76561197960287930, "Ann".into()),
+                (76561197960265772, "Bobby".into())
+            ]
+        );
     }
 
     #[test]

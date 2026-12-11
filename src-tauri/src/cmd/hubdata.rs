@@ -5,7 +5,7 @@
 use crate::*;
 use serde_json::{Map, Value};
 
-fn now() -> u64 {
+pub(crate) fn now() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
@@ -109,7 +109,7 @@ async fn restore(
 
 // ---------- mod setup snapshots ----------
 
-fn snapshot_target(hub: &Hub, game_id: &str) -> CmdResult<(&'static str, PathBuf)> {
+pub(crate) fn snapshot_target(hub: &Hub, game_id: &str) -> CmdResult<(&'static str, PathBuf)> {
     let g = find_any_game(hub, game_id)?;
     let kind = match g.source {
         SourceKind::R2modman => "r2modman",

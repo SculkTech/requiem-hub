@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { applyTheme, DEFAULT_COLORS, THEMES } from "../lib/theme";
-import type { AppConfig, SystemInfo, ThemeColors } from "../lib/types";
+import type { AppConfig, SystemInfo, TabId, ThemeColors } from "../lib/types";
+import { markAllRead } from "../lib/notify";
+import { NotificationList } from "../components/Notifications";
 import {
   browserExtList,
   browserExtSet,
@@ -39,7 +41,7 @@ const COLOUR_NAMES: [keyof ThemeColors, string][] = [
   ["action", "Main action"],
   ["text", "Text"],
 ];
-type Cat = "general" | "appearance" | "library" | "music" | "backups" | "browser" | "market" | "discord" | "about";
+type Cat = "general" | "appearance" | "library" | "music" | "backups" | "browser" | "market" | "discord" | "notifications" | "about";
 const CATS: { id: Cat; label: string }[] = [
   { id: "general", label: "General" },
   { id: "appearance", label: "Appearance" },
@@ -49,6 +51,7 @@ const CATS: { id: Cat; label: string }[] = [
   { id: "browser", label: "Browser" },
   { id: "market", label: "Market" },
   { id: "discord", label: "Discord" },
+  { id: "notifications", label: "Notifications" },
   { id: "about", label: "About" },
 ];
 
@@ -58,12 +61,14 @@ export function Settings({
   onSave,
   onRunWizard,
   onConfig,
+  onTab,
 }: {
   config: AppConfig;
   sys: SystemInfo;
   onSave: (c: AppConfig) => Promise<void>;
   onRunWizard: () => void;
   onConfig: (c: AppConfig) => void;
+  onTab: (t: TabId) => void;
 }) {
   // Remembered so the page stays put when a Backups button refreshes the settings.
   const [cat, setCatState] = useState<Cat>(() => (sessionStorage.getItem("settings.cat") as Cat) || "general");
@@ -72,6 +77,8 @@ export function Settings({
     setCatState(c);
   };
   const [draft, setDraft] = useState<AppConfig>(config);
+  // Notifications count as read once you leave the list.
+  useEffect(() => (cat === "notifications" ? () => void markAllRead() : undefined), [cat]);
   const [saved, setSaved] = useState<string>("");
   const dirty = JSON.stringify(draft) !== JSON.stringify(config);
 
@@ -137,6 +144,10 @@ export function Settings({
             <>
               <p className="mb-2 text-[12px] text-steel-3">Background, animations, fonts and the rest of the look are in Appearance.</p>
               <AutoStart />
+              <label className="mt-3 block text-[12px] text-steel-3">
+                Hotkey to bring up the hub from anywhere, even over a game (empty = off)
+                <input className="field mt-1 block w-48" value={draft.ui.hotkey} placeholder="Ctrl+Shift+R" onChange={(e) => set("ui", { hotkey: e.target.value })} />
+              </label>
               {sys.portable && (
                 <p className="mt-2 text-[12px] text-steel-3">Portable copy: settings and data are in the &quot;Requiem Hub Data&quot; folder next to the program.</p>
               )}
@@ -245,6 +256,12 @@ export function Settings({
           )}
           {cat === "library" && (
             <div className="mt-6">
+              <Toggle
+                label="Save a mod snapshot before each launch"
+                checked={!!draft.library.snapshot_before_launch}
+                onChange={(v) => setDraft((d) => ({ ...d, library: { ...d.library, snapshot_before_launch: v } }))}
+                hint="For r2modman profiles and CurseForge packs. Keeps the newest 5, so a bad update can be undone from the game's details."
+              />
               <Toggle
                 label="Read my GOG library"
                 checked={draft.library.gog.enabled}
@@ -383,6 +400,7 @@ export function Settings({
               </label>
             </>
           )}
+          {cat === "notifications" && <NotificationList onTab={onTab} />}
           {cat === "about" && (
             <dl className="grid grid-cols-[140px_1fr] gap-y-2 text-[12px]">
               <dt className="text-steel-3">Version</dt>

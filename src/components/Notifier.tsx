@@ -1,14 +1,33 @@
 import { useEffect } from "react";
-import { marketWishlist, packUpdate, r2modmanUpdates, steamFriends, updateCheck } from "../lib/backend";
+import { marketWishlist, onGameSession, packUpdate, r2modmanUpdates, steamFriends, updateCheck } from "../lib/backend";
 import { notify } from "../lib/notify";
 import { alertsHit } from "../lib/prices";
 import type { Game } from "../lib/types";
-import { getUserData, loadUserData } from "../lib/userdata";
+import { getUserData, loadUserData, setUserData } from "../lib/userdata";
+import type { Sessions } from "./library/DiskBox";
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 /** Background checks that feed the notification center (a little after start, friends every 10 minutes). */
 export function Notifier({ games }: { games: Game[] }) {
+  // Sessions of games the hub started; one that ends within 20 seconds probably crashed.
+  const titles = new Map(games.map((g) => [g.id, g.title]));
+  useEffect(() => {
+    const off = onGameSession(async ({ gameId, secs }) => {
+      await loadUserData();
+      const all = getUserData<Sessions>("sessions", {});
+      const s = all[gameId] ?? { count: 0, secs: 0, last: 0 };
+      setUserData("sessions", { ...all, [gameId]: { count: s.count + 1, secs: s.secs + secs, last: Date.now() } });
+      if (secs < 20)
+        notify(
+          `crash:${gameId}:${Date.now()}`,
+          `${titles.get(gameId) ?? "A game"} closed ${secs} s after starting. It may have crashed: check its log, or put back a mod snapshot in its details.`,
+          "library",
+        );
+    });
+    return () => void off.then((f) => f());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [games]);
   useEffect(() => {
     const t = window.setTimeout(async () => {
       updateCheck()

@@ -215,5 +215,5 @@ export function EyeBackground({ animated, shiftX = 0 }: { animated: boolean; shi
     };
   }, [animated, shiftX]);
 
-  return <canvas ref={ref} aria-hidden="true" className="absolute inset-0 h-full w-full" />;
+  return <canvas ref={ref} aria-hidden="true" className="eye-bg absolute inset-0 h-full w-full" />;
 }

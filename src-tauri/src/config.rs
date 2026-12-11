@@ -117,6 +117,8 @@ pub struct UiCfg {
     pub theme_colors: BTreeMap<String, ThemeColors>,
     /// Background, fonts, corners, glass and the rest of Settings → Appearance.
     pub look: Look,
+    /// Key combo that brings the hub up (or minimizes it) from anywhere, e.g. over a game. Empty = off.
+    pub hotkey: String,
 }
 
 /// Settings → Appearance customization.
@@ -222,9 +224,27 @@ impl Look {
 }
 
 /// Themes the hub ships with ("custom" uses `UiCfg::custom_colors`).
-pub const THEMES: [&str; 14] = [
-    "requiem", "ae2", "steam", "discord", "nitro", "xbox", "xboxsx", "ps5", "ps3", "gamecube",
-    "steamos", "donut", "matrix", "custom",
+pub const THEMES: [&str; 20] = [
+    "deadlock",
+    "dl-mina",
+    "dl-rem",
+    "dl-bebop",
+    "dl-venator",
+    "dl-silver",
+    "requiem",
+    "ae2",
+    "steam",
+    "discord",
+    "nitro",
+    "xbox",
+    "xboxsx",
+    "ps5",
+    "ps3",
+    "gamecube",
+    "steamos",
+    "donut",
+    "matrix",
+    "custom",
 ];
 
 /// The custom theme's five picks, as "#rrggbb".
@@ -273,7 +293,7 @@ pub const NAV_BUTTONS: [&str; 14] = [
 impl Default for UiCfg {
     fn default() -> Self {
         Self {
-            theme: "requiem".into(),
+            theme: "deadlock".into(),
             reduce_motion: false,
             animated_background: true,
             nav_default: "library".into(),
@@ -284,6 +304,7 @@ impl Default for UiCfg {
             custom_colors: ThemeColors::default(),
             theme_colors: BTreeMap::new(),
             look: Look::default(),
+            hotkey: "Ctrl+Shift+R".into(),
         }
     }
 }
@@ -379,6 +400,8 @@ pub struct LibraryCfg {
     pub hidden: Vec<String>,
     /// Your launch options per game id (used when the hub starts the game).
     pub launch: std::collections::BTreeMap<String, LaunchOptsCfg>,
+    /// Save a mod snapshot (r2modman profiles, CurseForge packs) before each launch.
+    pub snapshot_before_launch: bool,
 }
 
 /// Extra launch settings for one game. Only applied when the hub starts it;
@@ -392,6 +415,10 @@ pub struct LaunchOptsCfg {
     pub env: String,
     /// Linux: Proton build folder name for a Windows game you added (empty = Wine).
     pub proton: String,
+    /// Program + arguments run (and waited for, up to 2 minutes) before the game starts.
+    pub pre: String,
+    /// Program + arguments run after the game closes.
+    pub post: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
@@ -556,12 +583,19 @@ impl AppConfig {
             .retain(|k, v| !k.is_empty() && v.to_lowercase().ends_with(".wabbajack"));
         if !THEMES.contains(&self.ui.theme.as_str()) {
             warn.push(format!(
-                "ui.theme '{}' is unknown; using requiem",
+                "ui.theme '{}' is unknown; using deadlock",
                 self.ui.theme
             ));
-            self.ui.theme = "requiem".into();
+            self.ui.theme = "deadlock".into();
         }
         self.ui.look.sanitize();
+        self.ui.hotkey = self
+            .ui
+            .hotkey
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(40)
+            .collect();
         let def = ThemeColors::default();
         let c = &mut self.ui.custom_colors;
         for (v, d) in [
@@ -672,6 +706,9 @@ impl AppConfig {
             self.discord.app_id = DEFAULT_DISCORD_APP.into();
         }
         self.library.launch.retain(|id, o| {
+            for h in [&mut o.pre, &mut o.post] {
+                *h = h.chars().filter(|c| !c.is_control()).take(500).collect();
+            }
             o.args = o
                 .args
                 .chars()
@@ -856,7 +893,7 @@ mod tests {
         let (cfg, _) = parse(
             "[ui]\ntheme = \"neon\"\n[ui.custom_colors]\naccent = \"red\"\ntext = \"#AABBCC\"\n",
         );
-        assert_eq!(cfg.ui.theme, "requiem");
+        assert_eq!(cfg.ui.theme, "deadlock");
         assert_eq!(cfg.ui.custom_colors.accent, "#8e6ad6");
         assert_eq!(cfg.ui.custom_colors.text, "#AABBCC");
         assert_eq!(cfg.ui.look, Look::default());

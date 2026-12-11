@@ -37,6 +37,26 @@ pub fn split_args(line: &str) -> Vec<String> {
     out
 }
 
+/// Run a pre/post-launch command line (program + arguments, never through a shell),
+/// waiting up to two minutes for it to finish.
+pub fn run_hook(line: &str) -> Result<(), String> {
+    let mut parts = split_args(line).into_iter();
+    let Some(prog) = parts.next() else {
+        return Ok(());
+    };
+    let mut child = std::process::Command::new(&prog)
+        .args(parts)
+        .spawn()
+        .map_err(|e| format!("Couldn't run {prog}: {e}"))?;
+    for _ in 0..1200 {
+        if child.try_wait().map_err(|e| e.to_string())?.is_some() {
+            return Ok(());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    Ok(()) // still running: leave it and go on
+}
+
 /// One `NAME=value` line, if it is one.
 pub fn env_pair(line: &str) -> Option<(String, String)> {
     let (k, v) = line.trim().split_once('=')?;
@@ -242,6 +262,14 @@ pub fn plan(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn hooks_run_and_report_missing_programs() {
+        assert!(run_hook("").is_ok());
+        assert!(run_hook("true --flag").is_ok());
+        assert!(run_hook("no-such-program-here").is_err());
+    }
 
     #[test]
     fn splits_quotes() {
