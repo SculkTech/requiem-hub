@@ -1,4 +1,4 @@
-import { clearNotes, useNotes } from "../lib/notify";
+import { clearNotes, markAllRead, useNotes } from "../lib/notify";
 import type { TabId } from "../lib/types";
 
 const ago = (ms: number) => {
@@ -32,8 +32,38 @@ export function NotificationList({ onTab }: { onTab?: (t: TabId) => void }) {
   );
 }
 
-/** Opens Settings → Notifications (and marks everything read once it's shown). */
-export function openNotifications(onTab: (t: TabId) => void) {
-  sessionStorage.setItem("settings.cat", "notifications");
-  onTab("settings");
+/** The notification center at the bottom of the side panel: newest first, fills the free space. */
+export function SideNotes({ onTab }: { onTab: (t: TabId) => void }) {
+  const notes = useNotes();
+  const unread = notes.filter((n) => !n.read).length;
+  return (
+    <section aria-label="Notifications" className="side-notes mx-[10px] mt-3 flex min-h-[120px] flex-1 flex-col">
+      <div className="side-section flex items-center gap-2 whitespace-nowrap">
+        <span className="flex-1">Notifications</span>
+        {unread > 0 && <span className="rounded-full bg-brass-3 px-1.5 text-[9px] tracking-normal text-ink">{unread}</span>}
+        {unread > 0 && (
+          <button type="button" className="normal-case tracking-normal hover:text-bone" onClick={markAllRead} title="Mark all as read">
+            Read
+          </button>
+        )}
+        {notes.length > 0 && (
+          <button type="button" className="normal-case tracking-normal hover:text-bone" onClick={clearNotes} title="Clear all">
+            Clear
+          </button>
+        )}
+      </div>
+      <ul className="mt-1 flex min-h-0 flex-1 flex-col gap-[2px] overflow-y-auto text-[11px]">
+        {notes.map((n) => (
+          <li key={n.id}>
+            <button type="button" className={`quick-row w-full text-left ${n.read ? "opacity-60" : ""}`} onClick={() => n.tab && onTab(n.tab)} title={n.text}>
+              {!n.read && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brass-3" />}
+              <span className="line-clamp-2 min-w-0 flex-1 text-bone">{n.text}</span>
+              <span className="shrink-0 text-[10px] text-steel-3">{ago(n.at)}</span>
+            </button>
+          </li>
+        ))}
+        {notes.length === 0 && <li className="px-2 py-1 text-steel-3">Nothing new.</li>}
+      </ul>
+    </section>
+  );
 }

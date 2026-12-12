@@ -2,6 +2,12 @@
 
 Each GitHub release shows its own section from this file.
 
+## v0.0.40
+
+- **Notification center in the side panel**: price alerts, mod and pack updates, hub updates and friends who start a game now show at the bottom of the left panel, above Edit buttons. Read marks them read, Clear empties the list, and clicking one opens its screen. The menu scrolls if the window is too short. Settings → Notifications is still there; the "N new" text left the status bar.
+- **Docked Firefox white box, second try**: the hub no longer switches off Windows' own frame drawing (that left a white area); whatever edge Firefox keeps is now cut off just outside the dock box.
+- **Nolvus Dashboard shows your instance when docked**: tools that draw their own title bar (like the Nolvus Dashboard) are now docked without touching their window style at all; changing it blanked their content. The docking log says which kind each window is.
+
 ## v0.0.39
 
 - **Docked Firefox has no white border**: the hub now removes every edge and the thin border Windows draws, not just the title bar.
