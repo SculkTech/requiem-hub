@@ -28,6 +28,17 @@ export function Notifier({ games }: { games: Game[] }) {
     return () => void off.then((f) => f());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [games]);
+  // Game invites from Steam's web chat (Community tab), once it has been opened.
+  useEffect(() => {
+    const off = import("@tauri-apps/api/event")
+      .then(({ listen }) =>
+        listen<{ title: string; body: string }>("steam:invite", ({ payload: p }) =>
+          notify(`invite:${p.title}:${p.body}:${Math.floor(Date.now() / 60_000)}`, [p.title, p.body].filter(Boolean).join(": ") || "Steam game invite", "community"),
+        ),
+      )
+      .catch(() => () => {});
+    return () => void off.then((f) => f());
+  }, []);
   useEffect(() => {
     const t = window.setTimeout(async () => {
       updateCheck()

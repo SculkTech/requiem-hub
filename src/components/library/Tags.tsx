@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import type { Game } from "../../lib/types";
 import { Toggle } from "../Slab";
 
-export type Tags = Record<string, string[]>;
+type Tags = Record<string, string[]>;
 
 /** Every tag in use, A to Z. */
 export const allTags = (tags: Tags) => [...new Set(Object.values(tags).flat())].sort((a, b) => a.localeCompare(b));

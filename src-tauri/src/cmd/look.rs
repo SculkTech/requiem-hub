@@ -41,7 +41,7 @@ pub(crate) async fn look_pick_video(app: AppHandle) -> CmdResult<Option<String>>
 pub(crate) async fn wallpaper_engine_list(
     app: AppHandle,
 ) -> CmdResult<Vec<wallpaperengine::Wallpaper>> {
-    let root = app.state::<Hub>().cfg().library.steam.root_override.clone();
+    let root = app.state::<Hub>().cfg().library.steam.root_override;
     tauri::async_runtime::spawn_blocking(move || {
         let roots = wallpaperengine::roots(&steam::library_dirs(&root));
         for r in &roots {

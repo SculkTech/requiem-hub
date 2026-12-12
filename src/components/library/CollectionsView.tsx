@@ -10,7 +10,7 @@ import { SteamImport } from "./SteamImport";
 export type CollView = { id: string; name: string; games: Game[]; builtin?: boolean };
 
 /** A square tile: your picture, or a tilted collage of the games' covers, with the name on top. */
-export function CollectionTile({ c, image, onOpen }: { c: CollView; image?: string; onOpen: () => void }) {
+function CollectionTile({ c, image, onOpen }: { c: CollView; image?: string; onOpen: () => void }) {
   return (
     <button type="button" className="coll-tile" onClick={onOpen} title={`${c.name} · ${c.games.length} games`}>
       {image ? (

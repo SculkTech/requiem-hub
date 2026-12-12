@@ -1,4 +1,5 @@
 import { useState, type ComponentType } from "react";
+import { SideNotes } from "./Notifications";
 import {
   Check,
   ChevronDown,
@@ -102,7 +103,7 @@ export const NAV_ITEMS: { id: string; label: string; icon: Icon; tab?: TabId; hi
   { id: "full", label: "Fullscreen", icon: Maximize, hint: "Fullscreen (F11)" },
   { id: "couch", label: "Couch mode", icon: Tv, hint: "Big-screen mode for a controller (Ctrl+B, or Start on a controller)" },
 ];
-export const NAV_DEFAULT = NAV_ITEMS.map((n) => n.id);
+const NAV_DEFAULT = NAV_ITEMS.map((n) => n.id);
 
 export function SidePanel(props: {
   tab: TabId;
@@ -206,7 +207,7 @@ export function SidePanel(props: {
         </button>
       </div>
 
-      <nav aria-label="Main" className="mt-2 flex flex-col gap-[2px] px-[10px]">
+      <nav aria-label="Main" className="mt-2 flex min-h-0 shrink flex-col gap-[2px] overflow-y-auto px-[10px]">
         {!editing && <div className="side-section">Menu</div>}
         {shown.map((n, i) => {
           const I = iconOf(n);
@@ -280,7 +281,9 @@ export function SidePanel(props: {
         })}
       </nav>
 
-      <div className="mt-auto px-[10px] pb-3">
+      {!editing && <SideNotes onTab={props.onTab} />}
+
+      <div className="mt-auto px-[10px] pb-3 pt-2">
         <div className="mb-2 flex gap-1">
           <button type="button" className={`nav-row flex-1 ${editing ? "on" : ""}`} onClick={() => setEditing(!editing)} title="Move or hide side panel buttons">
             {editing ? <Check size={16} /> : <Pencil size={16} />}

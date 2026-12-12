@@ -234,7 +234,6 @@ pub fn run() {
             tool_launch,
             tool_browse,
             tool_set,
-            browser_status,
             browser_open,
             wizard_detect_all,
             wizard_finish,
@@ -357,6 +356,11 @@ pub fn run() {
                 }
             }
         });
+}
+
+/// The user's home folder (USERPROFILE on Windows, HOME elsewhere).
+pub(crate) fn home() -> Option<std::path::PathBuf> {
+    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(Into::into)
 }
 
 #[cfg(test)]

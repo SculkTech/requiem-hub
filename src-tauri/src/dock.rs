@@ -59,17 +59,16 @@ mod imp {
     use std::collections::BTreeMap;
     use std::sync::Mutex;
     use windows::core::{BOOL, PWSTR};
+    use windows::Win32::Foundation::POINT;
     use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, RECT};
-    use windows::Win32::Graphics::Dwm::{
-        DwmSetWindowAttribute, DWMNCRP_DISABLED, DWMNCRP_USEWINDOWSTYLE, DWMWA_BORDER_COLOR,
-        DWMWA_NCRENDERING_POLICY,
-    };
+    use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_BORDER_COLOR};
+    use windows::Win32::Graphics::Gdi::{ClientToScreen, CreateRectRgn, SetWindowRgn, HRGN};
     use windows::Win32::System::Threading::{
         OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
         PROCESS_QUERY_LIMITED_INFORMATION,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GetClassNameW, GetWindow, GetWindowLongPtrW, GetWindowRect,
+        EnumWindows, GetClassNameW, GetClientRect, GetWindow, GetWindowLongPtrW, GetWindowRect,
         GetWindowThreadProcessId, IsHungAppWindow, IsIconic, IsWindow, IsWindowVisible, IsZoomed,
         SetWindowLongPtrW, SetWindowPos, ShowWindowAsync, GWLP_HWNDPARENT, GWL_EXSTYLE, GWL_STYLE,
         GW_OWNER, SWP_ASYNCWINDOWPOS, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
@@ -89,6 +88,12 @@ mod imp {
         /// The tool window's own style and extended style before docking, put back on undock.
         pub style: isize,
         pub exstyle: isize,
+        /// The window had a normal title bar. Windows that draw their own (WPF tools like
+        /// the Nolvus Dashboard) are left exactly as they are: changing their style blanked them.
+        pub framed: bool,
+        /// Gap between the window's outer edge and its content (left, top, right, bottom).
+        /// The window is made that much bigger and cut to its content, so no frame shows.
+        pub inset: (i32, i32, i32, i32),
         /// Last box in screen pixels; None = hidden.
         pub rect: Option<(i32, i32, i32, i32)>,
         /// Box last sent to the window, so an unchanged box isn't sent again (re-sending
@@ -250,23 +255,32 @@ mod imp {
         (WS_EX_DLGMODALFRAME.0 | WS_EX_WINDOWEDGE.0 | WS_EX_CLIENTEDGE.0 | WS_EX_STATICEDGE.0)
             as isize;
 
-    /// Hide (or give back) the border Windows draws around the window: the thin
-    /// white line seen around docked Firefox.
+    /// Hide (or give back) the thin border Windows 11 draws around a window.
     unsafe fn dwm_frame(hwnd: isize, off: bool) {
-        let policy = if off {
-            DWMNCRP_DISABLED
-        } else {
-            DWMNCRP_USEWINDOWSTYLE
-        };
-        // Windows 11 border colour: DWMWA_COLOR_NONE / DWMWA_COLOR_DEFAULT.
+        // DWMWA_COLOR_NONE / DWMWA_COLOR_DEFAULT.
         let colour: u32 = if off { 0xFFFF_FFFE } else { 0xFFFF_FFFF };
-        let _ = DwmSetWindowAttribute(
-            h(hwnd),
-            DWMWA_NCRENDERING_POLICY,
-            &policy as *const _ as _,
-            std::mem::size_of_val(&policy) as u32,
-        );
         let _ = DwmSetWindowAttribute(h(hwnd), DWMWA_BORDER_COLOR, &colour as *const _ as _, 4);
+    }
+
+    /// Gap between the outer window and its content area, in screen pixels.
+    unsafe fn insets(hwnd: isize) -> Option<(i32, i32, i32, i32)> {
+        let mut w = RECT::default();
+        let mut c = RECT::default();
+        GetWindowRect(h(hwnd), &mut w).ok()?;
+        GetClientRect(h(hwnd), &mut c).ok()?;
+        let mut p = POINT::default();
+        if !ClientToScreen(h(hwnd), &mut p).as_bool() {
+            return None;
+        }
+        let l = p.x - w.left;
+        let t = p.y - w.top;
+        let r = w.right - (p.x + c.right);
+        let b = w.bottom - (p.y + c.bottom);
+        // Ignore odd readings (mid-resize or minimized).
+        if [l, t, r, b].iter().any(|v| !(0..=64).contains(v)) {
+            return None;
+        }
+        Some((l, t, r, b))
     }
 
     pub fn attach(d: &mut Dock, hwnd: isize) {
@@ -287,12 +301,21 @@ mod imp {
                 if IsZoomed(h(hwnd)).as_bool() || IsIconic(h(hwnd)).as_bool() {
                     let _ = ShowWindowAsync(h(hwnd), SW_RESTORE);
                 }
-                // Hide the title bar, buttons, borders and edges while docked.
                 d.style = GetWindowLongPtrW(h(hwnd), GWL_STYLE);
                 d.exstyle = GetWindowLongPtrW(h(hwnd), GWL_EXSTYLE);
-                SetWindowLongPtrW(h(hwnd), GWL_STYLE, d.style & !FRAME);
-                SetWindowLongPtrW(h(hwnd), GWL_EXSTYLE, d.exstyle & !EDGES);
-                dwm_frame(hwnd, true);
+                d.framed = d.style & WS_CAPTION.0 as isize == WS_CAPTION.0 as isize;
+                d.inset = (0, 0, 0, 0);
+                log(format!(
+                    "{} {} its own title bar",
+                    d.exe_name,
+                    if d.framed { "has no" } else { "draws" }
+                ));
+                if d.framed {
+                    // Hide the title bar, buttons, borders and edges while docked.
+                    SetWindowLongPtrW(h(hwnd), GWL_STYLE, d.style & !FRAME);
+                    SetWindowLongPtrW(h(hwnd), GWL_EXSTYLE, d.exstyle & !EDGES);
+                    dwm_frame(hwnd, true);
+                }
                 // The hub owns it: Windows keeps an owned window above its owner.
                 SetWindowLongPtrW(h(hwnd), GWLP_HWNDPARENT, super::hub_hwnd());
             }
@@ -321,29 +344,39 @@ mod imp {
                             let _ = ShowWindowAsync(h(d.hwnd), SW_RESTORE);
                             changed = true;
                         }
-                        let now = GetWindowLongPtrW(h(d.hwnd), GWL_STYLE);
-                        if now & FRAME != 0 {
-                            SetWindowLongPtrW(h(d.hwnd), GWL_STYLE, now & !FRAME);
-                            changed = true;
+                        if d.framed {
+                            let now = GetWindowLongPtrW(h(d.hwnd), GWL_STYLE);
+                            if now & FRAME != 0 {
+                                SetWindowLongPtrW(h(d.hwnd), GWL_STYLE, now & !FRAME);
+                                changed = true;
+                            }
+                            // Whatever frame is left (Firefox keeps a resize edge that
+                            // showed as a white box) sits outside the dock box and is cut off.
+                            if let Some(i) = insets(d.hwnd) {
+                                if i != d.inset {
+                                    log(format!("{} frame edge {i:?}; cut off", d.exe_name));
+                                    d.inset = i;
+                                    changed = true;
+                                }
+                            }
                         }
                     }
                     if !changed {
                         return;
                     }
                     d.applied = d.rect;
-                    let _ = SetWindowPos(
-                        h(d.hwnd),
-                        None,
-                        x,
-                        y,
-                        w,
-                        hh,
-                        SWP_NOACTIVATE
-                            | SWP_NOZORDER
-                            | SWP_SHOWWINDOW
-                            | SWP_FRAMECHANGED
-                            | SWP_ASYNCWINDOWPOS,
-                    );
+                    let (l, t, r, b) = d.inset;
+                    let mut flags =
+                        SWP_NOACTIVATE | SWP_NOZORDER | SWP_SHOWWINDOW | SWP_ASYNCWINDOWPOS;
+                    if d.framed {
+                        flags |= SWP_FRAMECHANGED;
+                        let rgn = CreateRectRgn(l, t, l + w, t + hh);
+                        if SetWindowRgn(h(d.hwnd), Some(rgn), false) == 0 {
+                            let _ = windows::Win32::Graphics::Gdi::DeleteObject(rgn.into());
+                        }
+                    }
+                    let _ =
+                        SetWindowPos(h(d.hwnd), None, x - l, y - t, w + l + r, hh + t + b, flags);
                 }
                 None => {
                     d.applied = None;
@@ -361,6 +394,9 @@ mod imp {
             // Style changes wait for the tool to answer, so skip them if it's frozen.
             if d.style != 0 && !hung(d.hwnd) {
                 SetWindowLongPtrW(h(d.hwnd), GWLP_HWNDPARENT, 0);
+            }
+            if d.framed && !hung(d.hwnd) {
+                let _ = SetWindowRgn(h(d.hwnd), None::<HRGN>, true);
                 SetWindowLongPtrW(h(d.hwnd), GWL_STYLE, d.style);
                 SetWindowLongPtrW(h(d.hwnd), GWL_EXSTYLE, d.exstyle);
                 dwm_frame(d.hwnd, false);

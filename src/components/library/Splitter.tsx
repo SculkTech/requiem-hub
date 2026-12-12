@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 const KEY = "hub.detailsWidth";
 const MIN = 280;
 const MAX = 760;
-export const DEFAULT_DETAILS_WIDTH = 340;
+const DEFAULT_DETAILS_WIDTH = 340;
 const clamp = (w: number) => Math.round(Math.min(MAX, Math.max(MIN, w)));
 
 /** Width of the right-hand details panel, remembered between runs. */

@@ -2,7 +2,7 @@ import { useUserData } from "./userdata";
 import type { Soundtrack, Track } from "./types";
 
 /** A playlist keeps song file paths in your order; songs are looked up in My music and Soundtracks. */
-export type Playlist = { id: string; name: string; paths: string[]; created: number };
+type Playlist = { id: string; name: string; paths: string[]; created: number };
 
 /** An album's songs with the album's cover, artist and name filled in, ready for mixed lists. */
 export function withCover(a: Soundtrack): Track[] {

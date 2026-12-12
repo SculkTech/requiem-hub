@@ -337,7 +337,6 @@ export default function App() {
       <StatusBar
         items={[message ? message : scanning ? "Scanning library…" : `${gameCount} games`, `Browser: ${config.browser.mode}`, `Region: ${config.market.region}`]}
         alert={!!message}
-        onTab={setTab}
       />
     </>
   );

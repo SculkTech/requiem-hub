@@ -94,12 +94,6 @@ export interface FirefoxInfo {
   flavor?: "native" | "flatpak" | "snap" | null;
 }
 
-export interface BrowserStatus {
-  firefox: FirefoxInfo;
-  running: boolean;
-  profileDir?: string | null;
-}
-
 export interface Detection {
   steamFound: boolean;
   steamRoot?: string | null;
@@ -118,25 +112,6 @@ export interface ToolCfg {
 }
 
 export type Store = "steam" | "gog";
-export interface Money {
-  amountMinor: number;
-  currency: string;
-}
-export interface StoreListing {
-  store: Store;
-  storeId: string;
-  title: string;
-  url: string;
-  price: Money;
-  basePrice: Money;
-  discountPercent: number;
-}
-export interface Deal {
-  gameKey: string;
-  title: string;
-  listings: StoreListing[];
-  bestStore?: Store;
-}
 
 export type BrowserMode = "builtin" | "external" | "docked" | "disabled";
 

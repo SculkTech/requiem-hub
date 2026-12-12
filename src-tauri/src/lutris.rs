@@ -11,9 +11,7 @@ use crate::models::{Game, LaunchSpec, SourceKind};
 use rusqlite::Connection;
 use std::path::{Path, PathBuf};
 
-fn home() -> Option<PathBuf> {
-    std::env::var_os("HOME").map(PathBuf::from)
-}
+use crate::home;
 
 /// Lutris data folders that exist (normal, Flatpak).
 fn lutris_dirs() -> Vec<PathBuf> {

@@ -1,5 +1,6 @@
 //! Music: Spotify docked inside the hub (Windows).
 
+use super::blocking_as;
 use crate::*;
 
 /// Start Spotify and dock it in the Music screen. The normal installer's Spotify.exe
@@ -39,10 +40,7 @@ pub(crate) async fn spotify_now() -> spotifyctl::NowPlaying {
 /// Play/pause, next or previous in the Spotify app.
 #[tauri::command]
 pub(crate) async fn spotify_control(action: String) -> CmdResult<bool> {
-    tauri::async_runtime::spawn_blocking(move || spotifyctl::control(&action))
-        .await
-        .map_err(|e| err("IO", e.to_string()))?
-        .map_err(|e| err("IO", e))
+    blocking_as("IO", move || spotifyctl::control(&action)).await
 }
 
 /// Open a Spotify page in the Spotify app: a search, or Liked Songs etc. Only spotify: links
@@ -84,7 +82,7 @@ pub(crate) fn spotify_open(app: AppHandle, what: String, query: Option<String>) 
 pub(crate) async fn my_music_scan(app: AppHandle) -> CmdResult<mymusic::MyMusic> {
     let (added, data) = {
         let hub = app.state::<Hub>();
-        (hub.cfg().music.folders.clone(), hub.app_data.clone())
+        (hub.cfg().music.folders, hub.app_data.clone())
     };
     let r = tauri::async_runtime::spawn_blocking(move || mymusic::scan(&added, &data))
         .await

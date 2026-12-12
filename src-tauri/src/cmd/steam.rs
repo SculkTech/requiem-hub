@@ -1,5 +1,6 @@
 //! Steam Web API: news, achievements, friends' activity, and the API key.
 
+use super::blocking_as;
 use crate::*;
 
 fn my_steamid(hub: &Hub) -> CmdResult<u64> {
@@ -22,15 +23,6 @@ fn api_key() -> CmdResult<String> {
     })
 }
 
-async fn blocking<T: Send + 'static>(
-    f: impl FnOnce() -> Result<T, String> + Send + 'static,
-) -> CmdResult<T> {
-    tauri::async_runtime::spawn_blocking(f)
-        .await
-        .map_err(|e| err("IO", e.to_string()))?
-        .map_err(|e| err("NETWORK", e))
-}
-
 fn app_id(id: &str) -> CmdResult<u64> {
     id.parse().map_err(|_| err("NOT_FOUND", "Not a Steam game"))
 }
@@ -50,7 +42,7 @@ pub(crate) async fn game_news(
         .find(|g| g.id == game_id)
         .map(|g| (g.source, g.native_id.clone(), g.title.clone()))
         .ok_or_else(|| err("NOT_FOUND", "Game not found"))?;
-    blocking(move || {
+    blocking_as("NETWORK", move || {
         let id = match g {
             (crate::models::SourceKind::Steam, n, _) => n.parse().ok(),
             (_, _, title) => steamweb::appid_for_title(&title),
@@ -73,7 +65,10 @@ pub(crate) async fn time_to_beat(
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
-    blocking(move || crate::timetobeat::lookup(&cred, &cache, &title, now)).await
+    blocking_as("NETWORK", move || {
+        crate::timetobeat::lookup(&cred, &cache, &title, now)
+    })
+    .await
 }
 
 /// Your achievements in a Steam game (needs your API key).
@@ -85,7 +80,7 @@ pub(crate) async fn steam_achievements(
     let id = self::app_id(&app_id)?;
     let me = my_steamid(&app.state::<Hub>())?;
     let key = api_key()?;
-    blocking(move || steamweb::achievements(&key, me, id)).await
+    blocking_as("NETWORK", move || steamweb::achievements(&key, me, id)).await
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Default)]
@@ -120,7 +115,7 @@ pub(crate) async fn steam_achievement_totals(
         .take(2000)
         .collect();
     let cache_path = app.state::<Hub>().app_data.join("achievement_counts.json");
-    blocking(move || {
+    blocking_as("NETWORK", move || {
         // app id -> (unlocked, total, checked at, unlocked since, since)
         type Cache = std::collections::HashMap<u64, (u32, u32, u64, u32, u64)>;
         let now = std::time::SystemTime::now()
@@ -177,7 +172,7 @@ pub(crate) async fn steam_friends(app: AppHandle) -> CmdResult<Vec<steamweb::Fri
         .unwrap_or_default()
         .unwrap_or_default();
     let web = match api_key() {
-        Ok(key) => blocking(move || steamweb::friends(&key, me)).await,
+        Ok(key) => blocking_as("NETWORK", move || steamweb::friends(&key, me)).await,
         Err(e) => Err(e),
     };
     if web.is_ok() {
@@ -219,5 +214,8 @@ pub(crate) async fn keys_status() -> std::collections::HashMap<String, String> {
 /// Save one of your API keys in the system password store (empty = forget it).
 #[tauri::command]
 pub(crate) async fn key_set(kind: String, key: String) -> CmdResult<bool> {
-    blocking(move || secrets::set(&kind, &key).map(|_| secrets::source(&kind) == "mine")).await
+    blocking_as("NETWORK", move || {
+        secrets::set(&kind, &key).map(|_| secrets::source(&kind) == "mine")
+    })
+    .await
 }

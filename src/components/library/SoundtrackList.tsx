@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Music, Pause, Play } from "lucide-react";
 import type { Soundtrack } from "../../lib/types";
 import { music, useMusic } from "../../lib/music";
-import { coverSrc } from "../../lib/backend";
 import { withCover } from "../../lib/playlists";
 import { SongMenu, dragSongs } from "../music/SongMenu";
 
@@ -57,17 +56,5 @@ export function SoundtrackList({ album, compact, label = "Soundtrack", menu }: {
         </button>
       )}
     </section>
-  );
-}
-
-/** Grid tile for a soundtrack (Library → Soundtracks). */
-export function SoundtrackTile({ album, selected, onSelect }: { album: Soundtrack; selected: boolean; onSelect: () => void }) {
-  return (
-    <button type="button" title={album.title} onClick={onSelect} onDoubleClick={() => music.play(album)} className={`slot text-left ${selected ? "selected" : ""}`}>
-      <div className="flex aspect-square w-full items-center justify-center bg-well">
-        {album.coverPath ? <img src={coverSrc(album.coverPath)} alt="" className="h-full w-full object-cover" /> : <Music size={36} className="text-steel-3" />}
-      </div>
-      <div className="truncate px-2 py-1.5 text-[12px] text-bone">{album.title}</div>
-    </button>
   );
 }

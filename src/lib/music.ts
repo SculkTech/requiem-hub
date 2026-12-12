@@ -231,7 +231,7 @@ export const EQ_PRESETS: Record<string, number[]> = {
   Orchestral: [0, 0, 0, 2, 3],
   "Late night": [-3, 0, 2, 1, -2],
 };
-export type Sound = { eq: number[]; preset: string; level: boolean };
+type Sound = { eq: number[]; preset: string; level: boolean };
 const loadSound = (): Sound => {
   try {
     return { eq: [0, 0, 0, 0, 0], preset: "Flat", level: false, ...JSON.parse(localStorage.getItem("hub.sound") ?? "{}") };

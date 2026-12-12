@@ -79,14 +79,6 @@ pub(crate) async fn browser_pick(app: AppHandle) -> CmdResult<AppConfig> {
 
 // ---------- browser ----------
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct BrowserStatus {
-    firefox: firefox::FirefoxInfo,
-    running: bool,
-    profile_dir: Option<String>,
-}
-
 pub(crate) fn profile_for(
     hub: &Hub,
     cfg: &AppConfig,
@@ -95,22 +87,6 @@ pub(crate) fn profile_for(
     ff.flavor
         .as_ref()
         .map(|f| firefox::profile_dir(&hub.app_data, f, &cfg.browser.profile_dir))
-}
-
-#[tauri::command]
-pub(crate) fn browser_status(hub: State<'_, Hub>) -> BrowserStatus {
-    let cfg = hub.cfg();
-    let ff = firefox::detect(&cfg.browser.firefox_path);
-    let running = hub
-        .firefox
-        .lock()
-        .map(|mut r| r.is_running())
-        .unwrap_or(false);
-    BrowserStatus {
-        profile_dir: profile_for(&hub, &cfg, &ff).map(|p| p.display().to_string()),
-        firefox: ff,
-        running,
-    }
 }
 
 /// Open a store page or other link according to the browser mode.

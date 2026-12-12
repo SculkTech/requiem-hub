@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import type { TabId } from "./types";
 
 /** The notification center: price alerts, mod and pack updates, hub updates, friends playing. */
-export type Note = { id: string; text: string; at: number; tab?: TabId; read?: boolean };
+type Note = { id: string; text: string; at: number; tab?: TabId; read?: boolean };
 const KEY = "hub.notifications";
 let notes: Note[] = JSON.parse(localStorage.getItem(KEY) ?? "[]");
 const listeners = new Set<() => void>();
