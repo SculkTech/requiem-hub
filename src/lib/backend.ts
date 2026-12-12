@@ -1,7 +1,7 @@
 // Thin wrapper over Tauri IPC. When the UI runs in a plain browser (npm run dev without
 // Tauri), it falls back to sample data so the look can be previewed anywhere.
 import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
-import type { AppConfig, Look, BrowserStatus, Detection, LibraryResult, ModInfo, Soundtrack, SystemInfo, ToolInfo, WishDeal } from "./types";
+import type { AppConfig, Look, Detection, LibraryResult, ModInfo, Soundtrack, SystemInfo, ToolInfo, WishDeal } from "./types";
 import { MOCK_GAMES, MOCK_MY_MUSIC, MOCK_SOUNDTRACKS, MOCK_TOOLS } from "./mock";
 
 export const DEFAULT_LOOK: Look = {
@@ -143,11 +143,6 @@ export async function toolSet(toolId: string, patch: { enabled?: boolean; pinned
   return invoke<ToolInfo[]>("tool_set", { toolId, enabled: patch.enabled ?? null, pinned: patch.pinned ?? null, clearPath: patch.clearPath ?? null });
 }
 
-export async function browserStatus(): Promise<BrowserStatus> {
-  if (!inTauri()) return { firefox: { found: false }, running: false };
-  return invoke<BrowserStatus>("browser_status");
-}
-
 /** Opens a store page / link per the browser mode (hub Firefox, or default browser when disabled). */
 export async function browserOpen(url?: string): Promise<void> {
   if (!inTauri()) {
@@ -213,7 +208,7 @@ export async function panelNav(name: PanelName, action: "back" | "forward" | "re
 }
 
 /** Label of the hub window this UI runs in ("main", "hub-2", ...). */
-export async function windowLabel(): Promise<string> {
+async function windowLabel(): Promise<string> {
   if (!inTauri()) return "main";
   const { getCurrentWindow } = await import("@tauri-apps/api/window");
   return getCurrentWindow().label;

@@ -246,14 +246,6 @@ body {
   border-bottom-color: var(--color-bevel-hi);
   background: var(--color-well);
 }
-.content-well {
-  background: color-mix(in srgb, var(--color-ink) 72%, transparent);
-}
-.divider {
-  height: var(--u);
-  background: var(--color-bevel-lo);
-  border-bottom: var(--u) solid var(--color-bevel-hi);
-}
 .field {
   background: var(--color-field);
   border: var(--u) solid var(--color-bevel-lo);
@@ -594,28 +586,6 @@ body {
 }
 .slot:hover img {
   filter: brightness(1.12) saturate(1.1);
-}
-/* AE2's side toggles: a column of dark square-cornered buttons beside the terminal. */
-.side-toggles {
-  display: flex;
-  flex-direction: column;
-  gap: calc(2 * var(--u));
-}
-.top-toggles .slab-small,
-.side-toggles .slab-small {
-  justify-content: flex-start;
-  width: 100%;
-  background: var(--ae-shadow);
-  border-color: var(--ae-rim);
-}
-.top-toggles .slab-small.selected,
-.side-toggles .slab-small.selected {
-  background: var(--ae-panel);
-  color: var(--ae-hilite);
-}
-.top-toggles .slab-small {
-  width: auto;
-  justify-content: center;
 }
 .side-label {
   font-family: var(--font-pixel);
@@ -1569,18 +1539,6 @@ html[data-theme="donut"] .side-brand .pixel + .pixel {
   color: var(--color-bone);
   background: color-mix(in srgb, var(--color-ink) 50%, transparent);
 }
-.shelf-row {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 120px;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 2px 2px 8px;
-  scroll-snap-type: x proximity;
-}
-.shelf-row > * {
-  scroll-snap-align: start;
-}
 .viewer {
   position: fixed;
   inset: 0;
@@ -1684,10 +1642,6 @@ body {
 .quick-row:focus-visible {
   outline: 2px solid var(--color-brass-3);
   outline-offset: 2px;
-}
-/* Top bar of the Library: a little gap between groups. */
-.top-toggles {
-  row-gap: 8px;
 }
 /* Numbers line up in tables and stats. */
 table,

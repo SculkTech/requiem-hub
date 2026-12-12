@@ -58,9 +58,7 @@ struct Cache {
     songs: HashMap<String, (u64, u64, Meta)>,
 }
 
-fn home() -> Option<PathBuf> {
-    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from)
-}
+use crate::home;
 
 /// The hub's own music folder: `<home>/Music/Requiem Hub`.
 pub fn my_folder() -> Option<PathBuf> {

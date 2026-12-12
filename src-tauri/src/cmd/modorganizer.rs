@@ -1,5 +1,6 @@
 //! Mod Organizer 2 / Wabbajack / Nolvus, and Bethesda load orders (read-only).
 
+use super::blocking;
 use crate::*;
 use std::path::Path;
 use tauri_plugin_dialog::DialogExt;
@@ -30,15 +31,6 @@ fn instance(app: &AppHandle, dir: &str) -> CmdResult<mo2::Instance> {
                 "That Mod Organizer setup wasn't found. Try refreshing.",
             )
         })
-}
-
-async fn blocking<T: Send + 'static>(
-    f: impl FnOnce() -> Result<T, String> + Send + 'static,
-) -> CmdResult<T> {
-    tauri::async_runtime::spawn_blocking(f)
-        .await
-        .map_err(|e| err("IO", e.to_string()))?
-        .map_err(|e| err("IO", e))
 }
 
 #[tauri::command]

@@ -14,9 +14,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-fn home() -> Option<PathBuf> {
-    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from)
-}
+use crate::home;
 
 fn first_dir(cands: Vec<PathBuf>) -> Option<PathBuf> {
     cands.into_iter().find(|p| p.is_dir())

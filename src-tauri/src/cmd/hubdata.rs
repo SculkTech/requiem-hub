@@ -2,6 +2,7 @@
 //! mod setup snapshots, screenshot copy/delete, games you share with a friend,
 //! and ProtonDB ratings.
 
+use super::{blocking, blocking_as};
 use crate::*;
 use serde_json::{Map, Value};
 
@@ -10,15 +11,6 @@ pub(crate) fn now() -> u64 {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or_default()
-}
-
-async fn blocking<T: Send + 'static>(
-    f: impl FnOnce() -> Result<T, String> + Send + 'static,
-) -> CmdResult<T> {
-    tauri::async_runtime::spawn_blocking(f)
-        .await
-        .map_err(|e| err("IO", e.to_string()))?
-        .map_err(|e| err("IO", e))
 }
 
 #[tauri::command]
@@ -256,10 +248,7 @@ pub(crate) async fn steam_owned_of(steamid: String) -> CmdResult<Vec<String>> {
             "Add your Steam Web API key in Settings → Library first.",
         )
     })?;
-    let games = tauri::async_runtime::spawn_blocking(move || steamweb::owned_games(&key, id))
-        .await
-        .map_err(|e| err("IO", e.to_string()))?
-        .map_err(|e| err("NETWORK", e))?;
+    let games = blocking_as("NETWORK", move || steamweb::owned_games(&key, id)).await?;
     if games.is_empty() {
         return Err(err(
             "NOT_FOUND",

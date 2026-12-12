@@ -1,5 +1,6 @@
 //! Market: Steam wishlist deals.
 
+use super::blocking_as;
 use crate::*;
 
 // ---------- market ----------
@@ -22,10 +23,7 @@ pub(crate) fn itad_status() -> String {
 #[tauri::command]
 pub(crate) async fn market_specials(app: AppHandle) -> CmdResult<Vec<market::Deal>> {
     let region = app.state::<Hub>().cfg().market.region;
-    tauri::async_runtime::spawn_blocking(move || market::specials(&region))
-        .await
-        .map_err(|e| err("IO", e.to_string()))?
-        .map_err(|e| err("NETWORK", e))
+    blocking_as("NETWORK", move || market::specials(&region)).await
 }
 
 #[tauri::command]
@@ -92,10 +90,7 @@ pub(crate) async fn price_history(app: AppHandle, app_id: String) -> CmdResult<i
         .map(|d| d.as_secs() as i64)
         .unwrap_or_default()
         - 2 * 365 * 86_400;
-    tauri::async_runtime::spawn_blocking(move || itad::history(&key, id, &region, since))
-        .await
-        .map_err(|e| err("IO", e.to_string()))?
-        .map_err(|e| err("NETWORK", e))
+    blocking_as("NETWORK", move || itad::history(&key, id, &region, since)).await
 }
 
 /// About a Steam game (description, genres, screenshots) for the Library's details panel.
@@ -105,10 +100,7 @@ pub(crate) async fn steam_app_info(app: AppHandle, app_id: String) -> CmdResult<
         .parse()
         .map_err(|_| err("NOT_FOUND", "Not a Steam game"))?;
     let region = app.state::<Hub>().cfg().market.region;
-    tauri::async_runtime::spawn_blocking(move || market::app_info(id, &region))
-        .await
-        .map_err(|e| err("IO", e.to_string()))?
-        .map_err(|e| err("NETWORK", e))
+    blocking_as("NETWORK", move || market::app_info(id, &region)).await
 }
 
 /// Your GOG wishlist, through the GOG Store tab's sign-in, with prices from IsThereAnyDeal.

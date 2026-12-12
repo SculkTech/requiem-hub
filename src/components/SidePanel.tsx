@@ -103,7 +103,7 @@ export const NAV_ITEMS: { id: string; label: string; icon: Icon; tab?: TabId; hi
   { id: "full", label: "Fullscreen", icon: Maximize, hint: "Fullscreen (F11)" },
   { id: "couch", label: "Couch mode", icon: Tv, hint: "Big-screen mode for a controller (Ctrl+B, or Start on a controller)" },
 ];
-export const NAV_DEFAULT = NAV_ITEMS.map((n) => n.id);
+const NAV_DEFAULT = NAV_ITEMS.map((n) => n.id);
 
 export function SidePanel(props: {
   tab: TabId;

@@ -1,5 +1,5 @@
 // Placeholder data for the M0 skeleton. Step 2 replaces the library with a real Steam scan.
-import type { Deal, Game, Soundtrack, ToolInfo } from "./types";
+import type { Game, Soundtrack, ToolInfo } from "./types";
 
 const NOW = Math.floor(Date.now() / 1000);
 const steam = (appid: string, title: string, minutes: number, installed = true, daysAgo?: number): Game => ({
@@ -70,43 +70,6 @@ export const MOCK_TOOLS: ToolInfo[] = [
   tool("gameranger", "GameRanger", "launcher", false, "Windows and Mac only."),
   tool("vscodium", "VSCodium", "utility", true),
   tool("razer_cortex", "Razer Cortex", "utility", false, "Windows only."),
-];
-
-const usd = (cents: number) => ({ amountMinor: cents, currency: "USD" });
-const deal = (title: string, steamId: string, gogSlug: string | null, base: number, steamNow: number, gogNow?: number): Deal => {
-  const listings: Deal["listings"] = [
-    {
-      store: "steam",
-      storeId: steamId,
-      title,
-      url: `https://store.steampowered.com/app/${steamId}`,
-      price: usd(steamNow),
-      basePrice: usd(base),
-      discountPercent: Math.round((1 - steamNow / base) * 100),
-    },
-  ];
-  if (gogSlug && gogNow !== undefined) {
-    listings.push({
-      store: "gog",
-      storeId: gogSlug,
-      title,
-      url: `https://www.gog.com/en/game/${gogSlug}`,
-      price: usd(gogNow),
-      basePrice: usd(base),
-      discountPercent: Math.round((1 - gogNow / base) * 100),
-    });
-  }
-  const best = listings.reduce((a, b) => (b.price.amountMinor < a.price.amountMinor ? b : a));
-  return { gameKey: steamId, title, listings, bestStore: listings.length > 1 ? best.store : undefined };
-};
-
-export const MOCK_DEALS: Deal[] = [
-  deal("Cyberpunk 2077", "1091500", "cyberpunk_2077", 5999, 2999, 2399),
-  deal("Frostpunk 2", "1601580", "frostpunk_2", 4499, 2699, 2699),
-  deal("Kenshi", "233860", "kenshi", 2999, 1499, 1199),
-  deal("Against the Storm", "1336490", "against_the_storm", 2999, 1799, 1949),
-  deal("Factorio", "427520", null, 3500, 3500),
-  deal("Baldur's Gate 3", "1086940", "baldurs_gate_iii", 5999, 4799, 4799),
 ];
 
 const album = (appId: string, title: string, gameId: string, songs: string[]): Soundtrack => ({

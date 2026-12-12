@@ -158,6 +158,49 @@ fn open_outside(app: &AppHandle, url: &Url) {
     }
 }
 
+/// Steam's web chat shows game invites as browser notifications. In the Community
+/// panel those are caught and handed to the hub (through a pretend pop-up the hub
+/// refuses, so the page never gets any way to call into the hub itself).
+const INVITE_HOST: &str = "requiem-hub.invalid";
+const INVITE_SCRIPT: &str = r#"(() => {
+  if (location.hostname !== "steamcommunity.com") return;
+  class Note extends EventTarget {
+    constructor(title, o) {
+      super();
+      const body = (o && o.body) || "";
+      if (/invit/i.test(title + " " + body))
+        window.open("https://requiem-hub.invalid/?t=" + encodeURIComponent(String(title).slice(0, 120)) + "&b=" + encodeURIComponent(String(body).slice(0, 200)), "_blank");
+    }
+    close() {}
+  }
+  Note.permission = "granted";
+  Note.requestPermission = (cb) => { cb && cb("granted"); return Promise.resolve("granted"); };
+  window.Notification = Note;
+})();"#;
+
+#[derive(Serialize, Clone)]
+struct Invite {
+    title: String,
+    body: String,
+}
+
+fn invite(app: &AppHandle, u: &Url) {
+    let get = |k: &str, max: usize| -> String {
+        let v = u
+            .query_pairs()
+            .find(|(n, _)| n == k)
+            .map(|(_, v)| v.into_owned());
+        v.unwrap_or_default().chars().take(max).collect()
+    };
+    let _ = app.emit(
+        "steam:invite",
+        Invite {
+            title: get("t", 120),
+            body: get("b", 200),
+        },
+    );
+}
+
 #[derive(Serialize, Clone)]
 struct UrlEvent {
     label: String,
@@ -196,6 +239,10 @@ fn build(
                 }
             })
             .on_new_window(move |u, _features| {
+                if kind == Kind::Community && u.host_str() == Some(INVITE_HOST) {
+                    invite(&win_app, &u);
+                    return NewWindowResponse::Deny;
+                }
                 match kind {
                     // "Open in new tab" stays in the same panel.
                     Kind::Browser
@@ -232,6 +279,11 @@ fn build(
                     );
                 }
             });
+    let builder = if kind == Kind::Community {
+        builder.initialization_script(INVITE_SCRIPT)
+    } else {
+        builder
+    };
     // The built-in browser runs in its own profile so it can load the ad and
     // tracker blockers (Windows only) without the hub's own window ever seeing them.
     #[cfg(windows)]

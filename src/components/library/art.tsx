@@ -10,7 +10,7 @@ export const hasCustomArt = (g: Game, banner = false) => /[\\/]art[\\/][^\\/]+~\
  * Online covers: the store's link, plus other sizes GOG serves the same picture in
  * (Galaxy's vertical cover as WebP, then JPG, then the original upload).
  */
-export function onlineCovers(game: Game): string[] {
+function onlineCovers(game: Game): string[] {
   const u = game.coverUrl;
   if (!u) return [];
   const m = /^(https:\/\/[^/]*gog-statics\.com\/[^_./]+)_glx_vertical_cover\.webp$/.exec(u);
@@ -18,7 +18,7 @@ export function onlineCovers(game: Game): string[] {
 }
 
 /** Steam app id for store art: Steam games, and r2modman profiles of Steam games. */
-export const steamArtId = (g: Game) => (g.source === "steam" || g.source === "r2modman" ? g.nativeId : "");
+const steamArtId = (g: Game) => (g.source === "steam" || g.source === "r2modman" ? g.nativeId : "");
 
 /** The first picture Cover would try, for colour picking. */
 export function coverUrl(game: Game): string | undefined {

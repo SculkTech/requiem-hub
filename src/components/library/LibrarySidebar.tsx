@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ChevronDown, ChevronRight, Download, Folder, Home, LayoutGrid, Search, Tag } from "lucide-react";
 import type { Game } from "../../lib/types";
-import { DRAG } from "./FolderTile";
+import { DRAG } from "./GameTile";
 
 /** A group in the left list: a collection, folder, or built-in list. */
 export type Group = { id: string; name: string; games: Game[]; kind: "builtin" | "collection" | "folder" | "tag" };

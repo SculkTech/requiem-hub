@@ -2,7 +2,9 @@ import type { Game } from "../../lib/types";
 import { Cover } from "./art";
 import { FavGear } from "./GameDetails";
 import { LinuxBadge } from "./LinuxBadge";
-import { DRAG } from "./FolderTile";
+
+/** Drag-and-drop data type for a game being moved. */
+export const DRAG = "application/x-requiem-game";
 
 /** One game cover with its name. Drag it onto a collection or folder in the left list to file it. */
 export function GameTile({

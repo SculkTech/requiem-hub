@@ -76,7 +76,7 @@ function Frame(props: { title: string; note?: string; table: boolean; onTable: (
   );
 }
 
-export type StepPoint = { t: number; v: number; label?: string };
+type StepPoint = { t: number; v: number; label?: string };
 
 /** Price over time as steps (a price holds until it changes). `fmt` formats a value; the last point runs to `end`. */
 export function StepChart(props: { title: string; note?: string; points: StepPoint[]; end: number; fmt: (v: number) => string; lowLabel?: string }) {
