@@ -1,4 +1,4 @@
-//! API keys (Steam Web API, IsThereAnyDeal, CurseForge, Nexus Mods, IGDB).
+//! API keys (Steam Web API, IsThereAnyDeal, CurseForge, Nexus Mods, IGDB, SteamGridDB).
 //!
 //! - A key you paste in Settings goes to the system's password store (Windows
 //!   Credential Manager / Secret Service) and wins. When that store is switched
@@ -13,12 +13,13 @@
 const SERVICE: &str = "Requiem Hub";
 
 /// The keys the hub knows, with a shape check for each.
-pub const KINDS: [(&str, &str); 5] = [
+pub const KINDS: [(&str, &str); 6] = [
     ("steam", "steam-web-api-key"),
     ("itad", "itad-api-key"),
     ("curseforge", "curseforge-api-key"),
     ("nexus", "nexus-personal-api-key"),
     ("igdb", "igdb-twitch-client"),
+    ("steamgriddb", "steamgriddb-api-key"),
 ];
 
 fn account(kind: &str) -> Option<&'static str> {
@@ -27,7 +28,7 @@ fn account(kind: &str) -> Option<&'static str> {
 
 pub fn valid(kind: &str, k: &str) -> bool {
     match kind {
-        "steam" => k.len() == 32 && k.chars().all(|c| c.is_ascii_hexdigit()),
+        "steam" | "steamgriddb" => k.len() == 32 && k.chars().all(|c| c.is_ascii_hexdigit()),
         // ITAD keys are hex with dashes or plain; CurseForge keys are a "$2a$10$..." hash.
         "itad" => {
             (20..=80).contains(&k.len()) && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')

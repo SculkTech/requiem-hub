@@ -71,6 +71,32 @@ pub(crate) async fn time_to_beat(
     .await
 }
 
+/// Review scores and useful links from the game's PCGamingWiki page.
+#[tauri::command]
+pub(crate) async fn game_wiki(
+    app: AppHandle,
+    game_id: String,
+) -> CmdResult<Option<crate::pcgamingwiki::Wiki>> {
+    use crate::models::SourceKind::*;
+    let hub = app.state::<Hub>();
+    let g = find_any_game(&hub, &game_id)?;
+    let cache = hub.app_data.join("pcgamingwiki.json");
+    let number = !g.native_id.is_empty() && g.native_id.chars().all(|c| c.is_ascii_digit());
+    let store = match g.source {
+        Steam | R2modman if number => Some(format!("appid.php?appid={}", g.native_id)),
+        Gog if number => Some(format!("gog.php?page={}", g.native_id)),
+        Heroic if number && g.id.starts_with("heroic:gog:") => {
+            Some(format!("gog.php?page={}", g.native_id))
+        }
+        _ => None,
+    };
+    let now = super::hubdata::now();
+    blocking_as("NETWORK", move || {
+        crate::pcgamingwiki::lookup(&cache, &g.title, store.as_deref(), now)
+    })
+    .await
+}
+
 /// Your achievements in a Steam game (needs your API key).
 #[tauri::command]
 pub(crate) async fn steam_achievements(

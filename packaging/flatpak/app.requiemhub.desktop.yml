@@ -21,6 +21,7 @@ finish-args:
   - --filesystem=xdg-run/discord-ipc-0 # Discord status
   # Starts games and tools on your system (they live outside the sandbox).
   - --talk-name=org.freedesktop.Flatpak
+  - --talk-name=org.freedesktop.ScreenSaver # keeps the screen on while you play
 modules:
   - name: requiem-hub
     buildsystem: simple

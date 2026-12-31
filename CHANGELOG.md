@@ -2,6 +2,17 @@
 
 Each GitHub release shows its own section from this file.
 
+## v0.0.41
+
+- **Games you own in Heroic**: your Epic, GOG and Amazon games from Heroic Games Launcher now show even when they aren't installed, greyed out like Steam's, and Install opens Heroic. Games that GOG Galaxy or the Epic launcher already list aren't shown twice.
+- **Find art online**: pick a cover or banner from SteamGridDB in the game details. Add your own free key in Settings → Library.
+- **Steam store tags** in the Library: each game shows its top 5 tags from the Steam store ("Colony Sim", "Co-op"), next to your own. Games from GOG, Epic, Amazon and other stores get the tags of the same game on Steam. Use them in Surprise me, smart collections and the new "Steam tags" part of the left list. The × on a tag hides it on every game; bring it back, or switch store tags off, in Settings → Library.
+- **PCGamingWiki** in the game details: review scores, and buttons to the game's wiki page, recommended fixes, known problems and save location.
+- **While you play**: the screen stays on and the hub minimizes, then comes back when the game closes. For Steam games and programs the hub starts; switch either off in Settings → Library.
+- **GameMode, MangoHud and Gamescope** (Linux) in Launch options, with scaling and a frame limit for Gamescope. For Steam games, the hub gives you the line to paste into Steam.
+- **Launch options fix**: a before or after command is now kept when it's the only option you set.
+- **Dialogs over Discord**: the Discord and browser panels step aside while a dialog is open, instead of covering it.
+
 ## v0.0.40
 
 - **Notification center in the side panel**: price alerts, mod and pack updates, hub updates and friends who start a game now show at the bottom of the left panel, above Edit buttons. Read marks them read, Clear empties the list, and clicking one opens its screen. The menu scrolls if the window is too short. Settings → Notifications is still there; the "N new" text left the status bar.

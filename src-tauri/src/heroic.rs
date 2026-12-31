@@ -1,5 +1,6 @@
 //! Games installed with Heroic Games Launcher (Epic, GOG and Amazon, plus games
-//! added to Heroic by hand). Read-only: Heroic's own JSON files, from the
+//! added to Heroic by hand), plus the ones you own there but haven't installed.
+//! Read-only: Heroic's own JSON files, from the
 //! normal install or the Flatpak (the usual one on Bazzite/Steam Deck).
 //!
 //! PLAY asks Heroic to start the game (`heroic://launch?appName=..&runner=..`),
@@ -42,6 +43,42 @@ fn image_ok(u: &str) -> bool {
         || host == "m.media-amazon.com"
 }
 
+/// Heroic's lists of everything you own, per store.
+const LIBRARIES: [(&str, &str); 3] = [
+    ("gog", "gog_library.json"),
+    ("legendary", "legendary_library.json"),
+    ("nile", "nile_library.json"),
+];
+
+/// (runner, app id) of every game in those lists, without DLC.
+fn owned(dir: &Path) -> Vec<(&'static str, String)> {
+    let mut out = Vec::new();
+    for (runner, file) in LIBRARIES {
+        let Some(v) = read(&dir.join("store_cache").join(file)) else {
+            continue;
+        };
+        // GOG keeps its list under "games", Epic and Amazon under "library".
+        let list = v.get("games").or_else(|| v.get("library"));
+        for g in list.and_then(Value::as_array).into_iter().flatten() {
+            let dlc = g.pointer("/install/is_dlc").and_then(Value::as_bool) == Some(true);
+            let no_install = g.get("installable").and_then(Value::as_bool) == Some(false);
+            let titled = g
+                .get("title")
+                .and_then(Value::as_str)
+                .is_some_and(|t| !t.trim().is_empty());
+            if let (false, false, true, Some(id)) = (
+                dlc,
+                no_install,
+                titled,
+                g.get("app_name").and_then(Value::as_str),
+            ) {
+                out.push((runner, id.to_string()));
+            }
+        }
+    }
+    out
+}
+
 #[derive(Default, Clone)]
 struct Meta {
     title: String,
@@ -79,11 +116,7 @@ fn metadata(dir: &Path) -> HashMap<String, Meta> {
         }
     }
     let mut out = HashMap::new();
-    for f in [
-        "gog_library.json",
-        "legendary_library.json",
-        "nile_library.json",
-    ] {
+    for (_, f) in LIBRARIES {
         if let Some(v) = read(&dir.join("store_cache").join(f)) {
             walk(&v, &mut out);
         }
@@ -189,7 +222,11 @@ pub fn scan() -> Vec<Game> {
     for dir in config_dirs() {
         let meta = metadata(&dir);
         let times = playtimes(&dir);
-        for (runner, id, path) in installed(&dir) {
+        let here = installed(&dir)
+            .into_iter()
+            .map(|(r, id, p)| (r, id, p, true));
+        let rest = owned(&dir).into_iter().map(|(r, id)| (r, id, None, false));
+        for (runner, id, path, is_installed) in here.chain(rest) {
             let key = format!("heroic:{runner}:{id}");
             if games.iter().any(|g| g.id == key) {
                 continue;
@@ -205,7 +242,7 @@ pub fn scan() -> Vec<Game> {
                 },
                 source: SourceKind::Heroic,
                 native_id: id.clone(),
-                installed: true,
+                installed: is_installed,
                 install_dir: path,
                 playtime_minutes: (mins > 0).then_some(mins),
                 last_played: last,
@@ -261,7 +298,7 @@ mod tests {
         .unwrap();
         fs::write(
             d.join("store_cache/gog_library.json"),
-            r#"{"games":[{"app_name":"1207","title":"Flight","art_square":"https://images.gog-statics.com/a.jpg","art_cover":"https://evil.example/b.jpg"}]}"#,
+            r#"{"games":[{"app_name":"1207","title":"Flight","art_square":"https://images.gog-statics.com/a.jpg","art_cover":"https://evil.example/b.jpg"},{"app_name":"9","title":"Not here"},{"app_name":"10","title":"Extra","install":{"is_dlc":true}}]}"#,
         )
         .unwrap();
         fs::write(
@@ -271,6 +308,17 @@ mod tests {
         .unwrap();
         let inst = installed(d);
         assert_eq!(inst.len(), 2);
+        fs::write(
+            d.join("store_cache/legendary_library.json"),
+            r#"{"library":[{"app_name":"Q","title":"Quail","install":{}},{"app_name":"R","title":"No","installable":false}]}"#,
+        )
+        .unwrap();
+        // DLC and things Heroic can't install are left out.
+        let own: Vec<_> = owned(d)
+            .into_iter()
+            .map(|(r, id)| format!("{r}:{id}"))
+            .collect();
+        assert_eq!(own, ["gog:1207", "gog:9", "legendary:Q"]);
         let m = metadata(d);
         assert_eq!(m["1207"].title, "Flight");
         assert!(m["1207"].cover.is_some());

@@ -402,6 +402,25 @@ pub struct LibraryCfg {
     pub launch: std::collections::BTreeMap<String, LaunchOptsCfg>,
     /// Save a mod snapshot (r2modman profiles, CurseForge packs) before each launch.
     pub snapshot_before_launch: bool,
+    pub play: PlayCfg,
+}
+
+/// What the hub does while a game it can follow is running.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(default)]
+pub struct PlayCfg {
+    /// Stop the screen from going dark.
+    pub keep_awake: bool,
+    /// Minimize the hub when the game starts and bring it back afterwards.
+    pub tuck_away: bool,
+}
+impl Default for PlayCfg {
+    fn default() -> Self {
+        Self {
+            keep_awake: true,
+            tuck_away: true,
+        }
+    }
 }
 
 /// Extra launch settings for one game. Only applied when the hub starts it;
@@ -419,6 +438,14 @@ pub struct LaunchOptsCfg {
     pub pre: String,
     /// Program + arguments run after the game closes.
     pub post: String,
+    /// Linux: GameMode, MangoHud and Gamescope around the game.
+    pub gamemode: bool,
+    pub mangohud: bool,
+    pub gamescope: bool,
+    /// Gamescope: height the game draws at, scaled up to your screen (0 = your screen's own).
+    pub gs_height: u32,
+    /// Gamescope: frame limit (0 = none).
+    pub gs_fps: u32,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
@@ -728,7 +755,11 @@ impl AppConfig {
                 .filter(|c| !matches!(c, '/' | '\\'))
                 .take(100)
                 .collect();
-            !id.is_empty() && (!o.args.is_empty() || !o.env.is_empty() || !o.proton.is_empty())
+            if o.gs_height != 0 {
+                o.gs_height = o.gs_height.clamp(480, 4320);
+            }
+            o.gs_fps = o.gs_fps.min(1000);
+            !id.is_empty() && *o != LaunchOptsCfg::default()
         });
         self.schema_version = SCHEMA_VERSION;
         warn
@@ -829,6 +860,17 @@ pub fn save(path: &Path, cfg: &AppConfig) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn launch_switches_and_hooks_are_kept() {
+        let (c, warn) = parse(
+            "[library.launch.a]\npost = \"x\"\n[library.launch.b]\ngamemode = true\ngs_height = 5\n[library.launch.c]\nargs = \"\"\n",
+        );
+        assert!(warn.is_empty());
+        assert_eq!(c.library.launch.len(), 2);
+        assert_eq!(c.library.launch["b"].gs_height, 480);
+        assert!(c.library.play.keep_awake && c.library.play.tuck_away);
+    }
 
     #[test]
     fn side_panel_layout_is_cleaned_up() {

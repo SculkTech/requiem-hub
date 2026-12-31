@@ -3475,7 +3475,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "requiem-hub"
-version = "0.0.40"
+version = "0.0.41"
 dependencies = [
  "arboard",
  "image",
@@ -3499,6 +3499,7 @@ dependencies = [
  "ureq",
  "windows",
  "winreg",
+ "zbus",
  "zip 8.6.0",
 ]
 

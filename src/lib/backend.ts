@@ -1,7 +1,7 @@
 // Thin wrapper over Tauri IPC. When the UI runs in a plain browser (npm run dev without
 // Tauri), it falls back to sample data so the look can be previewed anywhere.
 import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
-import type { AppConfig, Look, Detection, LibraryResult, ModInfo, Soundtrack, SystemInfo, ToolInfo, WishDeal } from "./types";
+import type { AppConfig, LaunchOpts, Look, Detection, LibraryResult, ModInfo, Soundtrack, SystemInfo, ToolInfo, WishDeal } from "./types";
 import { MOCK_GAMES, MOCK_MY_MUSIC, MOCK_SOUNDTRACKS, MOCK_TOOLS } from "./mock";
 
 export const DEFAULT_LOOK: Look = {
@@ -440,6 +440,21 @@ export async function artPick(gameId: string, banner = false): Promise<boolean> 
   if (!inTauri()) return false;
   return invoke<boolean>("art_pick", { gameId, banner });
 }
+/** A cover or banner on SteamGridDB. */
+export type OnlineArt = { url: string; thumb: string; author: string };
+export async function artSearch(gameId: string, banner: boolean, query?: string): Promise<OnlineArt[]> {
+  if (!inTauri())
+    return Array.from({ length: 10 }, (_, i) => {
+      const [w, h] = banner ? [480, 155] : [200, 300];
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="hsl(${i * 36} 35% 32%)"/><text x="50%" y="50%" fill="#fff" text-anchor="middle" font-size="22">Sample ${i + 1}</text></svg>`;
+      const url = `data:image/svg+xml,${encodeURIComponent(svg)}#${i}`;
+      return { url, thumb: url, author: `Artist ${i + 1}` };
+    });
+  return invoke<OnlineArt[]>("art_search", { gameId, banner, query: query ?? null });
+}
+export async function artDownload(gameId: string, banner: boolean, url: string): Promise<void> {
+  if (inTauri()) return invoke("art_download", { gameId, banner, url });
+}
 export async function artClear(gameId: string, banner = false): Promise<void> {
   if (!inTauri()) return;
   return invoke("art_clear", { gameId, banner });
@@ -588,7 +603,7 @@ export async function steamFriends(): Promise<Friend[]> {
   return invoke<Friend[]>("steam_friends");
 }
 /** Your own API keys, kept in the system password store. The page only learns whether each is saved. */
-export type KeyKind = "steam" | "itad" | "curseforge" | "nexus" | "igdb";
+export type KeyKind = "steam" | "itad" | "curseforge" | "nexus" | "igdb" | "steamgriddb";
 /** Achievements across the Steam games you've played (needs a Steam key). */
 export type AchievementTotals = { unlocked: number; total: number; games: number; perfect: number; byApp: Record<string, [number, number]>; sinceCount: number };
 /** `since`: unix seconds; sinceCount counts achievements unlocked after it (Year in review). */
@@ -621,7 +636,7 @@ export async function browserExtSet(id: string, on: boolean): Promise<BrowserExt
 /** Where each key comes from: yours (Settings), built into this copy, or none. */
 export type KeySource = "mine" | "builtin" | "none";
 export async function keysStatus(): Promise<Record<KeyKind, KeySource>> {
-  if (!inTauri()) return { steam: "builtin", itad: "mine", curseforge: "none", nexus: "none", igdb: "mine" };
+  if (!inTauri()) return { steam: "builtin", itad: "mine", curseforge: "none", nexus: "none", igdb: "mine", steamgriddb: "none" };
   return invoke<Record<KeyKind, KeySource>>("keys_status");
 }
 export async function keySet(kind: KeyKind, key: string): Promise<boolean> {
@@ -654,7 +669,7 @@ export async function screenshotsOpenFolder(dir: string): Promise<void> {
   return invoke("screenshots_open_folder", { dir });
 }
 
-export type ProtonInfo = { protons: { name: string; path: string; wine: boolean }[]; steamPicks: Record<string, string> };
+export type ProtonInfo = { protons: { name: string; path: string; wine: boolean }[]; steamPicks: Record<string, string>; wrappers: string[] };
 export async function protonList(): Promise<ProtonInfo> {
   if (!inTauri())
     return {
@@ -665,8 +680,14 @@ export async function protonList(): Promise<ProtonInfo> {
         { name: "wine-ge-8-26 (Lutris)", path: "", wine: true },
       ],
       steamPicks: { "294100": "proton_experimental" },
+      wrappers: ["gamemoderun", "mangohud", "gamescope"],
     };
   return invoke<ProtonInfo>("proton_list");
+}
+/** The Linux switches as a line for Steam's own launch options. */
+export async function steamLaunchLine(opts: LaunchOpts): Promise<string> {
+  if (!inTauri()) return [opts.gamescope && "gamescope -f -W 2560 -H 1440 --", opts.gamemode && "gamemoderun", opts.mangohud && "mangohud", "%command%"].filter(Boolean).join(" ");
+  return invoke<string>("steam_launch_line", { opts });
 }
 
 // ---------- self-update ----------
@@ -1074,6 +1095,46 @@ export async function linuxReady(appIds: string[]): Promise<Record<string, Linux
 export async function fileClashes(gameId: string): Promise<LoadOrder["overlaps"]> {
   if (!inTauri()) return [{ winner: "LethalLib", loser: "MoreCompany", files: 1, example: "lethallib.dll" }];
   return invoke<LoadOrder["overlaps"]>("file_clashes", { gameId });
+}
+
+/** PCGamingWiki: scores out of 100, and links to the useful parts of the game's page. */
+export type Wiki = { url: string; scores: [string, number][]; links: [string, string][] };
+export async function gameWiki(gameId: string): Promise<Wiki | null> {
+  if (!inTauri()) {
+    const url = "https://www.pcgamingwiki.com/wiki/RimWorld";
+    return {
+      url,
+      scores: [
+        ["Metacritic", 87],
+        ["OpenCritic", 86],
+      ],
+      links: [
+        ["Recommended fixes", `${url}#Essential_improvements`],
+        ["Save location", `${url}#Save_game_data_location`],
+      ],
+    };
+  }
+  return invoke<Wiki | null>("game_wiki", { gameId });
+}
+
+/** Steam's store tags per game id (games from other stores are matched by name). */
+export async function storeTags(gameIds: string[]): Promise<Record<string, string[]>> {
+  if (!inTauri()) {
+    const t: Record<string, string[]> = {
+      "steam:294100": ["Colony Sim", "Base Building", "Survival", "Strategy", "Moddable"],
+      "steam:1144200": ["Tactical", "FPS", "Co-op", "Realistic", "Shooter"],
+      "steam:394360": ["Strategy", "World War II", "Grand Strategy", "War", "Historical"],
+      "steam:281990": ["Space", "Grand Strategy", "Strategy", "4X", "Sci-fi"],
+      "steam:1158310": ["Grand Strategy", "Medieval", "Strategy", "RPG", "Historical"],
+      "steam:553850": ["Co-op", "Third-Person Shooter", "Multiplayer", "Shooter", "Action"],
+      "steam:548430": ["Co-op", "FPS", "Mining", "Multiplayer", "Shooter"],
+      "steam:334920": ["RTS", "Strategy", "Multiplayer", "Free to Play", "Robots"],
+      "heroic:legendary:Alan": ["Action", "Horror", "Story Rich", "Third-Person Shooter", "Atmospheric"],
+      "battlenet:Diablo IV": ["Action RPG", "RPG", "Hack and Slash", "Multiplayer", "Co-op"],
+    };
+    return Object.fromEntries(gameIds.filter((id) => t[id]).map((id) => [id, t[id]]));
+  }
+  return invoke<Record<string, string[]>>("store_tags", { gameIds });
 }
 
 /** Seconds to beat a game: story, story plus extras, everything (IGDB). */

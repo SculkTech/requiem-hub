@@ -59,9 +59,12 @@ Grab the newest build from **[Releases](https://github.com/SculkTech/requiem-hub
 - A **Steam-style Home**: What's New from your games, Recent Games, and shelves you add, remove and sort
 - A **left list** with folding collections, a launcher picker (All, Steam, GOG, Heroic, Minecraft packs…) and drag-to-file
 - **Collections** page with your own pictures; Minecraft packs get their own collection automatically
+- **Steam store tags** on your games (other stores' games too, matched by name), for filters and smart collections
 - Favourites, folders, **tags**, **Play next** and hidden games
 - **Notes** and **play-time goals** per game, a **Linux ready** badge from ProtonDB, and **Surprise me** (with filters) when you can't decide
 - **Launch options** per game (and Proton or Wine on Linux), stored in the hub only, so Steam's files are never touched
+- Epic, GOG and Amazon games you **own but haven't installed** (through Heroic), **covers and banners from SteamGridDB** (with your own free key) and **PCGamingWiki** scores, fixes and save locations
+- The **screen stays on** and the hub steps aside while you play; **GameMode, MangoHud and Gamescope** switches on Linux
 - **Import Steam collections** one way into the hub
 
 </td>

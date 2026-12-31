@@ -110,16 +110,7 @@ fn parse_items(v: &Value, tag_names: &HashMap<u64, String>) -> Vec<Deal> {
                     fmt.replace("${FILENAME}", file)
                 ))
             });
-            let tags = it
-                .get("tagids")
-                .or_else(|| it.get("tags"))
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .filter_map(|t| t.as_u64().or_else(|| t.get("tagid")?.as_u64()))
-                .filter_map(|id| tag_names.get(&id).cloned())
-                .take(6)
-                .collect();
+            let tags = item_tags(it, tag_names, 6);
             Some(Deal {
                 deck: it
                     .pointer("/platforms/steam_deck_compat_category")
@@ -274,10 +265,23 @@ pub fn steam_wishlist(account_id: &str, region: &str) -> Result<Vec<Deal>, Strin
     Ok(deals)
 }
 
+/// A store item's top tags by name, most fitting first.
+pub fn item_tags(it: &Value, names: &HashMap<u64, String>, most: usize) -> Vec<String> {
+    it.get("tagids")
+        .or_else(|| it.get("tags"))
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|t| t.as_u64().or_else(|| t.get("tagid")?.as_u64()))
+        .filter_map(|id| names.get(&id).cloned())
+        .take(most)
+        .collect()
+}
+
 static TAGS: std::sync::Mutex<Option<HashMap<u64, String>>> = std::sync::Mutex::new(None);
 
 /// Steam's tag names (id -> "Roguelike"), fetched once per session.
-fn tag_names() -> HashMap<u64, String> {
+pub fn tag_names() -> HashMap<u64, String> {
     if let Some(t) = TAGS.lock().ok().and_then(|t| t.clone()) {
         return t;
     }
