@@ -98,6 +98,13 @@ fn pick_into_slot(app: &AppHandle, hub: &Hub, slot: &str, title: &str) -> CmdRes
     if size > 25 * 1024 * 1024 {
         return Err(err("IO", "That picture is over 25 MB. Pick a smaller one."));
     }
+    let to = new_art(hub, slot, &ext)?;
+    std::fs::copy(&src, to).map_err(|e| err("IO", e.to_string()))?;
+    Ok(true)
+}
+
+/// Clear the slot and give the path its next picture goes to.
+fn new_art(hub: &Hub, slot: &str, ext: &str) -> CmdResult<std::path::PathBuf> {
     let dir = art_dir(hub);
     std::fs::create_dir_all(&dir).map_err(|e| err("IO", e.to_string()))?;
     art_remove(&dir, slot);
@@ -105,9 +112,51 @@ fn pick_into_slot(app: &AppHandle, hub: &Hub, slot: &str, title: &str) -> CmdRes
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis())
         .unwrap_or_default();
-    std::fs::copy(&src, dir.join(format!("{slot}~{stamp}.{ext}")))
-        .map_err(|e| err("IO", e.to_string()))?;
-    Ok(true)
+    Ok(dir.join(format!("{slot}~{stamp}.{ext}")))
+}
+
+/// Covers (or banners) for a game on SteamGridDB. `query` searches another name.
+#[tauri::command]
+pub(crate) async fn art_search(
+    app: AppHandle,
+    game_id: String,
+    banner: bool,
+    query: Option<String>,
+) -> CmdResult<Vec<steamgriddb::Art>> {
+    let game = find_any_game(&app.state::<Hub>(), &game_id)?;
+    let key = secrets::get("steamgriddb").ok_or_else(|| {
+        err(
+            "NO_KEY",
+            "Add your free SteamGridDB key in Settings → Library first.",
+        )
+    })?;
+    let steam_app = (query.is_none()
+        && matches!(game.source, SourceKind::Steam | SourceKind::R2modman))
+    .then(|| game.native_id.parse().ok())
+    .flatten();
+    blocking_as("NETWORK", move || {
+        steamgriddb::search(
+            &key,
+            steam_app,
+            query.as_deref().unwrap_or(&game.title),
+            banner,
+        )
+    })
+    .await
+}
+
+/// Use a SteamGridDB picture as this game's cover or banner.
+#[tauri::command]
+pub(crate) async fn art_download(
+    app: AppHandle,
+    game_id: String,
+    banner: bool,
+    url: String,
+) -> CmdResult<()> {
+    find_any_game(&app.state::<Hub>(), &game_id)?;
+    let (bytes, ext) = blocking_as("NETWORK", move || steamgriddb::download(&url)).await?;
+    let to = new_art(&app.state::<Hub>(), &art_slot(&game_id, banner), ext)?;
+    std::fs::write(to, bytes).map_err(|e| err("IO", e.to_string()))
 }
 
 /// Go back to the game's normal art.

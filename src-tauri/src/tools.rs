@@ -90,6 +90,16 @@ pub fn which(name: &str) -> Option<PathBuf> {
     })
 }
 
+/// Whether a program is installed on your system (looks outside the Flatpak sandbox too).
+pub fn on_host(name: &str) -> bool {
+    if std::env::var_os("FLATPAK_ID").is_none() {
+        return which(name).is_some();
+    }
+    let mut c = Command::new("which");
+    c.arg(name);
+    host(c).output().is_ok_and(|o| o.status.success())
+}
+
 #[cfg(not(windows))]
 fn expand_home(p: &str) -> PathBuf {
     match (p.strip_prefix("~/"), std::env::var_os("HOME")) {

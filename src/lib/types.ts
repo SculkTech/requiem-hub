@@ -116,7 +116,7 @@ export type Store = "steam" | "gog";
 export type BrowserMode = "builtin" | "external" | "docked" | "disabled";
 
 /** Subset of config.toml the UI uses right now (spec §9.2). */
-export type LaunchOpts = { args: string; env: string; proton: string; pre?: string; post?: string };
+export type LaunchOpts = { args: string; env: string; proton: string; pre?: string; post?: string; gamemode?: boolean; mangohud?: boolean; gamescope?: boolean; gs_height?: number; gs_fps?: number };
 export type ThemeColors = { background: string; panel: string; accent: string; action: string; text: string };
 
 export interface AppConfig {
@@ -154,6 +154,7 @@ export interface AppConfig {
     custom: { id: string; title: string; exe: string }[];
     launch: Record<string, LaunchOpts>;
     snapshot_before_launch?: boolean;
+    play?: { keep_awake: boolean; tuck_away: boolean };
   };
   tools: Record<string, ToolCfg>;
   backups: { target: string; folders: { name: string; path: string }[]; keep: number; last_run: number };

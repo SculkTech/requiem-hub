@@ -259,9 +259,111 @@ pub fn plan(
     }
 }
 
+/// The programs to put in front of a game (Linux), from its switches: Gamescope
+/// outside, then GameMode and MangoHud. `screen` is your screen's size in pixels.
+pub fn wrappers(opts: &LaunchOptsCfg, screen: (u32, u32)) -> Vec<String> {
+    let mut w: Vec<String> = Vec::new();
+    if opts.gamescope {
+        let (sw, sh) = screen;
+        w.extend(["gamescope".into(), "-f".into()]);
+        w.extend(["-W".into(), sw.to_string(), "-H".into(), sh.to_string()]);
+        if opts.gs_height != 0 && opts.gs_height < sh {
+            // Same shape as the screen, even width.
+            let gw = (u64::from(sw) * u64::from(opts.gs_height) / u64::from(sh)) as u32 & !1;
+            w.extend(["-w".into(), gw.to_string()]);
+            w.extend(["-h".into(), opts.gs_height.to_string()]);
+            w.extend(["-F".into(), "fsr".into()]);
+        }
+        if opts.gs_fps != 0 {
+            w.extend(["-r".into(), opts.gs_fps.to_string()]);
+        }
+        // Gamescope draws MangoHud itself; wrapping the game as well would break it.
+        if opts.mangohud {
+            w.push("--mangoapp".into());
+        }
+        w.push("--".into());
+    }
+    if opts.gamemode {
+        w.push("gamemoderun".into());
+    }
+    if opts.mangohud && !opts.gamescope {
+        w.push("mangohud".into());
+    }
+    w
+}
+
+/// Put those programs in front of a program the hub starts itself. Other launches
+/// (Steam, Heroic, Flatpaks) are left alone.
+pub fn wrap(mut plan: Plan, words: &[String]) -> Plan {
+    let LaunchSpec::Exec { exe, args } = &mut plan.spec else {
+        return plan;
+    };
+    let Some((first, rest)) = words.split_first() else {
+        return plan;
+    };
+    // The game still starts in its own folder, and a bare .exe still goes through Wine.
+    if plan.cwd.is_none() {
+        plan.cwd = Path::new(exe.as_str())
+            .parent()
+            .filter(|d| d.is_dir())
+            .map(Path::to_path_buf);
+    }
+    let mut a = rest.to_vec();
+    if exe.to_lowercase().ends_with(".exe") {
+        a.push("wine".into());
+    }
+    a.push(std::mem::replace(exe, first.clone()));
+    a.append(args);
+    *args = a;
+    plan
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wrappers_go_in_front() {
+        let mut o = LaunchOptsCfg {
+            gamemode: true,
+            mangohud: true,
+            ..Default::default()
+        };
+        let screen = (2560, 1440);
+        assert_eq!(wrappers(&o, screen), ["gamemoderun", "mangohud"]);
+        o.gamescope = true;
+        o.gs_height = 1080;
+        o.gs_fps = 60;
+        assert_eq!(
+            wrappers(&o, screen).join(" "),
+            "gamescope -f -W 2560 -H 1440 -w 1920 -h 1080 -F fsr -r 60 --mangoapp -- gamemoderun"
+        );
+        assert!(wrappers(&LaunchOptsCfg::default(), screen).is_empty());
+
+        let plan = |exe: &str| Plan {
+            spec: LaunchSpec::Exec {
+                exe: exe.into(),
+                args: vec!["-x".into()],
+            },
+            env: vec![],
+            cwd: None,
+        };
+        let words = ["gamemoderun".to_string()];
+        let p = wrap(plan("/usr/bin/env"), &words);
+        assert_eq!(p.cwd.as_deref(), Some(Path::new("/usr/bin")));
+        assert_eq!(
+            p.spec,
+            LaunchSpec::Exec {
+                exe: "gamemoderun".into(),
+                args: vec!["/usr/bin/env".into(), "-x".into()]
+            }
+        );
+        let LaunchSpec::Exec { args, .. } = wrap(plan("/g/Game.EXE"), &words).spec else {
+            panic!()
+        };
+        assert_eq!(args, ["wine", "/g/Game.EXE", "-x"]);
+        assert_eq!(wrap(plan("/bin/true"), &[]), plan("/bin/true"));
+    }
 
     #[cfg(unix)]
     #[test]

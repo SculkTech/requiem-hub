@@ -1,3 +1,4 @@
+mod awake;
 mod backups;
 mod bethesda;
 mod browserext;
@@ -26,6 +27,7 @@ mod models;
 mod modupdates;
 mod mymusic;
 mod panels;
+mod pcgamingwiki;
 mod portable;
 mod presence;
 mod protondb;
@@ -37,6 +39,7 @@ mod soundtracks;
 mod spotifyctl;
 mod steam;
 mod steamcollections;
+mod steamgriddb;
 mod steamweb;
 mod timetobeat;
 mod tools;
@@ -288,15 +291,19 @@ pub fn run() {
             art_pick,
             steam_fonts,
             art_clear,
+            art_search,
+            art_download,
             dock_poll,
             dock_log,
             screenshots_list,
             screenshots_open_folder,
             proton_list,
+            steam_launch_line,
             update_check,
             update_install,
             game_news,
             time_to_beat,
+            game_wiki,
             steam_achievements,
             steam_achievement_totals,
             save_csv,

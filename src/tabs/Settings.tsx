@@ -88,6 +88,9 @@ export function Settings({
 
   const set = <K extends keyof AppConfig>(k: K, v: Partial<AppConfig[K]>) => setDraft((d) => ({ ...d, [k]: { ...(d[k] as object), ...v } }));
 
+  const setPlay = (v: Partial<{ keep_awake: boolean; tuck_away: boolean }>) =>
+    setDraft((d) => ({ ...d, library: { ...d.library, play: { keep_awake: true, tuck_away: true, ...d.library.play, ...v } } }));
+
   // Colours of the theme on screen (your changes, else the theme's own), for every theme made from five colours.
   const [colours, setColours] = useState<ThemeColors | null>(null);
   useEffect(() => {
@@ -252,10 +255,23 @@ export function Settings({
               <ApiKey kind="curseforge" os={sys.os} />
               <ApiKey kind="nexus" os={sys.os} />
               <ApiKey kind="igdb" os={sys.os} />
+              <ApiKey kind="steamgriddb" os={sys.os} />
             </>
           )}
           {cat === "library" && (
             <div className="mt-6">
+              <Toggle
+                label="Keep the screen on while I play"
+                checked={draft.library.play?.keep_awake ?? true}
+                onChange={(v) => setPlay({ keep_awake: v })}
+                hint="Handy with a controller, which doesn't count as activity. Works for Steam games and programs the hub starts."
+              />
+              <Toggle
+                label="Minimize the hub while I play"
+                checked={draft.library.play?.tuck_away ?? true}
+                onChange={(v) => setPlay({ tuck_away: v })}
+                hint="Comes back when the game closes. Works for Steam games and programs the hub starts."
+              />
               <Toggle
                 label="Save a mod snapshot before each launch"
                 checked={!!draft.library.snapshot_before_launch}
@@ -272,7 +288,7 @@ export function Settings({
                 label="Read my Heroic library"
                 checked={draft.library.heroic?.enabled ?? true}
                 onChange={(v) => setDraft((d) => ({ ...d, library: { ...d.library, heroic: { enabled: v } } }))}
-                hint="Epic, GOG and Amazon games installed with Heroic Games Launcher (normal or Flatpak). PLAY starts them through Heroic."
+                hint="Your Epic, GOG and Amazon games from Heroic Games Launcher (normal or Flatpak), also the ones you haven't installed. Play and Install go through Heroic."
               />
               {sys.os === "windows" && (
                 <Toggle
@@ -568,6 +584,13 @@ const KEY_INFO: Record<KeyKind, { title: string; what: string; url: string; site
     url: "https://dev.twitch.tv/console/apps",
     site: "dev.twitch.tv/console/apps",
     extra: 'Register an app (any name, OAuth Redirect URL "http://localhost", Client Type Confidential), press New Secret, and paste it here as client id:client secret.',
+  },
+  steamgriddb: {
+    title: "SteamGridDB API key",
+    what: "Finds covers and banners for your games (Find art online in the game details).",
+    url: "https://www.steamgriddb.com/profile/preferences/api",
+    site: "steamgriddb.com (Preferences → API)",
+    extra: "Sign in with Steam, then press Generate API key.",
   },
 };
 

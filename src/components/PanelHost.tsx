@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useModalOpen } from "./Modal";
 import { uiScale } from "../lib/theme";
 import { dockPlace, panelHide, panelShow, type DockSlot, type PanelName } from "../lib/backend";
 
@@ -6,10 +7,12 @@ type Box = { x: number; y: number; w: number; h: number };
 
 /**
  * Calls `show` with the element's box whenever it may have moved, and `hide` when
- * `hidden` turns on or the element goes away. Native windows (web panels, docked tools)
+ * `off` turns on, a dialog opens or the element goes away. Native windows (web panels, docked tools)
  * sit on top of the hub UI, so they follow this box instead of the DOM.
  */
-function useTrackedBox(ref: RefObject<HTMLDivElement | null>, hidden: boolean | undefined, show: (b: Box) => void, hide: () => void) {
+function useTrackedBox(ref: RefObject<HTMLDivElement | null>, off: boolean | undefined, show: (b: Box) => void, hide: () => void) {
+  const covered = useModalOpen();
+  const hidden = off || covered;
   useEffect(() => {
     const el = ref.current;
     if (!el) return;

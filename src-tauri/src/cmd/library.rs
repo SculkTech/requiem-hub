@@ -46,6 +46,19 @@ impl Found {
     }
 }
 
+/// Leave out Heroic's "owned, not installed" games that GOG Galaxy or the Epic launcher
+/// already gave us.
+fn drop_heroic_doubles(games: &mut Vec<Game>) {
+    let have: std::collections::HashSet<String> = games
+        .iter()
+        .filter(|g| matches!(g.source, SourceKind::Gog | SourceKind::Epic))
+        .map(|g| steamweb::plain(&g.title))
+        .collect();
+    games.retain(|g| {
+        g.source != SourceKind::Heroic || g.installed || !have.contains(&steamweb::plain(&g.title))
+    });
+}
+
 /// Add the Steam games you own but haven't installed, and use Steam's all-PC play
 /// time where it's higher than this PC's. Uses your Steam key; the last answer is
 /// kept in app data so it still works offline.
@@ -133,6 +146,7 @@ pub(crate) async fn library_scan(app: AppHandle) -> CmdResult<LibraryResult> {
         if lib.launchers.enabled {
             found.add(launchers::scan(), None);
         }
+        drop_heroic_doubles(&mut found.games);
         let r2 = if lib.r2modman.enabled {
             r2modman::scan(&lib.r2modman.data_dir)
         } else {
@@ -322,7 +336,7 @@ fn game_launch_now(app: &AppHandle, game_id: String, tool_id: Option<String>) ->
         _ => None,
     };
     if let Some(w) = watch.clone() {
-        watch_session(app.clone(), game.id.clone(), w, opts.post);
+        watch_session(app.clone(), game.id.clone(), w, opts.post, cfg.library.play);
     }
     // Discord "Playing ..." (only when we can tell when the game closes).
     let d = cfg.discord;
@@ -351,7 +365,6 @@ fn game_launch_now(app: &AppHandle, game_id: String, tool_id: Option<String>) ->
     Ok(())
 }
 
-/// Start a game; returns it and the process id when the hub started a program itself.
 #[derive(serde::Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 struct Session {
@@ -359,9 +372,16 @@ struct Session {
     secs: u64,
 }
 
-/// Follow a game the hub started until it closes: report the session (time played,
+/// Follow a game the hub started until it closes: keep the screen on and tuck the hub
+/// away meanwhile (if you want that), then report the session (time played,
 /// and a very short one may be a crash) and run its post-exit command.
-fn watch_session(app: AppHandle, game_id: String, watch: presence::Watch, post: String) {
+fn watch_session(
+    app: AppHandle,
+    game_id: String,
+    watch: presence::Watch,
+    post: String,
+    play: config::PlayCfg,
+) {
     std::thread::spawn(move || {
         let running = || match &watch {
             presence::Watch::SteamApp(id) => presence::steam_running_app() == Some(*id),
@@ -377,8 +397,17 @@ fn watch_session(app: AppHandle, game_id: String, watch: presence::Watch, post: 
             std::thread::sleep(std::time::Duration::from_secs(2));
         }
         let Some(t) = started else { return };
+        let awake = play.keep_awake.then(awake::Awake::new).flatten();
+        let window = app.get_window("main").filter(|_| play.tuck_away);
+        let tucked = window.filter(|w| !w.is_minimized().unwrap_or(true) && w.minimize().is_ok());
         while running() {
             std::thread::sleep(std::time::Duration::from_secs(2));
+        }
+        drop(awake);
+        // Bring the hub back, unless this was only a small starter program that closed
+        // right away (the real game may be on screen now).
+        if let Some(w) = tucked.filter(|_| t.elapsed().as_secs() >= 20) {
+            let _ = w.unminimize();
         }
         use tauri::Emitter;
         let _ = app.emit(
@@ -394,6 +423,7 @@ fn watch_session(app: AppHandle, game_id: String, watch: presence::Watch, post: 
     });
 }
 
+/// Start a game; returns it and the process id when the hub started a program itself.
 fn launch_game(
     app: &AppHandle,
     hub: &Hub,
@@ -505,6 +535,22 @@ fn launch_game(
         steam_cmd,
         runner,
     );
+    let p = if cfg!(windows) || !matches!(p.spec, LaunchSpec::Exec { .. }) || is_steam {
+        p
+    } else {
+        let words = launchopts::wrappers(opts, screen_size(app));
+        for (name, label) in WRAPPERS {
+            if words.iter().any(|w| w == name) && !tools::on_host(name) {
+                return Err(err(
+                    "NOT_FOUND",
+                    format!(
+                        "{label} isn't installed. Turn it off in Launch options, or install it."
+                    ),
+                ));
+            }
+        }
+        launchopts::wrap(p, &words)
+    };
     let pid = match &p.spec {
         LaunchSpec::Uri { uri } => open_uri(app, uri).map(|_| None),
         LaunchSpec::Tool { tool_id, args } => {
@@ -518,6 +564,32 @@ fn launch_game(
             .map_err(|e| err("IO", e)),
     }?;
     Ok((game, pid))
+}
+
+/// Linux programs that can go around a game, and their names.
+const WRAPPERS: [(&str, &str); 3] = [
+    ("gamemoderun", "GameMode"),
+    ("mangohud", "MangoHud"),
+    ("gamescope", "Gamescope"),
+];
+
+/// Your main screen in pixels.
+fn screen_size(app: &AppHandle) -> (u32, u32) {
+    app.primary_monitor()
+        .ok()
+        .flatten()
+        .map(|m| (m.size().width, m.size().height))
+        .filter(|(w, h)| *w > 0 && *h > 0)
+        .unwrap_or((1920, 1080))
+}
+
+/// The same switches as a line for a Steam game's own launch options (the hub can't
+/// put programs in front of a game Steam starts).
+#[tauri::command]
+pub(crate) fn steam_launch_line(app: AppHandle, opts: config::LaunchOptsCfg) -> String {
+    let mut words = launchopts::wrappers(&opts, screen_size(&app));
+    words.push("%command%".into());
+    words.join(" ")
 }
 
 /// How to call Steam with arguments: steam.exe, the `steam` command, or the Steam Flatpak.
@@ -570,6 +642,8 @@ fn proton_prefix(app: &AppHandle, game_id: &str) -> CmdResult<std::path::PathBuf
 pub(crate) struct ProtonInfo {
     protons: Vec<launchopts::Proton>,
     steam_picks: std::collections::HashMap<String, String>,
+    /// Which of gamemoderun, mangohud and gamescope are installed.
+    wrappers: Vec<&'static str>,
 }
 
 #[tauri::command]
@@ -590,6 +664,11 @@ pub(crate) async fn proton_list(app: AppHandle, hub: State<'_, Hub>) -> CmdResul
                 .first()
                 .map(|r| steam::compat_picks(r))
                 .unwrap_or_default(),
+            wrappers: WRAPPERS
+                .iter()
+                .map(|(name, _)| *name)
+                .filter(|name| cfg!(not(windows)) && tools::on_host(name))
+                .collect(),
         }
     })
     .await

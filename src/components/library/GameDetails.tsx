@@ -7,6 +7,8 @@ import { LaunchOptions } from "./LaunchOptions";
 import { DiskBox } from "./DiskBox";
 import { GameNews } from "./GameNews";
 import { TimeToBeat } from "./TimeToBeat";
+import { WikiBox } from "./WikiBox";
+import { ArtSearch } from "./ArtSearch";
 import { AchievementsBox } from "./AchievementsBox";
 import { PackUpdate } from "./PackUpdate";
 import { ModCheckBox } from "./ModCheckBox";
@@ -36,6 +38,7 @@ const SOURCE_NAME: Record<string, string> = {
   modrinth: "Modrinth App",
   r2modman: "r2modman",
   itch: "itch.io",
+  heroic: "Heroic",
   standalone: "Added by you",
 };
 /** What PLAY does by default, per source. */
@@ -47,6 +50,7 @@ const VIA_NAME: Record<string, string> = {
   modrinth: "Modrinth App",
   r2modman: "r2modman",
   itch: "itch.io",
+  heroic: "Heroic",
   standalone: "The game itself",
 };
 
@@ -100,6 +104,7 @@ export function GameDetails({
   os: string;
 }) {
   const [via, setVia] = useState("default");
+  const [findArt, setFindArt] = useState(false);
   const [rename, setRename] = useState<string | null>(null);
   const mine = game.source === "standalone";
   const bound = tools.filter((t) => game.boundToolIds.includes(t.id));
@@ -238,6 +243,11 @@ export function GameDetails({
             {banner ? "Change banner" : "Change cover"}
           </SmallButton>
         ))}
+        {!isMc(game) && (
+          <SmallButton title="Pick a cover or banner from SteamGridDB" onClick={() => setFindArt(true)}>
+            Find art online
+          </SmallButton>
+        )}
         {([false, true] as const)
           .filter((banner) => hasCustomArt(game, banner))
           .map((banner) => (
@@ -260,6 +270,7 @@ export function GameDetails({
       {game.source === "curseforge" && <PackUpdate gameId={game.id} app="the CurseForge app" />}
       {(game.source === "curseforge" || game.source === "modrinth" || game.source === "prism") && <ModCheckBox gameId={game.id} app={`the ${VIA_NAME[game.source]}`} />}
       {!["curseforge", "prism", "modrinth", "r2modman"].includes(game.source) && <TimeToBeat gameId={game.id} />}
+      {!["curseforge", "prism", "modrinth", "r2modman"].includes(game.source) && <WikiBox game={game} />}
       <CollectionChips game={game} />
       <GoalBox game={game} />
       <GameNotes game={game} />
@@ -283,6 +294,16 @@ export function GameDetails({
             ))}
           </div>
         </fieldset>
+      )}
+      {findArt && (
+        <ArtSearch
+          game={game}
+          onClose={() => setFindArt(false)}
+          onSet={() => {
+            setFindArt(false);
+            onRescan();
+          }}
+        />
       )}
     </section>
   );

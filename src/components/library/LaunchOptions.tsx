@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import type { Game, LaunchOpts } from "../../lib/types";
 import { errorText, prefixOpen, prefixWinetricks, protonList, type ProtonInfo } from "../../lib/backend";
 import { SmallButton } from "../Slab";
+import { LinuxSwitches } from "./LinuxSwitches";
 
-const EMPTY: LaunchOpts = { args: "", env: "", proton: "", pre: "", post: "" };
+const EMPTY: LaunchOpts = { args: "", env: "", proton: "", pre: "", post: "", gamemode: false, mangohud: false, gamescope: false, gs_height: 0, gs_fps: 0 };
 
 /** Extra arguments, environment variables and (Linux) Proton or Wine for one game. Used only when the hub starts it. */
 export function LaunchOptions({ game, opts, onSave, os }: { game: Game; opts?: LaunchOpts; onSave: (o: LaunchOpts | null) => void; os: string }) {
@@ -19,11 +20,11 @@ export function LaunchOptions({ game, opts, onSave, os }: { game: Game; opts?: L
     if (open && linux && !proton)
       protonList()
         .then(setProton)
-        .catch(() => setProton({ protons: [], steamPicks: {} }));
+        .catch(() => setProton({ protons: [], steamPicks: {}, wrappers: [] }));
   }, [open, linux, proton]);
   const set = (k: keyof LaunchOpts, v: string) => setDraft((d) => ({ ...d, [k]: v }));
   const changed = JSON.stringify(draft) !== JSON.stringify({ ...EMPTY, ...opts });
-  const used = (o: LaunchOpts) => !!(o.args || o.env || o.proton || o.pre || o.post);
+  const used = (o: LaunchOpts) => !!(o.args || o.env || o.proton || o.pre || o.post || o.gamemode || o.mangohud || o.gamescope);
   const active = opts && used(opts);
   const steamPick = steam ? proton?.steamPicks[game.nativeId] : undefined;
 
@@ -103,6 +104,7 @@ export function LaunchOptions({ game, opts, onSave, os }: { game: Game; opts?: L
               <span className="mt-1 block text-[11px]">Each game gets its own Windows folder (prefix), so settings don't mix between games.</span>
             </label>
           )}
+          {linux && <LinuxSwitches game={game} draft={draft} installed={proton?.wrappers} onChange={(o) => setDraft((d) => ({ ...d, ...o }))} />}
           <div className="flex gap-2">
             <SmallButton disabled={!changed} onClick={() => onSave(used(draft) ? draft : null)}>
               Save

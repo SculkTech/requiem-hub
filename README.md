@@ -62,6 +62,8 @@ Grab the newest build from **[Releases](https://github.com/SculkTech/requiem-hub
 - Favourites, folders, **tags**, **Play next** and hidden games
 - **Notes** and **play-time goals** per game, a **Linux ready** badge from ProtonDB, and **Surprise me** (with filters) when you can't decide
 - **Launch options** per game (and Proton or Wine on Linux), stored in the hub only, so Steam's files are never touched
+- Epic, GOG and Amazon games you **own but haven't installed** (through Heroic), **covers and banners from SteamGridDB** (with your own free key) and **PCGamingWiki** scores, fixes and save locations
+- The **screen stays on** and the hub steps aside while you play; **GameMode, MangoHud and Gamescope** switches on Linux
 - **Import Steam collections** one way into the hub
 
 </td>
