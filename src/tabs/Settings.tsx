@@ -251,6 +251,7 @@ export function Settings({
                 />
               </label>
               <LinuxCheckToggle />
+              <StoreTagsSetting />
               <ApiKey kind="steam" os={sys.os} />
               <ApiKey kind="curseforge" os={sys.os} />
               <ApiKey kind="nexus" os={sys.os} />
@@ -750,6 +751,32 @@ function LinuxCheckToggle() {
       onChange={setOn}
       hint="Sorts your games by how well they run on Linux (Steam Deck, ProtonDB and anti-cheat info), for when you're thinking of switching."
     />
+  );
+}
+
+/** Steam's store tags in the Library, and the ones you hid. Saved right away. */
+function StoreTagsSetting() {
+  const [on, setOn] = useUserData<boolean>("storeTags", true);
+  const [hidden, setHidden] = useUserData<string[]>("storeTagsHidden", []);
+  return (
+    <>
+      <Toggle
+        label="Show Steam's store tags on my games"
+        checked={on}
+        onChange={setOn}
+        hint="Games from other stores get the tags of the same game on Steam. Your own tags stay separate."
+      />
+      {on && hidden.length > 0 && (
+        <div className="mt-2 flex flex-wrap items-center gap-[6px] text-[12px] text-steel-3">
+          Hidden tags (click to bring back):
+          {hidden.map((t) => (
+            <button key={t} type="button" className="tag-chip store" onClick={() => setHidden(hidden.filter((h) => h !== t))} title={`Show ${t} again`}>
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 

@@ -4,7 +4,7 @@ import type { Game } from "../../lib/types";
 import { DRAG } from "./GameTile";
 
 /** A group in the left list: a collection, folder, or built-in list. */
-export type Group = { id: string; name: string; games: Game[]; kind: "builtin" | "collection" | "folder" | "tag" };
+export type Group = { id: string; name: string; games: Game[]; kind: "builtin" | "collection" | "folder" | "tag" | "storetag" };
 export type SourceOpt = { id: string; label: string; count: number };
 
 /**
@@ -32,6 +32,9 @@ export function LibrarySidebar(props: {
   onDropGame: (groupId: string, gameId: string) => void;
 }) {
   const [open, setOpen] = useState<Set<string>>(() => new Set(["fav"]));
+  /** The Steam tags section starts folded: it can be long. */
+  const [showStore, setShowStore] = useState(false);
+  const firstStore = props.groups.find((g) => g.kind === "storetag")?.id;
   const [over, setOver] = useState<string | null>(null);
   const toggle = (id: string) =>
     setOpen((cur) => {
@@ -89,9 +92,15 @@ export function LibrarySidebar(props: {
         {props.groups.map((g) => {
           const installed = g.games.filter((x) => x.installed).length;
           const isOpen = open.has(g.id);
-          const droppable = g.kind !== "builtin" || g.id === "fav" || g.id === "playnext";
+          const droppable = (g.kind !== "builtin" && g.kind !== "storetag") || g.id === "fav" || g.id === "playnext";
           return (
             <div key={g.id}>
+              {g.id === firstStore && (
+                <button type="button" className="side-label mt-3 flex w-full items-center gap-1 px-1 text-left" onClick={() => setShowStore(!showStore)} aria-expanded={showStore}>
+                  {showStore ? <ChevronDown size={14} /> : <ChevronRight size={14} />} Steam tags
+                </button>
+              )}
+              {(g.kind !== "storetag" || showStore) && (
               <div
                 className={`lib-group ${props.openGroup === g.id ? "on" : ""} ${over === g.id ? "drop" : ""}`}
                 onDragOver={(e) => {
@@ -118,14 +127,15 @@ export function LibrarySidebar(props: {
                 </button>
                 <button type="button" className="min-w-0 flex-1 truncate text-left" onClick={() => props.onOpenGroup(g.id)} title={`Open ${g.name}`}>
                   {g.kind === "folder" && <Folder size={12} className="mr-1 inline text-steel-3" />}
-                  {g.kind === "tag" && <Tag size={12} className="mr-1 inline text-steel-3" />}
+                  {(g.kind === "tag" || g.kind === "storetag") && <Tag size={12} className="mr-1 inline text-steel-3" />}
                   {g.name}
                   <span className="ml-1 text-steel-3">
                     ({installed}/{g.games.length})
                   </span>
                 </button>
               </div>
-              {isOpen &&
+              )}
+              {isOpen && (g.kind !== "storetag" || showStore) &&
                 g.games.map((x) => (
                   <button
                     key={x.id}

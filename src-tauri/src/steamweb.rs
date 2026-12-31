@@ -99,26 +99,36 @@ pub fn appid_for_title(title: &str) -> Option<u64> {
     {
         return hit;
     }
-    let hit = get(
-        "https://store.steampowered.com/api/storesearch/",
-        &[
-            ("term", title.to_string()),
-            ("l", "english".into()),
-            ("cc", "US".into()),
-        ],
-    )
-    .ok()
-    .and_then(|v| match_title(&v, &key));
+    let hit = search_title(title).ok().flatten();
     if let Ok(mut c) = TITLES.lock() {
         c.get_or_insert_with(Default::default).insert(key, hit);
     }
     hit
 }
 
+/// Ask Steam's store search for a game with exactly this name (Err = no answer).
+pub fn search_title(title: &str) -> Result<Option<u64>, String> {
+    let v = get(
+        "https://store.steampowered.com/api/storesearch/",
+        &[
+            ("term", title.to_string()),
+            ("l", "english".into()),
+            ("cc", "US".into()),
+        ],
+    )?;
+    Ok(match_title(&v, &plain(title)))
+}
+
 fn match_title(v: &Value, key: &str) -> Option<u64> {
     v.get("items")?
         .as_array()?
         .iter()
+        // Only games: bundles ("sub") have their own ids, which aren't app ids.
+        .filter(|i| {
+            i.get("type")
+                .and_then(Value::as_str)
+                .is_none_or(|t| t == "app")
+        })
         .find(|i| {
             i.get("name")
                 .and_then(Value::as_str)
@@ -466,6 +476,8 @@ mod tests {
             Some(1643320)
         );
         assert_eq!(match_title(&v, &plain("Stalker")), None);
+        let v = serde_json::json!({"items":[{"type":"sub","id":9,"name":"Fallout 4"},{"type":"app","id":377160,"name":"Fallout 4"}]});
+        assert_eq!(match_title(&v, "fallout4"), Some(377160));
     }
 
     #[test]

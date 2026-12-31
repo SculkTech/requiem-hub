@@ -273,6 +273,44 @@ pub(crate) async fn linux_ready(
     blocking(move || Ok(crate::linuxready::check(&cache, &ids, now()))).await
 }
 
+/// Steam's store tags for these Library games (other stores' games by name; no Minecraft packs).
+#[tauri::command]
+pub(crate) async fn store_tags(
+    app: AppHandle,
+    game_ids: Vec<String>,
+) -> CmdResult<std::collections::HashMap<String, Vec<String>>> {
+    use SourceKind::*;
+    let hub = app.state::<Hub>();
+    let cache = hub.app_data.join("store_tags.json");
+    let games = hub
+        .games
+        .lock()
+        .map_err(|e| err("IO", e.to_string()))?
+        .clone();
+    let ask: std::collections::HashSet<String> = game_ids.into_iter().collect();
+    // Owned on Steam as well? Then there's no need to search for it.
+    let on_steam: std::collections::HashMap<String, u64> = games
+        .iter()
+        .filter(|g| g.source == Steam)
+        .filter_map(|g| Some((steamweb::plain(&g.title), g.native_id.parse().ok()?)))
+        .collect();
+    let wanted: Vec<_> = games
+        .into_iter()
+        .filter(|g| ask.contains(&g.id))
+        .filter(|g| !matches!(g.source, Curseforge | Prism | Modrinth | R2modman | Modtool))
+        .map(|g| crate::storetags::Wanted {
+            app: if g.source == Steam {
+                g.native_id.parse().ok()
+            } else {
+                on_steam.get(&steamweb::plain(&g.title)).copied()
+            },
+            game_id: g.id,
+            title: g.title,
+        })
+        .collect();
+    blocking(move || Ok(crate::storetags::tags(&cache, &wanted, now()))).await
+}
+
 /// ProtonDB tiers for Steam games ("" = not rated yet).
 #[tauri::command]
 pub(crate) async fn protondb_tiers(

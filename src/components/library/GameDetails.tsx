@@ -77,6 +77,8 @@ export function GameDetails({
   tags,
   allTags,
   onTag,
+  storeTags,
+  onHideStoreTag,
   hidden,
   onHide,
   launch,
@@ -97,6 +99,8 @@ export function GameDetails({
   tags: string[];
   allTags: string[];
   onTag: (tag: string, on: boolean) => void;
+  storeTags: string[];
+  onHideStoreTag: (tag: string) => void;
   hidden: boolean;
   onHide: () => void;
   launch?: LaunchOpts;
@@ -208,7 +212,7 @@ export function GameDetails({
           </div>
         ))}
       </dl>
-      <TagEditor tags={tags} known={allTags} onTag={onTag} />
+      <TagEditor tags={tags} known={allTags} onTag={onTag} storeTags={storeTags} onHideStoreTag={onHideStoreTag} />
       <div className="grid grid-cols-2 gap-[6px]">
         {game.installDir && <SmallButton onClick={() => run(gameOpenFolder(game.id))}>Open folder</SmallButton>}
         {steamId && (

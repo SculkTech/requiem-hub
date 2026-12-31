@@ -41,6 +41,7 @@ mod steam;
 mod steamcollections;
 mod steamgriddb;
 mod steamweb;
+mod storetags;
 mod timetobeat;
 mod tools;
 mod vdf;
@@ -347,6 +348,7 @@ pub fn run() {
             steam_owned_of,
             protondb_tiers,
             linux_ready,
+            store_tags,
             tile_art_pick,
             tile_art_clear,
             tile_art_get

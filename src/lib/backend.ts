@@ -1117,6 +1117,26 @@ export async function gameWiki(gameId: string): Promise<Wiki | null> {
   return invoke<Wiki | null>("game_wiki", { gameId });
 }
 
+/** Steam's store tags per game id (games from other stores are matched by name). */
+export async function storeTags(gameIds: string[]): Promise<Record<string, string[]>> {
+  if (!inTauri()) {
+    const t: Record<string, string[]> = {
+      "steam:294100": ["Colony Sim", "Base Building", "Survival", "Strategy", "Moddable"],
+      "steam:1144200": ["Tactical", "FPS", "Co-op", "Realistic", "Shooter"],
+      "steam:394360": ["Strategy", "World War II", "Grand Strategy", "War", "Historical"],
+      "steam:281990": ["Space", "Grand Strategy", "Strategy", "4X", "Sci-fi"],
+      "steam:1158310": ["Grand Strategy", "Medieval", "Strategy", "RPG", "Historical"],
+      "steam:553850": ["Co-op", "Third-Person Shooter", "Multiplayer", "Shooter", "Action"],
+      "steam:548430": ["Co-op", "FPS", "Mining", "Multiplayer", "Shooter"],
+      "steam:334920": ["RTS", "Strategy", "Multiplayer", "Free to Play", "Robots"],
+      "heroic:legendary:Alan": ["Action", "Horror", "Story Rich", "Third-Person Shooter", "Atmospheric"],
+      "battlenet:Diablo IV": ["Action RPG", "RPG", "Hack and Slash", "Multiplayer", "Co-op"],
+    };
+    return Object.fromEntries(gameIds.filter((id) => t[id]).map((id) => [id, t[id]]));
+  }
+  return invoke<Record<string, string[]>>("store_tags", { gameIds });
+}
+
 /** Seconds to beat a game: story, story plus extras, everything (IGDB). */
 export type TimeToBeat = { hastily: number; normally: number; completely: number; count: number };
 export async function timeToBeat(gameId: string): Promise<TimeToBeat | null> {

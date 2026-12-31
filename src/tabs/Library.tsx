@@ -14,6 +14,7 @@ import { CollectionsView, type CollView } from "../components/library/Collection
 import { HomeView, type ShelfOption } from "../components/library/HomeView";
 import { LibrarySidebar, type Group, type SourceOpt } from "../components/library/LibrarySidebar";
 import { GameTile } from "../components/library/GameTile";
+import { mergeTags, useStoreTags } from "../lib/storetags";
 import { allTags, SURPRISE_DEFAULT, SurpriseFilters, surpriseFits, withTag, type SurpriseFilter } from "../components/library/Tags";
 
 /** Which launcher's games show (the dropdown under Home). */
@@ -104,21 +105,33 @@ export function Library(props: {
   const pick = (ids: string[]) => ids.map((id) => byId.get(id)).filter((g): g is Game => !!g);
   const sortName = (l: Game[]) => [...l].sort(BY.name);
 
+  /** Steam's store tags, and those plus your own for filters and smart collections. */
+  const store = useStoreTags(everything);
+  const anyTags = useMemo(() => mergeTags(tags, store.tags), [tags, store.tags]);
+  const tagChoices = useMemo(() => allTags(anyTags), [anyTags]);
+
   // ----- groups: the left list, collection tiles and shelves all come from here -----
   const groups: Group[] = useMemo(() => {
+    const mine = new Set(allTags(tags).map((t) => t.toLowerCase()));
     const filed = new Set([...collections.flatMap((c) => c.games), ...props.folders.flatMap((f) => f.games)]);
     return [
       { id: "fav", name: "Favorites", games: sortName(pick(props.favorites)), kind: "builtin" as const },
       { id: "playnext", name: "Play next", games: pick(playNext), kind: "builtin" as const },
       { id: "minecraft", name: "Minecraft", games: sortName(all.filter(isMc)), kind: "builtin" as const },
-      ...collections.map((c) => ({ id: `c:${c.id}`, name: c.name, games: sortName(c.rule ? all.filter(fitsRule(c.rule, tags)) : pick(c.games)), kind: "collection" as const })),
+      ...collections.map((c) => ({ id: `c:${c.id}`, name: c.name, games: sortName(c.rule ? all.filter(fitsRule(c.rule, anyTags)) : pick(c.games)), kind: "collection" as const })),
       ...props.folders.map((f) => ({ id: `f:${f.name}`, name: f.name, games: sortName(pick(f.games)), kind: "folder" as const })),
       ...allTags(tags).map((t) => ({ id: `t:${t}`, name: t, games: sortName(all.filter((g) => tags[g.id]?.includes(t))), kind: "tag" as const })),
       { id: "uncat", name: "Uncategorized", games: sortName(all.filter((g) => !filed.has(g.id) && !isMc(g))), kind: "builtin" as const },
       { id: "all", name: "All games", games: sortName(all), kind: "builtin" as const },
+      // Store tags that at least three games share, most used first (your own tag of that name has its own group already).
+      ...allTags(store.tags)
+        .filter((t) => !mine.has(t.toLowerCase()))
+        .map((t) => ({ id: `s:${t}`, name: t, games: sortName(all.filter((g) => store.tags[g.id]?.includes(t))), kind: "storetag" as const }))
+        .filter((g) => g.games.length >= 3)
+        .sort((a, b) => b.games.length - a.games.length),
     ].filter((g) => g.id !== "minecraft" || g.games.length > 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [all, byId, collections, props.folders, props.favorites, playNext, tags]);
+  }, [all, byId, collections, props.folders, props.favorites, playNext, tags, store.tags, anyTags]);
   const openGroup = group ? groups.find((g) => g.id === group) : undefined;
   const shelfToGroup = (s: ShelfSource) =>
     s === "favorites" ? "fav" : s === "playnext" ? "playnext" : s === "uncategorized" ? "uncat" : s === "installed" || s === "recent" ? "all" : s;
@@ -130,7 +143,7 @@ export function Library(props: {
       { src: "all", name: "All games", games: all },
       { src: "installed", name: "Installed", games: all.filter((g) => g.installed) },
       { src: "uncategorized", name: "Uncategorized", games: groups.find((g) => g.id === "uncat")?.games ?? [] },
-      ...groups.filter((g) => g.kind !== "builtin").map((g) => ({ src: g.id as ShelfSource, name: g.kind === "folder" ? `Folder: ${g.name}` : g.name, games: g.games })),
+      ...groups.filter((g) => g.kind !== "builtin" && g.kind !== "storetag").map((g) => ({ src: g.id as ShelfSource, name: g.kind === "folder" ? `Folder: ${g.name}` : g.name, games: g.games })),
     ],
     [groups, all],
   );
@@ -146,7 +159,7 @@ export function Library(props: {
   // ----- pictures for collection and folder tiles -----
   const [artFiles, setArtFiles] = useState<Record<string, string>>({});
   const [artTick, setArtTick] = useState(0);
-  const artKeys = useMemo(() => groups.filter((g) => g.id !== "all" && g.id !== "uncat" && g.kind !== "tag").map((g) => artKeyOf(g.id)), [groups]);
+  const artKeys = useMemo(() => groups.filter((g) => g.id !== "all" && g.id !== "uncat" && g.kind !== "tag" && g.kind !== "storetag").map((g) => artKeyOf(g.id)), [groups]);
   useEffect(() => {
     let live = true;
     tileArtGet(artKeys)
@@ -255,7 +268,7 @@ export function Library(props: {
   /** "What should I play?": a random game matching your Surprise me filters. */
   const surprise = () => {
     const base = surpriseBy.showing && (page === "group" || searching) ? gridGames : all;
-    const fits = surpriseFits(surpriseBy, tags);
+    const fits = surpriseFits(surpriseBy, anyTags);
     const pool = base.filter((g) => fits(g) && g.id !== suggest);
     const from = pool.length ? pool : base.filter(fits);
     if (!from.length) {
@@ -288,9 +301,9 @@ export function Library(props: {
   }, [selected, props]);
 
   const collViews: CollView[] = groups
-    .filter((g) => g.id !== "all" && g.id !== "uncat")
+    .filter((g) => g.id !== "all" && g.id !== "uncat" && g.kind !== "storetag")
     .map((g) => ({ id: g.id, name: g.name, games: g.games, builtin: g.kind === "builtin" || g.kind === "tag" }));
-  const editable = openGroup && openGroup.kind !== "builtin" && openGroup.kind !== "tag";
+  const editable = openGroup && openGroup.kind !== "builtin" && openGroup.kind !== "tag" && openGroup.kind !== "storetag";
   const smart = collections.find((c) => `c:${c.id}` === openGroup?.id)?.rule;
   const setRule = (p: Partial<CollRule>) => setCollections(collections.map((c) => (`c:${c.id}` === openGroup?.id && c.rule ? { ...c, rule: { ...c.rule, ...p } } : c)));
 
@@ -317,7 +330,7 @@ export function Library(props: {
           <SmallButton className="px-2" onClick={() => setSurpriseOpen(!surpriseOpen)} title="Surprise me filters" aria-expanded={surpriseOpen} aria-label="Surprise me filters">
             <ChevronDown size={14} />
           </SmallButton>
-          {surpriseOpen && <SurpriseFilters value={surpriseBy} tags={allTags(tags)} onChange={setSurpriseBy} onClose={() => setSurpriseOpen(false)} />}
+          {surpriseOpen && <SurpriseFilters value={surpriseBy} tags={tagChoices} onChange={setSurpriseBy} onClose={() => setSurpriseOpen(false)} />}
         </span>
         <SmallButton
           className="px-4"
@@ -436,7 +449,7 @@ export function Library(props: {
                       Rename
                     </SmallButton>
                   )}
-                  {openGroup.id !== "all" && openGroup.id !== "uncat" && openGroup.kind !== "tag" && (
+                  {openGroup.id !== "all" && openGroup.id !== "uncat" && openGroup.kind !== "tag" && openGroup.kind !== "storetag" && (
                     <SmallButton className="px-3" onClick={() => pickArt(openGroup.id)} title="Use your own picture for this tile on the Collections page">
                       Picture
                     </SmallButton>
@@ -477,7 +490,7 @@ export function Library(props: {
                 </select>
                 <select className="field w-36" value={smart.tag} onChange={(e) => setRule({ tag: e.target.value })} aria-label="Tag">
                   <option value="">Any tag</option>
-                  {allTags(tags).map((t) => (
+                  {[...new Set([...(smart.tag ? [smart.tag] : []), ...tagChoices])].map((t) => (
                     <option key={t} value={t}>
                       {t}
                     </option>
@@ -544,6 +557,8 @@ export function Library(props: {
               tags={tags[selected.id] ?? []}
               allTags={allTags(tags)}
               onTag={(t, on) => setTags(withTag(tags, selected.id, t, on))}
+              storeTags={store.tags[selected.id] ?? []}
+              onHideStoreTag={store.hide}
               hidden={hid.has(selected.id)}
               onHide={() => toggleHidden(selected.id)}
               soundtrack={props.result?.soundtracks?.find((a) => a.gameId === selected.id)}

@@ -2506,6 +2506,11 @@ html[data-bg="desktop"] .side-nav {
   background: color-mix(in srgb, var(--color-tab) 25%, transparent);
   border: 1px solid color-mix(in srgb, var(--color-tab) 55%, transparent);
 }
+.tag-chip.store {
+  color: var(--color-steel-3);
+  background: transparent;
+  border-color: var(--ae-rim);
+}
 .tag-chip button {
   display: inline-flex;
   padding: 2px;

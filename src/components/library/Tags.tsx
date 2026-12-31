@@ -20,8 +20,20 @@ export function withTag(tags: Tags, gameId: string, tag: string, on: boolean): T
   return out;
 }
 
-/** Tag chips for the game panel: click × to take one off, type to add (existing tags are suggested). */
-export function TagEditor({ tags, known, onTag }: { tags: string[]; known: string[]; onTag: (tag: string, on: boolean) => void }) {
+/** Tag chips for the game panel: click × to take one off, type to add (existing tags are suggested). Steam's store tags follow yours, in a quieter look. */
+export function TagEditor({
+  tags,
+  known,
+  onTag,
+  storeTags,
+  onHideStoreTag,
+}: {
+  tags: string[];
+  known: string[];
+  onTag: (tag: string, on: boolean) => void;
+  storeTags: string[];
+  onHideStoreTag: (tag: string) => void;
+}) {
   const [text, setText] = useState("");
   const add = () => {
     if (text.trim()) onTag(text, true);
@@ -37,6 +49,16 @@ export function TagEditor({ tags, known, onTag }: { tags: string[]; known: strin
           </button>
         </span>
       ))}
+      {storeTags
+        .filter((s) => !tags.some((t) => t.toLowerCase() === s.toLowerCase()))
+        .map((t) => (
+          <span key={`s:${t}`} className="tag-chip store" title="From the Steam store">
+            {t}
+            <button type="button" onClick={() => onHideStoreTag(t)} aria-label={`Hide store tag ${t}`} title="Hide this store tag on every game (bring it back in Settings → Library)">
+              <X size={11} />
+            </button>
+          </span>
+        ))}
       <input
         className="field h-7 w-32 text-[12px]"
         list="hub-tags"
